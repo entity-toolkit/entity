@@ -90,6 +90,10 @@ namespace kernel {
     const uint8_t                 window;
     const OutputSmoothingTypeFlag smoothing;
 
+    // 1 / c^2 of the HYBRID ions in code velocity units (0: c = inf); the
+    // SRPIC/GRPIC branches use c = 1 and ignore it
+    const real_t inv_c2;
+
     const real_t contrib;
     bool         is_axis_i2min { false }, is_axis_i2max { false };
 
@@ -105,7 +109,8 @@ namespace kernel {
       ncells_t                               ni2,
       real_t                                 inv_n0,
       uint8_t                                order = 0u,
-      OutputSmoothingTypeFlag smoothing = OutputSmoothingType::SPLINE)
+      OutputSmoothingTypeFlag smoothing = OutputSmoothingType::SPLINE,
+      real_t                  inv_c2    = ZERO)
       : c1 { not components.empty() ? components[0] : static_cast<uint8_t>(0) }
       , c2 { (components.size() == 2) ? components[1] : static_cast<uint8_t>(0) }
       , Buff { scatter_buff }
@@ -120,6 +125,7 @@ namespace kernel {
       , order { order }
       , smoothing { smoothing }
       , window { static_cast<uint8_t>(math::ceil(static_cast<float>(order) / 2.0f)) }
+      , inv_c2 { inv_c2 }
       , contrib { get_contrib<F>(mass, charge) } {
       raise::ErrorIf(buff_idx >= N, "Invalid buffer index", HERE);
       raise::ErrorIf(window > N_GHOSTS, "Window size too large", HERE);
@@ -174,19 +180,25 @@ namespace kernel {
 
     Inline auto computeStressEnergyComponent(prtlidx_t p) const -> real_t {
       if constexpr (S == SimEngine::HYBRID) {
-        // hybrid ions are non-relativistic (ux holds the Cartesian 3-velocity):
-        // Newtonian limit of m u^mu u^nu / u^0, i.e.
-        // T^00 = m (1 + v^2/2), T^0i = m v^i, T^ij = m v^i v^j
-        const vec_t<Dim::_3D> v { particles.ux1(p),
+        // hybrid ions carry u = gamma v (Cartesian, code velocity units) with
+        // gamma^2 = 1 + u^2 / c^2: T^0i = m u^i, T^ij = m u^i u^j / gamma, and
+        // T^00 = m + m (gamma - 1) c^2 = m (1 + u^2 / (gamma + 1)), the rest
+        // mass plus the kinetic energy (-> m (1 + v^2/2) for c -> inf)
+        const vec_t<Dim::_3D> u { particles.ux1(p),
                                   particles.ux2(p),
                                   particles.ux3(p) };
+        const real_t          u_sqr { NORM_SQR(u[0], u[1], u[2]) };
+        const real_t          gamma { math::sqrt(ONE + u_sqr * inv_c2) };
         if (c1 == 0 and c2 == 0) {
-          return mass * (ONE + HALF * NORM_SQR(v[0], v[1], v[2]));
+          return mass * (ONE + u_sqr / (gamma + ONE));
         }
         real_t T_component = mass;
+        if (c1 > 0 and c2 > 0) {
+          T_component /= gamma;
+        }
         for (const auto& c : { c1, c2 }) {
           if (c > 0) {
-            T_component *= v[c - 1];
+            T_component *= u[c - 1];
           }
         }
         return T_component;
@@ -291,12 +303,15 @@ namespace kernel {
           u_Phys);
       }
       if constexpr (S == SimEngine::HYBRID) {
-        // hybrid ions are non-relativistic: u_Phys holds the 3-velocity,
-        // c1 == 0 gives the speed |v|
+        // hybrid ions: u_Phys holds u = gamma v with gamma^2 = 1 + u^2 / c^2,
+        // so the moment is m v^c1 = m u^c1 / gamma; c1 == 0 gives m |v|
+        const real_t inv_gamma {
+          ONE / math::sqrt(ONE + NORM_SQR(u_Phys[0], u_Phys[1], u_Phys[2]) * inv_c2)
+        };
         if (c1 > 0u) {
-          return mass * u_Phys[c1 - 1];
+          return mass * u_Phys[c1 - 1] * inv_gamma;
         } else {
-          return mass * NORM(u_Phys[0], u_Phys[1], u_Phys[2]);
+          return mass * NORM(u_Phys[0], u_Phys[1], u_Phys[2]) * inv_gamma;
         }
       } else {
         if (mass == ZERO) {

@@ -410,6 +410,9 @@ namespace kernel {
     const float          charge;
     const bool           use_weights;
     const M              metric;
+    // 1 / c^2 of the HYBRID ions in code velocity units (0: c = inf); the
+    // SRPIC/GRPIC branches use c = 1 and ignore it
+    const real_t         inv_c2;
 
     const real_t contrib;
 
@@ -417,7 +420,8 @@ namespace kernel {
     ReducedParticleMoments_kernel(const std::vector<uint8_t>& components,
                                   const Particles<M::Dim, M::CoordType>& particles,
                                   bool     use_weights,
-                                  const M& metric)
+                                  const M& metric,
+                                  real_t   inv_c2 = ZERO)
       : c1 { not components.empty() ? components[0] : static_cast<uint8_t>(0) }
       , c2 { (components.size() == 2) ? components[1] : static_cast<uint8_t>(0) }
       , particles { static_cast<const ParticleArrays&>(particles) }
@@ -425,6 +429,7 @@ namespace kernel {
       , charge { particles.charge() }
       , use_weights { use_weights }
       , metric { metric }
+      , inv_c2 { inv_c2 }
       , contrib { get_contrib<P>(mass, charge) } {
       raise::ErrorIf(((P == StatsID::Rho) || (P == StatsID::Charge)) &&
                        (mass == ZERO),
@@ -460,19 +465,25 @@ namespace kernel {
         if constexpr (P == StatsID::N or P == StatsID::Rho or P == StatsID::Charge) {
           buff += dV * contrib * weight;
         } else if constexpr (S == SimEngine::HYBRID) {
-          // hybrid ions are non-relativistic (ux holds the Cartesian 3-velocity):
-          // Newtonian limit of m u^mu u^nu / u^0, i.e.
-          // T^00 = m (1 + v^2/2), T^0i = m v^i, T^ij = m v^i v^j
-          const vec_t<Dim::_3D> v { particles.ux1(p),
+          // hybrid ions carry u = gamma v (Cartesian, code velocity units) with
+          // gamma^2 = 1 + u^2 / c^2: T^0i = m u^i, T^ij = m u^i u^j / gamma,
+          // and T^00 = m + m (gamma - 1) c^2 = m (1 + u^2 / (gamma + 1)), the
+          // rest mass plus the kinetic energy (-> m (1 + v^2/2) for c -> inf)
+          const vec_t<Dim::_3D> u { particles.ux1(p),
                                     particles.ux2(p),
                                     particles.ux3(p) };
+          const real_t          u_sqr { NORM_SQR(u[0], u[1], u[2]) };
+          const real_t          gamma { math::sqrt(ONE + u_sqr * inv_c2) };
           real_t                coeff = mass;
           if (c1 == 0 and c2 == 0) {
-            coeff *= ONE + HALF * NORM_SQR(v[0], v[1], v[2]);
+            coeff *= ONE + u_sqr / (gamma + ONE);
           } else {
+            if (c1 > 0 and c2 > 0) {
+              coeff /= gamma;
+            }
             for (const auto& c : { c1, c2 }) {
               if (c > 0) {
-                coeff *= v[c - 1];
+                coeff *= u[c - 1];
               }
             }
           }

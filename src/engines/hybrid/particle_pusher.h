@@ -8,10 +8,10 @@
  *   - ntt::hybrid::
  *
  * The Pegasus step (Kunz, Stone & Bai 2014, Fig. 2) performs two ion pushes that
- * BOTH start from the stored state x^(n), v^(n). The pusher kernel deposits the
+ * BOTH start from the stored state x^(n), u^(n). The pusher kernel deposits the
  * ion moments (N, V) in the SAME pass as the push, so the transient predictor can
  * produce its predicted moments without ever writing the particle arrays — hence
- * no save/restore of x^(n), v^(n) is needed:
+ * no save/restore of x^(n), u^(n) is needed:
  *
  *   DepositMoments(dom, params);           // step 0 only: seed aux with N^(0), V^(0)
  *   ...EMF #1...
@@ -66,7 +66,7 @@ namespace ntt::hybrid {
 
   /**
    * @brief Run the fused push+deposit kernel over all ion species into `aux`.
-   *        Zeroes aux, deposits N = Σ q w -> aux::3 and V = Σ q w v -> aux::0..2.
+   *        Zeroes aux, deposits N = Σ q w -> aux::3 and V = Σ q w u/γ -> aux::0..2.
    *        Caller handles the subsequent ghost sync/comm.
    * @tparam Mode MomentsOnly (no push), Predictor (no store), Corrector (store).
    * @param dt time-step (unused for MomentsOnly).
@@ -81,6 +81,8 @@ namespace ntt::hybrid {
     const auto omegaB0     = params.template get<real_t>("scales.omegaB0");
     const auto inv_n0      = ONE / params.template get<real_t>("scales.n0");
     const auto use_weights = params.template get<bool>("particles.use_weights");
+    // 1/c^2 in code velocity units (0 in the non-relativistic limit c = inf)
+    const auto inv_c2      = params.template get<real_t>("hybrid.inv_c2");
 
     const auto pusher_boundaries = kernel::sr::PusherBoundaries<M::Dim> {
       domain.mesh.prtl_bc()
@@ -110,7 +112,8 @@ namespace ntt::hybrid {
         use_weights,
         static_cast<int>(domain.mesh.n_active(in::x1)),
         static_cast<int>(domain.mesh.n_active(in::x2)),
-        static_cast<int>(domain.mesh.n_active(in::x3))
+        static_cast<int>(domain.mesh.n_active(in::x3)),
+        inv_c2
       };
 
 #if defined(TILED_DEPOSIT)
@@ -227,7 +230,7 @@ namespace ntt::hybrid {
   }
 
   /**
-   * @brief Advance all ion species from x^(n),v^(n) to x^(n+1),v^(n+1) and deposit
+   * @brief Advance all ion species from x^(n),u^(n) to x^(n+1),u^(n+1) and deposit
    *        the corresponding ion moments into `aux` in the same pass.
    * @param corrector false -> transient predictor push (no store, no particle BCs);
    *                  true  -> accepted corrector push (store-back + particle BCs).

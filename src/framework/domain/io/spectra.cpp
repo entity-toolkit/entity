@@ -32,14 +32,16 @@ namespace ntt {
   void GenerateEnergyDistribution(const Particles<M::Dim, M::CoordType>& species,
                                   array_t<real_t*>&            dn,
                                   const kernel::EnergyBinning& energy_binning,
-                                  const M&                     metric) {
+                                  const M&                     metric,
+                                  real_t                       inv_c2) {
     auto dn_scatter = Kokkos::Experimental::create_scatter_view(dn);
     Kokkos::parallel_for("ComputeSpectraSpatial",
                          species.rangeActiveParticles(),
                          kernel::ParticleDistribution_kernel<S, M> { species,
                                                                      dn_scatter,
                                                                      energy_binning,
-                                                                     metric });
+                                                                     metric,
+                                                                     inv_c2 });
     Kokkos::Experimental::contribute(dn, dn_scatter);
   }
 
@@ -51,7 +53,8 @@ namespace ntt {
     const array_t<real_t[M::Dim]>&                      dncells_i,
     const array_t<size_t[M::Dim]>&                      nbins_i,
     const kernel::EnergyBinning&                        energy_binning,
-    const M&                                            metric) {
+    const M&                                            metric,
+    real_t                                              inv_c2) {
     auto dn_scatter = Kokkos::Experimental::create_scatter_view(dn);
     Kokkos::parallel_for(
       "ComputeSpectra",
@@ -62,7 +65,8 @@ namespace ntt {
                                                          dncells_i,
                                                          nbins_i,
                                                          energy_binning,
-                                                         metric });
+                                                         metric,
+                                                         inv_c2 });
     Kokkos::Experimental::contribute(dn, dn_scatter);
   }
 
@@ -91,8 +95,12 @@ namespace ntt {
 
     const auto num_energy_bins = params.template get<size_t>(
       "output.spectra.num_energy_bins");
-    auto e_min = params.template get<real_t>("output.spectra.e_min");
-    auto e_max = params.template get<real_t>("output.spectra.e_max");
+    // 1/c^2 of the hybrid ions (u = gamma v); unused by SRPIC/GRPIC
+    const auto inv_c2 = (S == SimEngine::HYBRID)
+                          ? params.template get<real_t>("hybrid.inv_c2")
+                          : ZERO;
+    auto       e_min  = params.template get<real_t>("output.spectra.e_min");
+    auto       e_max  = params.template get<real_t>("output.spectra.e_max");
     if (log_bins) {
       e_min = math::log10(e_min);
       e_max = math::log10(e_max);
@@ -132,7 +140,8 @@ namespace ntt {
         GenerateEnergyDistribution<S, M>(species,
                                          dn,
                                          { e_min, e_max, log_bins, num_energy_bins },
-                                         local_domain->mesh.metric);
+                                         local_domain->mesh.metric,
+                                         inv_c2);
         g_writer.writeSpectrum(dn, spec.name());
       } else {
         nddata_t<dim + 1u, real_t> dn;
@@ -156,7 +165,8 @@ namespace ntt {
           dncells_i,
           nbins_i,
           { e_min, e_max, log_bins, num_energy_bins },
-          local_domain->mesh.metric);
+          local_domain->mesh.metric,
+          inv_c2);
         g_writer.writeSpectrumSpatial<static_cast<uint8_t>(dim + 1u)>(dn,
                                                                       spec.name());
       }

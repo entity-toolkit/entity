@@ -254,13 +254,26 @@
   #     @from: `scales.larmor0`
   #     @value: `1 / larmor0`
 
-# Electron-fluid closure for the hybrid Ohm's law
+# Hybrid engine: speed of light of the kinetic ions and the electron-fluid
+# closure for the Ohm's law
 #   @note: Only read by the `HYBRID` engine (ignored by `SRPIC`/`GRPIC`)
 #   @note: In `tiled_deposit=ON` builds the fused ion push+moment deposit runs
 #          tiled (TeamPolicy + SLM scratch); for it to actually hit the fast
 #          path, keep `particles.spatial_sorting_interval = 1` for ion species
 #          (see the note there)
 [hybrid]
+  # Speed of light in code velocity units
+  #   @required
+  #   @type: float [> 0.0]
+  #   @note: The Alfven speed is `v_A = skindepth0 / larmor0` in code velocity
+  #          units, so for `skindepth0 = larmor0` this is `c / v_A`
+  #   @note: The ions carry the 4-velocity `u = gamma v` in `ux1..3`, with
+  #          `gamma = sqrt(1 + u^2 / c^2)`; the massless-electron Ohm's law is
+  #          not relativistic
+  #   @note: `inf` selects the non-relativistic limit (`gamma = 1`)
+  #   @note: An ion near `c` moves `c dt` per step; `v_max = c` keeps that below
+  #          one cell
+  c                = 1.0
   # Adiabatic index of the massless electron fluid
   #   @type: float [> 0.0]
   #   @default: 5/3
@@ -358,6 +371,8 @@
   #          §3.5]
   #   @note: `0.0` lets the Alfven + whistler speeds set `dt`; raise it for
   #          super-whistler flows
+  #   @note: Clipped to `c`, since no ion outruns light; `v_max = c` bounds `dt`
+  #          by the light-crossing time of a cell
   v_max            = 0.0
 
 # Radiative drag and photon emission parameters

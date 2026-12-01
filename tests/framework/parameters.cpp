@@ -6,6 +6,7 @@
 
 #include "utils/comparators.h"
 #include "utils/error.h"
+#include "utils/numeric.h"
 
 #include "framework/containers/species.h"
 
@@ -13,6 +14,7 @@
 
 #include <cstdio>
 #include <iostream>
+#include <string>
 
 using namespace toml::literals::toml_literals;
 
@@ -244,6 +246,43 @@ const auto qks_2d = u8R"(
 
 [setup]
 )"_toml;
+
+// minimal 1D HYBRID deck; `hybrid_table` is appended as its [hybrid] table
+auto hybrid_1d(const std::string& hybrid_table) -> toml::value {
+  return toml::parse_str(R"(
+[simulation]
+  name = "hybrid1d"
+  engine = "hybrid"
+  runtime = 1.0
+
+[grid]
+  resolution = [64]
+  extent = [[0.0, 16.0]]
+
+  [grid.metric]
+    metric = "minkowski"
+
+  [grid.boundaries]
+    fields = [["PERIODIC"]]
+    particles = [["PERIODIC"]]
+
+[scales]
+  larmor0 = 1.0
+  skindepth0 = 1.0
+
+[algorithms.timestep]
+  CFL = 0.5
+
+[particles]
+  ppc0 = 16.0
+
+  [[particles.species]]
+    label = "ions"
+    mass = 1.0
+    charge = 1.0
+    maxnpart = 1e2
+)" + hybrid_table);
+}
 
 template <typename T>
 void assert_equal(const T& a, const T& b, const std::string& msg) {
@@ -677,6 +716,80 @@ auto main(int argc, char* argv[]) -> int {
                                         ParticlePusher::BORIS,
                                         "species[1].pusher");
       assert_equal<unsigned short>(species[1].npld_r(), 0, "species[1].npld_r");
+    }
+
+    {
+      // HYBRID: the speed of light hybrid.c (code velocity units) is required,
+      // read from integer, float or `inf` literals; inv_c2 = 1/c^2 is exactly 0
+      // for c = inf; the hybrid CFL clips v_max to c
+      const auto hybrid_dt = [](real_t v_flow) {
+        // CFL * dx0 / (v_flow + v_A + v_whistler), v_A = 1, dx0 = 0.25
+        const auto dx0 = static_cast<real_t>(0.25);
+        return static_cast<real_t>(0.5) * dx0 /
+               (v_flow + ONE + static_cast<real_t>(constant::PI) / dx0);
+      };
+      const auto run = [](const toml::value& deck, SimulationParams& params) {
+        params.setImmutableParams(deck);
+        params.setMutableParams(deck);
+        params.setSetupParams(deck);
+        params.checkPromises();
+      };
+
+      const auto deck_int   = hybrid_1d("[hybrid]\n  c = 100\n  v_max = 4.0\n");
+      auto       params_int = SimulationParams();
+      run(deck_int, params_int);
+      assert_equal<SimEngine>(params_int.get<SimEngine>("simulation.engine"),
+                              SimEngine::HYBRID,
+                              "simulation.engine");
+      assert_equal(params_int.get<real_t>("hybrid.c"),
+                   static_cast<real_t>(100.0),
+                   "hybrid.c (integer literal)");
+      assert_equal(params_int.get<real_t>("hybrid.inv_c2"),
+                   static_cast<real_t>(1.0e-4),
+                   "hybrid.inv_c2");
+      assert_equal(params_int.get<real_t>("algorithms.timestep.dt"),
+                   hybrid_dt(static_cast<real_t>(4.0)),
+                   "hybrid dt (v_max < c)");
+
+      const auto deck_clip = hybrid_1d("[hybrid]\n  c = 2.0\n  v_max = 4.0\n");
+      auto       params_clip = SimulationParams();
+      run(deck_clip, params_clip);
+      assert_equal(params_clip.get<real_t>("hybrid.inv_c2"),
+                   static_cast<real_t>(0.25),
+                   "hybrid.inv_c2 (float literal)");
+      assert_equal(params_clip.get<real_t>("algorithms.timestep.dt"),
+                   hybrid_dt(TWO),
+                   "hybrid dt (v_max clipped to c)");
+
+      const auto deck_inf   = hybrid_1d("[hybrid]\n  c = inf\n  v_max = 4.0\n");
+      auto       params_inf = SimulationParams();
+      run(deck_inf, params_inf);
+      raise::ErrorIf(params_inf.get<real_t>("hybrid.inv_c2") != ZERO,
+                     "hybrid.inv_c2 must be exactly 0 for c = inf",
+                     HERE);
+      assert_equal(params_inf.get<real_t>("algorithms.timestep.dt"),
+                   hybrid_dt(static_cast<real_t>(4.0)),
+                   "hybrid dt (c = inf)");
+
+#if !defined(MPI_ENABLED)
+      // raise::Error aborts instead of throwing in MPI builds
+      for (const auto& bad : { std::string { "[hybrid]\n  v_max = 4.0\n" },
+                               std::string { "[hybrid]\n  c = 0.0\n" },
+                               std::string { "[hybrid]\n  c = -3.0\n" },
+                               std::string { "[hybrid]\n  c = \"fast\"\n" },
+                               std::string { "" } }) {
+        bool rejected = false;
+        try {
+          auto params_bad = SimulationParams();
+          params_bad.setImmutableParams(hybrid_1d(bad));
+        } catch (const std::exception& e) {
+          rejected = std::string(e.what()).find("hybrid.c") != std::string::npos;
+        }
+        raise::ErrorIf(not rejected,
+                       "a HYBRID deck without a positive hybrid.c was accepted",
+                       HERE);
+      }
+#endif
     }
 
   } catch (const std::exception& e) {

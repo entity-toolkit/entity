@@ -659,9 +659,12 @@
       }
     },
     "hybrid": {
-      "description": "Electron-fluid closure for the hybrid Ohm's law",
+      "description": "Hybrid engine: speed of light of the kinetic ions and the electron-fluid closure for the Ohm's law",
       "type": "object",
       "additionalProperties": false,
+      "required": [
+        "c"
+      ],
       "x-entity": {
         "notes": [
           "Only read by the `HYBRID` engine (ignored by `SRPIC`/`GRPIC`)",
@@ -669,6 +672,20 @@
         ]
       },
       "properties": {
+        "c": {
+          "description": "Speed of light in code velocity units",
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "x-entity": {
+            "type": "float [> 0.0]",
+            "notes": [
+              "The Alfven speed is `v_A = skindepth0 / larmor0` in code velocity units, so for `skindepth0 = larmor0` this is `c / v_A`",
+              "The ions carry the 4-velocity `u = gamma v` in `ux1..3`, with `gamma = sqrt(1 + u^2 / c^2)`; the massless-electron Ohm's law is not relativistic",
+              "`inf` selects the non-relativistic limit (`gamma = 1`)",
+              "An ion near `c` moves `c dt` per step; `v_max = c` keeps that below one cell"
+            ]
+          }
+        },
         "gamma_ad": {
           "description": "Adiabatic index of the massless electron fluid",
           "type": "number",
@@ -817,7 +834,8 @@
             "type": "float [>= 0.0]",
             "notes": [
               "Added to the Alfven + whistler signal speeds in the Pegasus CFL `dt <= CFL * min(dx0 / v_max, 2*pi/Omega)` [Kunz, Stone & Bai (2014), §3.5]",
-              "`0.0` lets the Alfven + whistler speeds set `dt`; raise it for super-whistler flows"
+              "`0.0` lets the Alfven + whistler speeds set `dt`; raise it for super-whistler flows",
+              "Clipped to `c`, since no ion outruns light; `v_max = c` bounds `dt` by the light-crossing time of a cell"
             ]
           }
         }

@@ -19,6 +19,7 @@
 
 #include <toml11/toml.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <fstream>
 #include <map>
@@ -71,7 +72,30 @@ namespace ntt {
        *   subcycle_max     - cap on the number of field sub-steps per advance
        *   subcycle_centered - corrector field advance with time-centered moments
        *   v_max    - characteristic flow speed for the hybrid CFL (code units)
+       *   c        - speed of light in code velocity units (required)
        */
+      // speed of light in code velocity units; with skindepth0 = larmor0 the
+      // code velocity unit is v_A, so this is c / v_A. The ions carry the
+      // 4-velocity u = gamma v with gamma = sqrt(1 + u^2 / c^2); c = inf is the
+      // non-relativistic limit (gamma = 1). Kernels use only inv_c2 = 1 / c^2,
+      // which is exactly 0 for c = inf (and for any c whose square overflows).
+      // accepts integer and float literals (find_or would drop `c = 100`)
+      real_t c_light { -ONE };
+      if (toml_data.contains("hybrid") and toml_data.at("hybrid").contains("c")) {
+        const auto& c_val = toml_data.at("hybrid").at("c");
+        if (c_val.is_floating()) {
+          c_light = static_cast<real_t>(c_val.as_floating());
+        } else if (c_val.is_integer()) {
+          c_light = static_cast<real_t>(c_val.as_integer());
+        }
+      }
+      raise::ErrorIf(not(c_light > ZERO),
+                     "hybrid.c, the speed of light in code velocity units (c / "
+                     "v_A for skindepth0 = larmor0), must be set to a positive "
+                     "value; c = inf selects the non-relativistic limit",
+                     HERE);
+      set("hybrid.c", c_light);
+      set("hybrid.inv_c2", ONE / (c_light * c_light));
       set("hybrid.gamma_ad",
           toml::find_or<real_t>(toml_data,
                                 "hybrid",
@@ -358,13 +382,26 @@ namespace ntt {
     //   v_whistler = (d0^2 / rho0) * pi / dx0       (grid-scale Hall/whistler;
     //                d0^2/rho0 is the EMF Hall coefficient coeff_2, k_max~pi/dx0),
     // and v_flow an optional user-set characteristic flow speed in code units
-    // (hybrid.v_max, default 0 — set it for super-whistler flows).
+    // (hybrid.v_max, default 0 — set it for super-whistler flows). The ions are
+    // relativistic, so no particle outruns c: v_flow is clipped to c, and
+    // v_flow = c bounds dt by the light-crossing time of a cell.
     if (engine_enum == SimEngine::HYBRID) {
-      const auto cfl        = get<real_t>("algorithms.timestep.CFL");
-      const auto dx0        = get<real_t>("scales.dx0");
-      const auto d0         = get<real_t>("scales.skindepth0");
-      const auto rho0       = get<real_t>("scales.larmor0");
-      const auto v_flow     = get<real_t>("hybrid.v_max");
+      const auto cfl    = get<real_t>("algorithms.timestep.CFL");
+      const auto dx0    = get<real_t>("scales.dx0");
+      const auto d0     = get<real_t>("scales.skindepth0");
+      const auto rho0   = get<real_t>("scales.larmor0");
+      const auto inv_c2 = get<real_t>("hybrid.inv_c2");
+      auto       v_flow = get<real_t>("hybrid.v_max");
+      if (SQR(v_flow) * inv_c2 > ONE) {
+        const auto c_light = ONE / std::sqrt(inv_c2);
+        raise::Warning(
+          fmt::format("hybrid.v_max = %.4g exceeds hybrid.c = %.4g; "
+                      "the CFL uses c",
+                      static_cast<double>(v_flow),
+                      static_cast<double>(c_light)),
+          HERE);
+        v_flow = c_light;
+      }
       const auto v_alfven   = d0 / rho0;
       const auto v_whistler = (SQR(d0) / rho0) *
                               static_cast<real_t>(constant::PI) / dx0;
@@ -374,6 +411,16 @@ namespace ntt {
       const auto dt_gyr = static_cast<real_t>(constant::TWO_PI) * rho0;
       const auto dt_hyb = cfl * ((dt_adv < dt_gyr) ? dt_adv : dt_gyr);
       set("algorithms.timestep.dt", dt_hyb);
+      // an ion near c moves c dt per step; past one cell it skips field
+      // structure and its deposit can reach beyond the ghost layers
+      if ((inv_c2 > ZERO) and (SQR(dt_hyb / dx0) > inv_c2)) {
+        raise::Warning(
+          fmt::format("c dt / dx0 = %.3g > 1: ions near the speed of light "
+                      "cross more than one cell per step; set hybrid.v_max = "
+                      "hybrid.c to bound dt by the light-crossing time",
+                      static_cast<double>(dt_hyb / dx0 / std::sqrt(inv_c2))),
+          HERE);
+      }
     }
     /* [simulation.domain.load_balance] ------------------------------------- */
     set("simulation.domain.load_balance.enable",

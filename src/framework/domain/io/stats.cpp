@@ -49,6 +49,10 @@ namespace ntt {
     }
     // some parameters
     const auto use_weights = params.template get<bool>("particles.use_weights");
+    // 1/c^2 of the hybrid ions (u = gamma v); unused by SRPIC/GRPIC
+    const auto inv_c2      = (S == SimEngine::HYBRID)
+                               ? params.template get<real_t>("hybrid.inv_c2")
+                               : ZERO;
 
     real_t buffer = static_cast<real_t>(0);
     for (const auto& sp : specs) {
@@ -66,7 +70,8 @@ namespace ntt {
         kernel::ReducedParticleMoments_kernel<S, M, P>(components,
                                                        prtl_spec,
                                                        use_weights,
-                                                       mesh.metric),
+                                                       mesh.metric,
+                                                       inv_c2),
         temp_buff);
       buffer += temp_buff;
     }

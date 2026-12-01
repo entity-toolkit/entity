@@ -46,21 +46,30 @@ namespace kernel {
     const M              metric;
 
     const EnergyBinning energy_binning;
+    // 1 / c^2 of the HYBRID ions in code velocity units (0: c = inf); the
+    // SRPIC/GRPIC branches use c = 1 and ignore it
+    const real_t        inv_c2;
 
     ParticleDistributionBase_kernel(const Particles<M::Dim, M::CoordType>& particles,
                                     const EnergyBinning& energy_binning,
-                                    const M&             metric)
+                                    const M&             metric,
+                                    real_t               inv_c2 = ZERO)
       : particles { static_cast<const ParticleArrays&>(particles) }
       , is_massive { (particles.mass() != 0.0f) }
       , energy_binning { energy_binning }
-      , metric { metric } {}
+      , metric { metric }
+      , inv_c2 { inv_c2 } {}
 
     Inline auto EnergyBinIndex(prtlidx_t p) const -> size_t {
       real_t en;
       if constexpr (S == SimEngine::HYBRID) {
-        // non-relativistic hybrid ions (ux holds the 3-velocity): kinetic
-        // energy per unit mass v^2/2, the Newtonian limit of gamma - 1
-        en = HALF * NORM_SQR(particles.ux1(p), particles.ux2(p), particles.ux3(p));
+        // hybrid ions carry u = gamma v (code velocity units), gamma^2 =
+        // 1 + u^2 / c^2: kinetic energy per unit mass (gamma - 1) c^2 =
+        // u^2 / (gamma + 1), which is v^2/2 for c -> inf
+        const real_t u_sqr {
+          NORM_SQR(particles.ux1(p), particles.ux2(p), particles.ux3(p))
+        };
+        en = u_sqr / (math::sqrt(ONE + u_sqr * inv_c2) + ONE);
       } else if constexpr (::traits::engine::VelocitiesInCartesianBasis<S>) {
         if (is_massive) {
           en = U2GAMMA(particles.ux1(p), particles.ux2(p), particles.ux3(p)) - ONE;
@@ -115,8 +124,9 @@ namespace kernel {
     ParticleDistribution_kernel(const Particles<M::Dim, M::CoordType>& particles,
                                 const scatter_array_t<real_t*>& dn_scatter,
                                 const EnergyBinning&            energy_binning,
-                                const M&                        metric)
-      : ParticleDistributionBase_kernel<S, M>(particles, energy_binning, metric)
+                                const M&                        metric,
+                                real_t                          inv_c2 = ZERO)
+      : ParticleDistributionBase_kernel<S, M>(particles, energy_binning, metric, inv_c2)
       , dn_scatter { dn_scatter } {}
 
     Inline void operator()(prtlidx_t p) const {
@@ -151,8 +161,9 @@ namespace kernel {
       const array_t<real_t[Dim]>             dncells_i,
       const array_t<size_t[Dim]>             nbins_i,
       const EnergyBinning&                   energy_binning,
-      const M&                               metric)
-      : ParticleDistributionBase_kernel<S, M>(particles, energy_binning, metric)
+      const M&                               metric,
+      real_t                                 inv_c2 = ZERO)
+      : ParticleDistributionBase_kernel<S, M>(particles, energy_binning, metric, inv_c2)
       , dn_scatter { dn_scatter }
       , nmin_i { nmin_i }
       , dncells_i { dncells_i }

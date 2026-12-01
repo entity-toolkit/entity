@@ -64,6 +64,10 @@ namespace ntt {
       "output.fields.smoothing.order");
     const auto smooth_method = OutputSmoothingType::from_string(
       params.template get<std::string>("output.fields.smoothing.method"));
+    // 1/c^2 of the hybrid ions (u = gamma v); unused by SRPIC/GRPIC
+    const auto inv_c2 = (S == SimEngine::HYBRID)
+                          ? params.template get<real_t>("hybrid.inv_c2")
+                          : ZERO;
 
     for (const auto& sp : specs) {
       auto& prtl_spec = prtl_species[sp - 1];
@@ -80,7 +84,8 @@ namespace ntt {
                                                    ni2,
                                                    inv_n0,
                                                    smooth_order,
-                                                   smooth_method));
+                                                   smooth_method,
+                                                   inv_c2));
     }
     Kokkos::Experimental::contribute(buffer, scatter_buff);
   }

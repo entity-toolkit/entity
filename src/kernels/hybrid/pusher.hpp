@@ -1,6 +1,6 @@
 /**
  * @file kernels/hybrid/pusher.hpp
- * @brief Non-relativistic modified-Boris ion pusher (+ fused moment deposit)
+ * @brief Relativistic modified-Boris ion pusher (+ fused moment deposit)
  *        for the HYBRID engine
  * @implements
  *   - kernel::hybrid::PushMode
@@ -10,35 +10,44 @@
  *   - kernel::hybrid::
  *
  * Implements the Pegasus modified-Boris integrator (Kunz, Stone & Bai 2014,
- * arXiv:1311.4865, eq. 12) for the base case sigma = varpi = 0. One push advances
- * a particle from t^(n) to t^(n+1) using fields centered at t^(n+1/2):
+ * arXiv:1311.4865, eq. 12) for the base case sigma = varpi = 0, with the
+ * relativistic Boris kick (as in dHybridR, Haggerty & Caprioli 2019). The ions
+ * carry the spatial part of the 4-velocity, u = gamma v, in code velocity units;
+ * gamma = sqrt(1 + |u|^2 / c^2) with c the speed of light in the same units
+ * (`hybrid.c`, passed as inv_c2 = 1/c^2). One push advances a particle from
+ * t^(n) to t^(n+1) using fields centered at t^(n+1/2):
  *
- *   (12a)  x*       = x^(n)    + (dt/2) v^(n)         // first half drift
- *   (12b)  v^-      = v^(n)    + (dt/2) c Ec          // first electric half-kick
- *   (12c)  v^+      = v^- + rotation(Bc)              // Boris rotation (gamma = 1)
- *   (12d)  v^(n+1)  = v^+      + (dt/2) c Ec          // second electric half-kick
- *   (12e)  x^(n+1)  = x*       + (dt/2) v^(n+1)       // second half drift
+ *   (12a)  x*       = x^(n) + (dt/2) u^(n) / gamma^(n)    // first half drift
+ *   (12b)  u^-      = u^(n) + (dt/2) k Ec                 // first electric half-kick
+ *   (12c)  u^+      = u^- rotated about t,                // Boris rotation,
+ *                     t = (dt/2) k Bc / gamma(u^-)        //   gamma after (12b)
+ *   (12d)  u^(n+1)  = u^+   + (dt/2) k Ec                 // second electric half-kick
+ *   (12e)  x^(n+1)  = x*    + (dt/2) u^(n+1) / gamma^(n+1) // second half drift
  *
- * with the coupling c = (q/m), folded with omegaB0*dt/2 into `normalized_dt_half`.
+ * with the coupling k = (q/m) omegaB0, folded with dt/2 into `normalized_dt_half`.
+ * The rotation preserves |u|, so at E = 0 gamma is conserved and the particle
+ * gyrates at Omega/gamma. With inv_c2 = 0 (c -> infinity) gamma = 1 and the step
+ * is the non-relativistic Pegasus step.
  * Ec, Bc are *cell-centered*, *time-centered at n+1/2* fields (the `bckp` buffer:
  * Ec in comps 0..2, Bc in comps 3..5), interpolated at the predicted position x*
  * with the SAME shape function used by the deposit (paper §3.2).
  *
  * FUSED DEPOSIT. Immediately after advancing a particle, the kernel deposits the
  * ion charge density N = sum(w*q) -> aux comp 3 and current density
- * V = sum(w*q*v) -> aux comps 0..2, with NO Lorentz factor (non-relativistic);
- * N equals the electron density by quasi-neutrality. This avoids a second
+ * V = sum(w*q*u/gamma) -> aux comps 0..2. N is the lab-frame density (no Lorentz
+ * factor) and equals the electron density by quasi-neutrality, so V/N is the ion
+ * bulk 3-velocity (bounded by c) that the Ohm's law uses. This avoids a second
  * pass through the particle table and lets the transient predictor produce its
  * predicted moments WITHOUT writing the particle arrays (so no save/restore of
- * x^(n), v^(n) is needed — both pushes start from the stored state).
+ * x^(n), u^(n) is needed — both pushes start from the stored state).
  *
  * The template `PushMode Mode` selects the three uses (Pegasus Fig. 2):
- *   - MomentsOnly : deposit N,V from the stored x^(n), v^(n); no push, no store.
+ *   - MomentsOnly : deposit N,V from the stored x^(n), u^(n); no push, no store.
  *                   Used once at step 0 to seed aux with N^(0), V^(0).
  *   - Predictor   : push in registers (Fig. 2 steps 7+8), deposit predicted
  *                   N', V'; do NOT write the particle arrays, no particle BCs.
  *   - Corrector   : push (Fig. 2 step 12), deposit final N^(n+1), V^(n+1), AND
- *                   write back x^(n+1), v^(n+1) (+ i/dx_prev) and apply particle BCs.
+ *                   write back x^(n+1), u^(n+1) (+ i/dx_prev) and apply particle BCs.
  *
  * SINK ROUTING. The per-particle flow is shared between the flat and the tiled
  * (TILED_DEPOSIT) launches through a sink object (see the TiledScatter_kernel
@@ -50,10 +59,10 @@
  * routes to per-tile SLM scratch when the footprint fits and to the
  * bounds-clipped global escape valve when it does not.
  *
- * @note NON-RELATIVISTIC. ux1/ux2/ux3 store the 3-velocity v; gamma == 1 everywhere
- *       (no 1/sqrt(1+v^2) in the rotation, no dt/gamma in the drift).
- * @note Cartesian Minkowski only. 1D gather/deposit are implemented; 2D/3D are
- *       stubs (the hybrid EMF solver is itself 1D-only for now).
+ * @note ux1/ux2/ux3 store u = gamma v. Only the ions are relativistic: the
+ *       massless-electron Ohm's law has no displacement current and consumes
+ *       the lab-frame N and the bulk 3-velocity V/N.
+ * @note Cartesian Minkowski only (1D/2D/3D).
  * @see PIC/hybrid/pusher.md for the full plan and the correctness traps.
  */
 
@@ -98,6 +107,7 @@ namespace kernel::hybrid {
     const real_t inv_n0;        // = 1 / scales.n0  (number-density normalization)
     const bool   use_weights;
     const int    ni1, ni2, ni3; // # active cells per direction (periodic wrap)
+    const real_t inv_c2;        // = 1/c^2, code velocity units (0: c = inf)
 
     PusherContext(float  mass,
                   float  charge,
@@ -107,7 +117,8 @@ namespace kernel::hybrid {
                   bool   use_weights,
                   int    ni1,
                   int    ni2,
-                  int    ni3)
+                  int    ni3,
+                  real_t inv_c2)
       : mass { mass }
       , charge { charge }
       , dt { dt }
@@ -116,7 +127,8 @@ namespace kernel::hybrid {
       , use_weights { use_weights }
       , ni1 { ni1 }
       , ni2 { ni2 }
-      , ni3 { ni3 } {}
+      , ni3 { ni3 }
+      , inv_c2 { inv_c2 } {}
   };
 
   /**
@@ -245,7 +257,7 @@ namespace kernel::hybrid {
         return;
       }
 
-      // load start-of-step state x^(n), v^(n); ux holds the 3-velocity v
+      // load start-of-step state x^(n), u^(n); ux holds the 4-velocity u
       const int      i1n { particles.i1(p) };
       const prtldx_t dx1n { particles.dx1(p) };
       int            i2n { 0 }, i3n { 0 };
@@ -264,18 +276,21 @@ namespace kernel::hybrid {
       real_t dx1 { static_cast<real_t>(dx1n) };
       real_t dx2 { static_cast<real_t>(dx2n) };
       real_t dx3 { static_cast<real_t>(dx3n) };
-      vec_t<Dim::_3D> v { particles.ux1(p), particles.ux2(p), particles.ux3(p) };
+      vec_t<Dim::_3D> u { particles.ux1(p), particles.ux2(p), particles.ux3(p) };
+      // 1/gamma of the current u: u^(n) here, u^(n+1) after the push
+      real_t inv_gamma { ONE / lorentzFactor(u) };
 
       if constexpr (Mode != PushMode::MomentsOnly) {
-        // (12a) first half drift to the predicted position x*
-        halfDrift(i1, dx1, i2, dx2, i3, dx3, v);
+        // (12a) first half drift to the predicted position x*, at v^(n)
+        halfDrift(i1, dx1, i2, dx2, i3, dx3, u, inv_gamma);
         // interpolate cell-centered Ec, Bc at x* (Cartesian: already in XYZ basis)
         vec_t<Dim::_3D> e0 { ZERO }, b0 { ZERO };
         gather(i1, dx1, i2, dx2, i3, dx3, e0, b0);
         // (12b-d) electric half-kick / Boris rotation / electric half-kick
-        velocityPush(e0, b0, v);
-        // (12e) second half drift to x^(n+1)
-        halfDrift(i1, dx1, i2, dx2, i3, dx3, v);
+        velocityPush(e0, b0, u);
+        inv_gamma = ONE / lorentzFactor(u);
+        // (12e) second half drift to x^(n+1), at v^(n+1)
+        halfDrift(i1, dx1, i2, dx2, i3, dx3, u, inv_gamma);
       }
 
       // deposit-time footprint from the post-push register position (for
@@ -304,7 +319,7 @@ namespace kernel::hybrid {
       }
 
       // fused moment deposit at the advanced (or, for MomentsOnly, the stored) state
-      deposit(p, i1, dx1, i2, dx2, i3, dx3, v, sink);
+      deposit(p, i1, dx1, i2, dx2, i3, dx3, u, inv_gamma, sink);
 
       // corrector commits the accepted move -> store back + particle boundaries
       if constexpr (Mode == PushMode::Corrector) {
@@ -326,53 +341,62 @@ namespace kernel::hybrid {
           particles.i3(p)       = i3;
           particles.dx3(p)      = static_cast<prtldx_t>(dx3);
         }
-        particles.ux1(p) = v[0];
-        particles.ux2(p) = v[1];
-        particles.ux3(p) = v[2];
+        particles.ux1(p) = u[0];
+        particles.ux2(p) = u[1];
+        particles.ux3(p) = u[2];
         boundaryConditions(p);
       }
     }
 
+    // Lorentz factor gamma = sqrt(1 + |u|^2 / c^2) of the 4-velocity u
+    Inline auto lorentzFactor(const vec_t<Dim::_3D>& u) const -> real_t {
+      return math::sqrt(ONE + NORM_SQR(u[0], u[1], u[2]) * ctx.inv_c2);
+    }
+
     // ........................................................................
-    // velocity update — eq. (12b)-(12d), gamma == 1
+    // 4-velocity update — eq. (12b)-(12d), relativistic Boris kick.
     // e0,b0 enter as the raw interpolated fields and are scaled here.
     // ........................................................................
     Inline void velocityPush(vec_t<Dim::_3D>& e0,
                              vec_t<Dim::_3D>& b0,
-                             vec_t<Dim::_3D>& v) const {
+                             vec_t<Dim::_3D>& u) const {
       e0[0] *= normalized_dt_half;
       e0[1] *= normalized_dt_half;
       e0[2] *= normalized_dt_half;
-      b0[0] *= normalized_dt_half; // t = (dt/2) c B   (NO relativistic 1/gamma!)
-      b0[1] *= normalized_dt_half;
-      b0[2] *= normalized_dt_half;
 
-      // (12b) v^- = v + (dt/2) c E
-      v[0] += e0[0];
-      v[1] += e0[1];
-      v[2] += e0[2];
+      // (12b) u^- = u + (dt/2) k E
+      u[0] += e0[0];
+      u[1] += e0[1];
+      u[2] += e0[2];
 
-      // (12c) Boris rotation: v^+ = v^- + s (v^- + v^- x t) x t,  s = 2/(1+|t|^2)
+      // rotation vector t = (dt/2) k B / gamma^-, gamma^- the Lorentz factor of
+      // u^-; taking gamma before the half-kick instead makes the push first order
+      const real_t coeff_b { normalized_dt_half / lorentzFactor(u) };
+      b0[0] *= coeff_b;
+      b0[1] *= coeff_b;
+      b0[2] *= coeff_b;
+
+      // (12c) Boris rotation: u^+ = u^- + s (u^- + u^- x t) x t,  s = 2/(1+|t|^2)
       const real_t          s { TWO / (ONE + NORM_SQR(b0[0], b0[1], b0[2])) };
-      const vec_t<Dim::_3D> vp {
-        (v[0] + CROSS_x1(v[0], v[1], v[2], b0[0], b0[1], b0[2])) * s,
-        (v[1] + CROSS_x2(v[0], v[1], v[2], b0[0], b0[1], b0[2])) * s,
-        (v[2] + CROSS_x3(v[0], v[1], v[2], b0[0], b0[1], b0[2])) * s
+      const vec_t<Dim::_3D> up {
+        (u[0] + CROSS_x1(u[0], u[1], u[2], b0[0], b0[1], b0[2])) * s,
+        (u[1] + CROSS_x2(u[0], u[1], u[2], b0[0], b0[1], b0[2])) * s,
+        (u[2] + CROSS_x3(u[0], u[1], u[2], b0[0], b0[1], b0[2])) * s
       };
-      v[0] += CROSS_x1(vp[0], vp[1], vp[2], b0[0], b0[1], b0[2]);
-      v[1] += CROSS_x2(vp[0], vp[1], vp[2], b0[0], b0[1], b0[2]);
-      v[2] += CROSS_x3(vp[0], vp[1], vp[2], b0[0], b0[1], b0[2]);
+      u[0] += CROSS_x1(up[0], up[1], up[2], b0[0], b0[1], b0[2]);
+      u[1] += CROSS_x2(up[0], up[1], up[2], b0[0], b0[1], b0[2]);
+      u[2] += CROSS_x3(up[0], up[1], up[2], b0[0], b0[1], b0[2]);
 
-      // (12d) v^(n+1) = v^+ + (dt/2) c E
-      v[0] += e0[0];
-      v[1] += e0[1];
-      v[2] += e0[2];
+      // (12d) u^(n+1) = u^+ + (dt/2) k E
+      u[0] += e0[0];
+      u[1] += e0[1];
+      u[2] += e0[2];
     }
 
     // ........................................................................
-    // half-step drift: x += (dt/2) v, expressed as i/dx increments.
-    // transform<i,XYZ,U> converts the Cartesian velocity to a coordinate
-    // (cell-fraction) velocity by dividing by the cell size dx.
+    // half-step drift: x += (dt/2) v with v = u / gamma, expressed as i/dx
+    // increments. transform<i,XYZ,U> converts the Cartesian velocity to a
+    // coordinate (cell-fraction) velocity by dividing by the cell size dx.
     // ........................................................................
     Inline void halfDrift(int&                   i1,
                           real_t&                dx1,
@@ -380,19 +404,21 @@ namespace kernel::hybrid {
                           real_t&                dx2,
                           int&                   i3,
                           real_t&                dx3,
-                          const vec_t<Dim::_3D>& v) const {
-      coord_t<D> xp { ZERO };
+                          const vec_t<Dim::_3D>& u,
+                          real_t                 inv_gamma) const {
+      const real_t dt_half_v { dt_half * inv_gamma }; // (dt/2) / gamma
+      coord_t<D>   xp { ZERO };
       xCoord(i1, dx1, i2, dx2, i3, dx3, xp);
       if constexpr (D == Dim::_1D || D == Dim::_2D || D == Dim::_3D) {
-        dx1 += metric.template transform<1, Idx::XYZ, Idx::U>(xp, v[0]) * dt_half;
+        dx1 += metric.template transform<1, Idx::XYZ, Idx::U>(xp, u[0]) * dt_half_v;
         rebucket(i1, dx1);
       }
       if constexpr (D == Dim::_2D || D == Dim::_3D) {
-        dx2 += metric.template transform<2, Idx::XYZ, Idx::U>(xp, v[1]) * dt_half;
+        dx2 += metric.template transform<2, Idx::XYZ, Idx::U>(xp, u[1]) * dt_half_v;
         rebucket(i2, dx2);
       }
       if constexpr (D == Dim::_3D) {
-        dx3 += metric.template transform<3, Idx::XYZ, Idx::U>(xp, v[2]) * dt_half;
+        dx3 += metric.template transform<3, Idx::XYZ, Idx::U>(xp, u[2]) * dt_half_v;
         rebucket(i3, dx3);
       }
     }
@@ -525,12 +551,11 @@ namespace kernel::hybrid {
     }
 
     // ........................................................................
-    // fused moment deposit:  N = q -> comp 3,  V = q*v -> comps 0..2
-    // (non-relativistic). Cell-centered, shape-weighted, transpose of
-    // `gather`. Writes go through the sink's emit(c..., comp, val); bounds
-    // handling lives in the sink (FlatSink clips per write, the tiled sink
-    // routes per the select()ed footprint), so the loops here are
-    // unconditional.
+    // fused moment deposit:  N = q -> comp 3,  V = q*u/gamma -> comps 0..2.
+    // Cell-centered, shape-weighted, transpose of `gather`. Writes go through
+    // the sink's emit(c..., comp, val); bounds handling lives in the sink
+    // (FlatSink clips per write, the tiled sink routes per the select()ed
+    // footprint), so the loops here are unconditional.
     // ........................................................................
     template <class SinkLike>
     Inline void deposit(prtlidx_t              p,
@@ -540,7 +565,8 @@ namespace kernel::hybrid {
                         real_t                 dx2,
                         int                    i3,
                         real_t                 dx3,
-                        const vec_t<Dim::_3D>& v,
+                        const vec_t<Dim::_3D>& u,
+                        real_t                 inv_gamma,
                         SinkLike&              emit) const {
       real_t w { ctx.inv_n0 };
       if constexpr (D == Dim::_1D) {
@@ -556,13 +582,15 @@ namespace kernel::hybrid {
       if (ctx.use_weights) {
         w *= particles.weight(p);
       }
-      // charge-weighted moments for the Ohm's law: N = sum q w (the electron
-      // density by quasi-neutrality), V = sum q w v (the ion current density),
-      // so V/N is the charge-weighted ion bulk velocity
+      // charge-weighted moments for the Ohm's law: N = sum q w (the lab-frame
+      // electron density by quasi-neutrality), V = sum q w v with v = u/gamma
+      // (the ion current density), so V/N is the charge-weighted ion bulk
+      // 3-velocity
       const real_t cN { w * static_cast<real_t>(ctx.charge) };
-      const real_t cV0 { cN * v[0] };
-      const real_t cV1 { cN * v[1] };
-      const real_t cV2 { cN * v[2] };
+      const real_t cNv { cN * inv_gamma };
+      const real_t cV0 { cNv * u[0] };
+      const real_t cV1 { cNv * u[1] };
+      const real_t cV2 { cNv * u[2] };
 
       if constexpr (D == Dim::_1D) {
         for (int di1 { -window }; di1 <= window; ++di1) {
@@ -614,8 +642,9 @@ namespace kernel::hybrid {
 
     // ........................................................................
     // particle boundaries — periodic / absorb / reflect (Cartesian Minkowski,
-    // so a reflection just negates the corresponding 3-velocity component), plus
-    // the MPI leaving-direction tagging. Modeled on kernels/pushers/sr.hpp:659-814.
+    // so a reflection just negates the corresponding 4-velocity component and
+    // leaves gamma unchanged), plus the MPI leaving-direction tagging. Modeled
+    // on kernels/pushers/sr.hpp:659-814.
     // ........................................................................
     Inline void boundaryConditions(prtlidx_t p) const {
       if constexpr (D == Dim::_1D || D == Dim::_2D || D == Dim::_3D) {

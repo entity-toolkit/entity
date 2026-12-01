@@ -145,6 +145,10 @@ namespace arch {
     const auto ni2         = domain.mesh.n_active(in::x2);
     const auto inv_n0      = ONE / params.template get<real_t>("scales.n0");
     const auto use_weights = params.template get<bool>("particles.use_weights");
+    // 1/c^2 of the hybrid ions (u = gamma v); unused by SRPIC/GRPIC
+    const auto inv_c2      = (S == SimEngine::HYBRID)
+                               ? params.template get<real_t>("hybrid.inv_c2")
+                               : ZERO;
 
     if constexpr (M::Dim == Dim::_1D) {
       Kokkos::deep_copy(Kokkos::subview(buffer, Kokkos::ALL(), buffer_idx), ZERO);
@@ -173,7 +177,8 @@ namespace arch {
                                                    ni2,
                                                    inv_n0,
                                                    smoothing_order,
-                                                   smoothing_method));
+                                                   smoothing_method,
+                                                   inv_c2));
     }
     Kokkos::Experimental::contribute(buffer, scatter_buff);
   }
