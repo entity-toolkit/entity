@@ -5,11 +5,27 @@ cmake_policy(SET CMP0110 NEW)
 
 set(PROJECT_NAME entity)
 
+execute_process(
+  COMMAND git describe --tags --first-parent --match "v[0-9]*" --dirty
+  WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+  OUTPUT_VARIABLE ENTITY_GIT_DESCRIBE
+  OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+
+if(ENTITY_GIT_DESCRIBE MATCHES "^v([0-9]+\\.[0-9]+\\.[0-9]+)")
+  set(ENTITY_VERSION_NUM "${CMAKE_MATCH_1}")
+else()
+  # no git repo (or no reachable version tag): use a placeholder version
+  message(WARNING "Could not determine Entity version from git tags")
+  set(ENTITY_VERSION_NUM "0.0.0")
+  set(ENTITY_GIT_DESCRIBE "v0.0.0-unknown")
+endif()
+string(REGEX REPLACE "^v" "" ENTITY_VERSION_FULL "${ENTITY_GIT_DESCRIBE}")
+
 project(
   ${PROJECT_NAME}
-  VERSION 1.6.0
+  VERSION ${ENTITY_VERSION_NUM}
   LANGUAGES CXX C)
-add_compile_options("-D ENTITY_VERSION=\"${PROJECT_VERSION}\"")
+add_compile_options("-D ENTITY_VERSION=\"${ENTITY_VERSION_FULL}\"")
 set(hash_cmd "git diff --quiet src/ && echo $(git rev-parse HEAD) ")
 string(APPEND hash_cmd "|| echo $(git rev-parse HEAD)-mod")
 execute_process(
