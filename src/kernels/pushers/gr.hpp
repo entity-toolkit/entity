@@ -71,6 +71,8 @@ namespace kernel::gr {
   template <GRMetricClass M>
   class Pusher_kernel {
     static constexpr auto D = M::Dim;
+    // cuda 13+ introduced a regression where D is not deduced correctly
+    using coord_D           = coord_t<D>;
 
   private:
     const PusherContext       ctx;
@@ -121,7 +123,7 @@ namespace kernel::gr {
      */
     template <typename T>
     Inline void GeodesicMomentumPush(T,
-                                     const coord_t<D>&      xp,
+                                     const coord_D&         xp,
                                      const vec_t<Dim::_3D>& vp,
                                      vec_t<Dim::_3D>&       vp_upd) const;
 
@@ -134,9 +136,9 @@ namespace kernel::gr {
      */
     template <typename T>
     Inline void GeodesicCoordinatePush(T,
-                                       const coord_t<D>&      xp,
+                                       const coord_D&         xp,
                                        const vec_t<Dim::_3D>& vp,
-                                       coord_t<D>&            xp_upd) const;
+                                       coord_D&               xp_upd) const;
 
     /**
      * @brief Iterative geodesic pusher substep (old method).
@@ -148,9 +150,9 @@ namespace kernel::gr {
      */
     template <typename T>
     Inline void GeodesicFullPush(T,
-                                 const coord_t<D>&      xp,
+                                 const coord_D&         xp,
                                  const vec_t<Dim::_3D>& vp,
-                                 coord_t<D>&            xp_upd,
+                                 coord_D&               xp_upd,
                                  vec_t<Dim::_3D>&       vp_upd) const;
 
     /**
@@ -162,7 +164,7 @@ namespace kernel::gr {
      */
     template <typename T>
     Inline void UpdatePhi(T,
-                          const coord_t<D>&      xp,
+                          const coord_D&         xp,
                           const vec_t<Dim::_3D>& vp,
                           real_t                 phi) const;
 
@@ -274,7 +276,7 @@ namespace kernel::gr {
   template <GRMetricClass M>
   template <typename T>
   Inline void Pusher_kernel<M>::GeodesicMomentumPush(T,
-                                                     const coord_t<D>&      xp,
+                                                     const coord_D&         xp,
                                                      const vec_t<Dim::_3D>& vp,
                                                      vec_t<Dim::_3D>& vp_upd) const {
     if constexpr (D == Dim::_1D) {
@@ -347,9 +349,9 @@ namespace kernel::gr {
   template <GRMetricClass M>
   template <typename T>
   Inline void Pusher_kernel<M>::GeodesicCoordinatePush(T,
-                                                       const coord_t<D>& xp,
+                                                       const coord_D& xp,
                                                        const vec_t<Dim::_3D>& vp,
-                                                       coord_t<D>& xp_upd) const {
+                                                       coord_D& xp_upd) const {
     if constexpr (D == Dim::_1D) {
       raise::KernelError(HERE, "GeodesicCoordinatePush: 1D implementation called");
     } else if constexpr (D == Dim::_2D) {
@@ -399,9 +401,9 @@ namespace kernel::gr {
   template <GRMetricClass M>
   template <typename T>
   Inline void Pusher_kernel<M>::GeodesicFullPush(T,
-                                                 const coord_t<D>&      xp,
+                                                 const coord_D&         xp,
                                                  const vec_t<Dim::_3D>& vp,
-                                                 coord_t<D>&            xp_upd,
+                                                 coord_D&               xp_upd,
                                                  vec_t<Dim::_3D>& vp_upd) const {
     if constexpr (D == Dim::_1D) {
       raise::KernelError(HERE, "GeodesicFullPush: 1D implementation called");
@@ -473,7 +475,7 @@ namespace kernel::gr {
   template <GRMetricClass M>
   template <typename T>
   Inline void Pusher_kernel<M>::UpdatePhi(T,
-                                          const coord_t<D>&      xp,
+                                          const coord_D&         xp,
                                           const vec_t<Dim::_3D>& vp,
                                           real_t                 phi) const {
     if constexpr (D == Dim::_1D) {
