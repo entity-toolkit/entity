@@ -157,14 +157,25 @@ printchoices(
   DEBUG_REPORT
   46)
 
-if(NOT ${PROJECT_VERSION_TWEAK} EQUAL 0)
-  set(VERSION_SYMBOL "v${PROJECT_VERSION_MAJOR}." "${PROJECT_VERSION_MINOR}.")
-  string(APPEND VERSION_SYMBOL
-         "${PROJECT_VERSION_PATCH}-rc${PROJECT_VERSION_TWEAK}")
+# full version from `git describe` (e.g. v1.6.0-dev-14-g920b5c5-dirty)
+if(NOT "${ENTITY_GIT_DESCRIBE}" STREQUAL "")
+  set(VERSION_SYMBOL "${ENTITY_GIT_DESCRIBE}")
 else()
-  set(VERSION_SYMBOL "v${PROJECT_VERSION_MAJOR}.")
-  string(APPEND VERSION_SYMBOL
-         "${PROJECT_VERSION_MINOR}.${PROJECT_VERSION_PATCH}    ")
+  set(VERSION_SYMBOL "v${PROJECT_VERSION}")
+endif()
+
+# align the version line with the tail of the logo (column 36); if the version
+# is too long, put the logo tail on its own line above it
+set(LOGO_TAIL_COL 36)
+set(VERSION_LINE "Entity ${VERSION_SYMBOL}")
+string(LENGTH "${VERSION_LINE}" VERSION_LINE_LEN)
+if(VERSION_LINE_LEN LESS LOGO_TAIL_COL)
+  math(EXPR VERSION_PAD "${LOGO_TAIL_COL} - ${VERSION_LINE_LEN}")
+  string(REPEAT " " ${VERSION_PAD} VERSION_PADDING)
+  string(APPEND VERSION_LINE "${VERSION_PADDING}\\/__/")
+else()
+  string(REPEAT " " ${LOGO_TAIL_COL} VERSION_PADDING)
+  set(VERSION_LINE "${VERSION_PADDING}\\/__/\n${VERSION_LINE}")
 endif()
 
 set(REPORT_TEXT
@@ -176,7 +187,7 @@ set(REPORT_TEXT
  \\ \\____\\ \\_\\ \\_\\ \\__\\\\ \\_\\ \\__\\\\ \\____ \\/\\_\\
   \\/____/\\/_/\\/_/\\/__/ \\/_/\\/__/ \\/___/  \\/_/
                                     /\\___/
-Entity ${VERSION_SYMBOL}\t\t    \\/__/")
+${VERSION_LINE}")
 string(APPEND REPORT_TEXT ${ColorReset} "\n")
 
 string(APPEND REPORT_TEXT ${DASHED_LINE_SYMBOL} "\n" "Configurations" "\n")
