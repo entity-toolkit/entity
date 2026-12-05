@@ -74,6 +74,8 @@ ARCH = {
 ALIAS = {"nvidia": "h100", "amd": "mi300x", "intel": "pvc", "mi250": "mi250x", "mi300": "mi300x",
          "gracehopper": "gh200", "grace-hopper": "gh200", "gh200x": "gh200"}
 PRECISION = {"single": 4, "double": 8}
+# tile edges accepted by the build (`tiled_deposit_tile_sizes` in CMakeLists.txt)
+ENTITY_TILE_SIZES = (4, 6, 8, 10, 12, 14, 16, 18, 20, 24)
 
 # arch choices offered in the TUI (canonical keys plus the meta-target "all")
 ARCH_CHOICES = list(ARCH.keys()) + ["all"]
@@ -228,9 +230,10 @@ def report_lines(name, key, hw, p, res):
     L.append("    %.1f KiB scratch/team, %d work-groups resident/%s, %.0f particles/team, %.0f%% halo"
              % (c["scratch"] / 1024.0, c["resident"], hw["cu"], c["npart"], 100 * c["halo_frac"]))
     team = min(hw["max_wg"], 256 - 256 % hw["subgroup"])
-    extra = "" if c["T"] <= 16 else "   (entity's tiled_deposit_tile_sizes list stops at 16; extend it)"
+    build_T = max([t for t in ENTITY_TILE_SIZES if t <= c["T"]] or [ENTITY_TILE_SIZES[0]])
+    extra = "" if build_T == c["T"] else "   (T = %d is not in entity's tiled_deposit_tile_sizes; extend it)" % c["T"]
     L.append("    entity build:  -D tiled_deposit=ON -D tiled_deposit_tile_size=%d -D tiled_deposit_drift=%d%s"
-             % (min(c["T"], 16), p.drift, extra))
+             % (build_T, p.drift, extra))
     L.append("    team (work-group) size: Kokkos::AUTO by default; to override, set in the toml")
     L.append("    [algorithms.deposit] tiled_deposit_team_size = %d   (0 = AUTO; keep a multiple of"
              % team)

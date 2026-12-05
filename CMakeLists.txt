@@ -81,7 +81,7 @@ set(tiled_deposit_tile_size
     ${default_tiled_deposit_tile_size}
     CACHE STRING "tiled deposit tile edge length in cells")
 set(tiled_deposit_tile_sizes
-    "4;6;8;10;12;14;16"
+    "4;6;8;10;12;14;16;18;20;24"
     CACHE STRING "tiled deposit tile-size choices")
 set(tiled_deposit_drift
     ${default_tiled_deposit_drift}
