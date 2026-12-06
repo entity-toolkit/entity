@@ -122,7 +122,7 @@ auto main(int argc, char* argv[]) -> int {
       // Tile geometry, mirroring sort::PositionToTileIndex. T = 1 (no
       // tiled_deposit) reproduces the legacy per-cell ordering.
 #if defined(TILED_DEPOSIT)
-      const ncells_t T = static_cast<ncells_t>(TILED_DEPOSIT_TILE_SIZE);
+      const ncells_t T = static_cast<ncells_t>(TiledDepositTileSize<Dim::_2D>());
 #else
       const ncells_t T = 1u;
 #endif
@@ -319,7 +319,7 @@ auto main(int argc, char* argv[]) -> int {
       // the legacy path keeps them as a weight == -1 suffix. T = 1
       // reproduces the legacy per-cell order.
 #if defined(TILED_DEPOSIT)
-      const ncells_t T = static_cast<ncells_t>(TILED_DEPOSIT_TILE_SIZE);
+      const ncells_t T = static_cast<ncells_t>(TiledDepositTileSize<Dim::_3D>());
 #else
       const ncells_t T = 1u;
 #endif
@@ -388,7 +388,7 @@ auto main(int argc, char* argv[]) -> int {
            std::pair<ncells_t, ncells_t> {  4u,  3u },
            std::pair<ncells_t, ncells_t> { 20u, 15u }
     }) {
-      const ncells_t T      = static_cast<ncells_t>(TILED_DEPOSIT_TILE_SIZE);
+      const ncells_t T = static_cast<ncells_t>(TiledDepositTileSize<Dim::_2D>());
       const ncells_t nt1    = nt.first;
       const ncells_t nt2    = nt.second;
       const ncells_t ntiles = nt1 * nt2;
