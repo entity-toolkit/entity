@@ -72,7 +72,8 @@ namespace ntt {
                                 const M&                    local_metric,
                                 const ndfield_t<M::Dim, 3>& cur,
                                 real_t                      dt,
-                                int                         team_size_req) {
+                                int                         team_size_req,
+                                bool                        use_weights) {
       static_assert(O <= 11u, "Shape order must be <= 11");
       constexpr unsigned short T      = TiledDepositTileSize<M::Dim>();
       const auto&              layout = species.tile_layout();
@@ -85,10 +86,18 @@ namespace ntt {
                      "with ntiles_total",
                      HERE);
 
-      auto deposit_kernel =
+      // bound on a single write, used by the fixed-point tile scratch only
+      const real_t write_bound = kernel::TiledDepositFixedPoint
+                                   ? kernel::CurrentsWriteBound(species,
+                                                                species.npart(),
+                                                                species.charge(),
+                                                                dt,
+                                                                use_weights)
+                                   : ZERO;
+      auto         deposit_kernel =
         kernel::DepositCurrentsTiled_kernel<SimEngine::GRPIC, M, O, T> {
-          cur, species, local_metric,   (real_t)(species.charge()),
-          dt,  layout,  species.npart()
+          cur, species, local_metric,    (real_t)(species.charge()),
+          dt,  layout,  species.npart(), write_bound
         };
 
       // Policy boilerplate (scratch sizing, optional explicit team size with
@@ -140,6 +149,10 @@ namespace ntt {
       const auto team_size_req = static_cast<int>(
         engine_params.get<std::size_t>("tiled_deposit_team_size",
                                        std::optional<std::size_t> { 0u }));
+      // particles without weights carry weight 1 (bound of the fixed-point
+      // tile scratch, see kernel::CurrentsWriteBound)
+      const auto use_weights = engine_params.get<bool>("use_weights",
+                                                       std::optional<bool> { true });
 
       // Tiled deposit. Correctness no longer depends on the SoA being in a
       // "sorted" state at deposit time — the tiled kernel handles a stale
@@ -183,7 +196,8 @@ namespace ntt {
                                                  domain.mesh.metric,
                                                  domain.fields.cur0,
                                                  dt,
-                                                 team_size_req);
+                                                 team_size_req,
+                                                 use_weights);
         }
       }
 #else

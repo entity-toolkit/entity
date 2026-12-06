@@ -13,6 +13,7 @@
  * @implements
  *   - kernel::CurrentsDepositBody<>            (TILED_DEPOSIT only)
  *   - kernel::DepositCurrentsTiled_kernel<>    (TILED_DEPOSIT only)
+ *   - kernel::CurrentsWriteBound -> real_t     (TILED_DEPOSIT only)
  * @namespaces:
  *   - kernel::
  */
@@ -148,35 +149,92 @@ namespace kernel {
    * `DRIFT` (the `tiled_deposit_drift` CMake knob) and the escape-valve /
    * charge-conservation argument are documented on the harness.
    */
-  template <SimEngine::type S, MetricClass M, unsigned short O, unsigned short T_TILE>
+  /**
+   * Whether the tiled current deposit accumulates its tile scratch in
+   * two-word fixed point (`tiled_deposit_fixed_point` CMake knob, macro
+   * TILED_DEPOSIT_FIXED_POINT) instead of real_t atomic adds.
+   */
+  #if defined(TILED_DEPOSIT_FIXED_POINT)
+  inline constexpr bool TiledDepositFixedPoint = true;
+  #else
+  inline constexpr bool TiledDepositFixedPoint = false;
+  #endif
+
+  template <SimEngine::type S, MetricClass M, unsigned short O, unsigned short T_TILE, bool FIXED = TiledDepositFixedPoint>
   class DepositCurrentsTiled_kernel
     : public TiledScatter_kernel<M::Dim,
                                  3,
                                  3,
                                  ((O == 0u) ? 2 : static_cast<int>(O)),
                                  T_TILE,
-                                 CurrentsDepositBody<S, M, O>> {
+                                 CurrentsDepositBody<S, M, O>,
+                                 FIXED> {
     static_assert(O <= 11u, "Shape order O must be <= 11");
 
     using body_t = CurrentsDepositBody<S, M, O>;
     using base_t =
-      TiledScatter_kernel<M::Dim, 3, 3, ((O == 0u) ? 2 : static_cast<int>(O)), T_TILE, body_t>;
+      TiledScatter_kernel<M::Dim, 3, 3, ((O == 0u) ? 2 : static_cast<int>(O)), T_TILE, body_t, FIXED>;
 
   public:
+    /**
+     * `write_bound` bounds |value| of a single write of every current
+     * component (see CurrentsWriteBound); it is used only by the fixed-point
+     * scratch (FIXED), where larger writes go to the global field.
+     */
     DepositCurrentsTiled_kernel(const ndfield_t<M::Dim, 3>& cur,
                                 const ParticleArrays&       prtls,
                                 const M&                    metric,
                                 real_t                      charge,
                                 real_t                      dt,
                                 const TileLayout<M::Dim>&   layout,
-                                npart_t                     npart)
+                                npart_t                     npart,
+                                real_t                      write_bound = ZERO)
       : base_t {
         cur,
         body_t { prtls, metric, charge, dt },
         layout,
-        npart
+        npart,
+        0,
+        Kokkos::Array<real_t, 3> { write_bound, write_bound, write_bound }
     } {}
   };
+
+  /**
+   * @brief Bound on |value| of a single current write of one species (host).
+   *
+   * Every write of `DepositOneParticle` is at most |weight * charge| / dt:
+   * an in-plane component is `weight * charge / dt` times a prefix sum of
+   * shape-factor differences (at most 1) times cross factors whose product
+   * with the 1/2 (2D) or 1/3 (3D) prefactor is at most 1; an out-of-plane
+   * component is `weight * charge * v` times a shape weight, with |v| dt at
+   * most half a cell under the CFL condition. The largest weight is reduced
+   * over the particles when the species carries weights and is 1 otherwise.
+   * Writes above the bound (e.g. the out-of-plane current near a polar
+   * axis) take the global path, so the bound affects the speed only.
+   */
+  inline auto CurrentsWriteBound(const ParticleArrays& prtls,
+                                 npart_t               npart,
+                                 real_t                charge,
+                                 real_t                dt,
+                                 bool                  use_weights) -> real_t {
+    real_t max_weight = ONE;
+    if (use_weights and npart > 0u) {
+      const auto weight = prtls.weight;
+      real_t     wmax   = ZERO;
+      Kokkos::parallel_reduce(
+        "CurrentsWriteBound",
+        npart,
+        Lambda(prtlidx_t p, real_t & m) {
+          const auto w = math::abs(weight(p));
+          m            = (w > m) ? w : m;
+        },
+        Kokkos::Max<real_t>(wmax));
+      if (wmax > ZERO) {
+        max_weight = wmax;
+      }
+    }
+    return max_weight * math::abs(charge) / dt;
+  }
 #endif // TILED_DEPOSIT
 
 } // namespace kernel
