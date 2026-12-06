@@ -287,26 +287,27 @@ namespace ntt {
           // skip the orthogonal directions
           continue;
         }
-        // if one of the boundaries is not periodic, then use it
-        // otherwise, use periodic
+        // the first physical boundary among the orthogonal directions wins (no
+        // exchange across a wall or axis); otherwise SYNC if any orthogonal
+        // direction communicates with another domain, else PERIODIC
         FldsBC flds_bc { FldsBC::INVALID };
         for (const auto& dir : assoc_orth) {
           const auto fldsbc_in_dir = current_domain.mesh.flds_bc_in(dir);
-          if (fldsbc_in_dir != FldsBC::PERIODIC) {
+          if (fldsbc_in_dir != FldsBC::PERIODIC and fldsbc_in_dir != FldsBC::SYNC) {
             flds_bc = fldsbc_in_dir;
             break;
-          } else {
-            flds_bc = FldsBC::PERIODIC;
+          } else if (fldsbc_in_dir == FldsBC::SYNC or flds_bc == FldsBC::INVALID) {
+            flds_bc = fldsbc_in_dir;
           }
         }
         PrtlBC prtl_bc { PrtlBC::INVALID };
         for (const auto& dir : assoc_orth) {
           const auto prtlbc_in_dir = current_domain.mesh.prtl_bc_in(dir);
-          if (prtlbc_in_dir != PrtlBC::PERIODIC) {
+          if (prtlbc_in_dir != PrtlBC::PERIODIC and prtlbc_in_dir != PrtlBC::SYNC) {
             prtl_bc = prtlbc_in_dir;
             break;
-          } else {
-            prtl_bc = PrtlBC::PERIODIC;
+          } else if (prtlbc_in_dir == PrtlBC::SYNC or prtl_bc == PrtlBC::INVALID) {
+            prtl_bc = prtlbc_in_dir;
           }
         }
         raise::ErrorIf(flds_bc == FldsBC::INVALID,
