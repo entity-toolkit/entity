@@ -195,20 +195,29 @@ namespace sort {
             return i1(p);
           }
         }();
+        // the index arrays of the axes beyond D are empty and not read
         const auto key2 = [&]() -> int {
-          if constexpr (UsePrev) {
-            const int raw = (i2(p) < i2_prev(p)) ? i2(p) : i2_prev(p);
-            return clamp_axis(raw, ncells2);
+          if constexpr (D == Dim::_2D or D == Dim::_3D) {
+            if constexpr (UsePrev) {
+              const int raw = (i2(p) < i2_prev(p)) ? i2(p) : i2_prev(p);
+              return clamp_axis(raw, ncells2);
+            } else {
+              return i2(p);
+            }
           } else {
-            return i2(p);
+            return 0;
           }
         }();
         const auto key3 = [&]() -> int {
-          if constexpr (UsePrev) {
-            const int raw = (i3(p) < i3_prev(p)) ? i3(p) : i3_prev(p);
-            return clamp_axis(raw, ncells3);
+          if constexpr (D == Dim::_3D) {
+            if constexpr (UsePrev) {
+              const int raw = (i3(p) < i3_prev(p)) ? i3(p) : i3_prev(p);
+              return clamp_axis(raw, ncells3);
+            } else {
+              return i3(p);
+            }
           } else {
-            return i3(p);
+            return 0;
           }
         }();
         if constexpr (D == Dim::_1D) {
