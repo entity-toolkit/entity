@@ -18,12 +18,23 @@ namespace ntt {
                                        const SimulationParams&,
                                        Domain<S, M>& domain) const {
     for (auto& species : domain.species) {
-      const auto clearing_interval = species.clearing_interval();
+      const auto clearing_interval        = species.clearing_interval();
+      const auto spatial_sorting_interval = species.spatial_sorting_interval();
+#if defined(TILED_DEPOSIT)
+      // The tiled sort drops the dead particles itself. A separate removal
+      // would compact the arrays in thread order and break the tile order the
+      // deposit and the pusher rely on until the next sort, so it is skipped
+      // whenever the species is sorted at least as often as it is cleared.
+      const auto sort_removes_dead = (spatial_sorting_interval > 0u) and
+                                     (spatial_sorting_interval <=
+                                      clearing_interval);
+#else
+      const auto sort_removes_dead = false;
+#endif
       if ((clearing_interval > 0u) and (step % clearing_interval == 0u) and
-          (step > 0u)) {
+          (step > 0u) and (not sort_removes_dead)) {
         species.RemoveDead();
       }
-      const auto spatial_sorting_interval = species.spatial_sorting_interval();
       if ((spatial_sorting_interval > 0u) and
           (step % spatial_sorting_interval == 0u)) {
         species.SortSpatially(domain.mesh);
