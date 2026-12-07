@@ -71,3 +71,4 @@ tidy/
 .devenv*
 devenv.local.nix
 not-ready-to-merge/
+devenv.lock

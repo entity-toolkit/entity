@@ -1,18 +1,48 @@
 #!/usr/bin/env python3
+"""
+entity dependency manager
+=========================
+
+A lightweight, curses-based package manager for entity's third-party
+dependencies (Kokkos and ADIOS2). Packages are built from source into a prefix
+(default: ~/.entity) and tracked in <prefix>/packages.json.
+
+  add library    kokkos/adios2 -> version -> modules to load -> build options
+  apply preset   queue a cluster-specific kokkos + adios2 pair
+  install        generate build scripts for the queue and (optionally) run them
+  uninstall      remove an installed package together with its modulefile
+
+Menus open as columns to the right (miller-column style); the highlighted
+entry is previewed in the next column.
+
+usage:
+  python3 scripts/dependencies.py [--prefix DIR] [--list]
+"""
 
 from __future__ import annotations
 
+import argparse
 import curses
 import json
+import locale
 import os
-from collections.abc import Callable
-from dataclasses import dataclass, field
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+from dataclasses import asdict, dataclass, field, fields
+from typing import Callable, Optional
+
+# ---------------------------------------------------------------------------
+# appearance
+# ---------------------------------------------------------------------------
 
 # foreground colors (use curses.COLOR_* or -1 for default)
 COLOR_TITLE_FG = curses.COLOR_BLUE
-COLOR_TEXT_FG = curses.COLOR_WHITE
-COLOR_SELECTED_FG = curses.COLOR_WHITE
-COLOR_SELECTED_BG = curses.COLOR_BLACK
+COLOR_TEXT_FG = -1
+COLOR_SELECTED_FG = -1
 COLOR_HINT_FG = curses.COLOR_YELLOW
 COLOR_OK_FG = curses.COLOR_GREEN
 COLOR_ERR_FG = curses.COLOR_RED
@@ -29,435 +59,726 @@ PAIR_ERR = 6
 PAIR_KEY = 7
 PAIR_DIM = 8
 
+# ---------------------------------------------------------------------------
+# libraries, options & presets
+# ---------------------------------------------------------------------------
 
-KOKKOS_BACKENDS = ["cpu", "cuda", "hip", "sycl"]
-ADIOS2_MPI_MODES = ["non-mpi", "mpi"]
+DEFAULT_PREFIX = os.path.join(os.path.expanduser("~"), ".entity")
+TRACKER_FILE = "packages.json"
+MARKER_FILE = ".entity-package.json"
 
-MESSAGE: str = ""
-
-
-@dataclass
-class Settings:
-    cluster: str = "(custom)"
-    write_modulefiles: bool = False
-    overwrite: bool = False
-    install_prefix: str = os.path.join(os.path.expanduser("~"), ".entity")
-
-    apps: dict = field(
-        default_factory=lambda: {"Kokkos": False, "adios2": False, "nt2py": False}
-    )
-
-    # versions
-    kokkos_version: str = "5.3.0"
-    adios2_version: str = "2.12.1"
-
-    # options
-    kokkos_backend: str = "cpu"
-    kokkos_arch: str = ""
-    extra_kokkos_flags: list[str] = field(default_factory=list)
-    adios2_mpi: str = "non-mpi"
-    extra_adios2_flags: list[str] = field(default_factory=list)
-
-    module_loads: list[str] = field(default_factory=list)
-
-    def from_json(self, json_str: str) -> None:
-        data = json.loads(json_str)
-        self.cluster = data.get("cluster", self.cluster)
-        self.write_modulefiles = data.get("write_modulefiles", self.write_modulefiles)
-        self.overwrite = data.get("overwrite", self.overwrite)
-        self.install_prefix = data.get("install_prefix", self.install_prefix)
-        self.apps = data.get("dependencies", self.apps)
-        versions = data.get("versions", {})
-        self.kokkos_version = versions.get("Kokkos", self.kokkos_version)
-        self.adios2_version = versions.get("adios2", self.adios2_version)
-        options = data.get("options", {})
-        self.kokkos_backend = options.get("kokkos_backend", self.kokkos_backend)
-        self.kokkos_arch = options.get("kokkos_arch", self.kokkos_arch)
-        self.adios2_mpi = options.get("adios2_mpi", self.adios2_mpi)
-        self.module_loads = data.get("module_loads", self.module_loads)
-
-    def apps_summary(self) -> str:
-        chosen = [k for k, v in self.apps.items() if v]
-        return ", ".join(chosen) if chosen else "(none)"
-
-    def to_json(self) -> str:
-        return json.dumps(
-            {
-                "cluster": self.cluster,
-                "write_modulefiles": self.write_modulefiles,
-                "overwrite": self.overwrite,
-                "install_prefix": self.install_prefix,
-                "dependencies": self.apps,
-                "versions": {
-                    "Kokkos": self.kokkos_version,
-                    "adios2": self.adios2_version,
-                },
-                "options": {
-                    "kokkos_backend": self.kokkos_backend,
-                    "kokkos_arch": self.kokkos_arch,
-                    "adios2_mpi": self.adios2_mpi,
-                },
-                "module_loads": self.module_loads,
-            },
-            indent=2,
-        )
-
-
-def unindent(script: str) -> str:
-    script_lines = script.splitlines()
-    min_indent = min(
-        (len(line) - len(line.lstrip()) for line in script_lines if line.strip()),
-        default=0,
-    )
-    trimmed_lines = [line[min_indent:] for line in script_lines]
-    if trimmed_lines[0] == "":
-        trimmed_lines = trimmed_lines[1:]
-    if trimmed_lines[-1] == "":
-        trimmed_lines = trimmed_lines[:-1]
-    return "\n".join(trimmed_lines)
-
-
-def InstallKokkosScriptModfile(settings: Settings) -> tuple[str, str]:
-    if settings.apps.get("Kokkos", False):
-        prefix = settings.install_prefix
-        version = settings.kokkos_version
-        backend = settings.kokkos_backend
-        arch = settings.kokkos_arch.strip()
-        modules = "\n".join(
-            [f"module load {module} && \\" for module in settings.module_loads]
-        )
-        modules_in_module = "\n".join(
-            [f"module load {module}" for module in settings.module_loads]
-        )
-        src_path = os.path.join(prefix, "src", "kokkos")
-        install_path = os.path.join(
-            prefix, "kokkos", version, backend, arch.lower() if arch else ""
-        )
-        if os.path.exists(install_path) and not settings.overwrite:
-            raise FileExistsError(
-                f"Kokkos install path {install_path} already exists and overwrite is disabled"
-            )
-
-        extra_flags = " ".join(["-D " + kf for kf in settings.extra_kokkos_flags])
-        cxx_standard = 20 if tuple(map(int, version.split("."))) >= (5, 0, 0) else 17
-
-        if arch == "":
-            arch = "NATIVE"
-        arch = arch.upper()
-
-        script = f"""
-# Kokkos installation
-{modules}
-rm -rf {src_path} && \\
-git clone https://github.com/kokkos/kokkos.git {src_path} && \\
-cd {src_path} && \\
-git checkout {version} && \\
-cmake -B build \\
-    -D CMAKE_CXX_STANDARD={cxx_standard} \\
-    -D CMAKE_CXX_EXTENSIONS=OFF \\
-    -D CMAKE_POSITION_INDEPENDENT_CODE=TRUE \\
-    -D Kokkos_ARCH_{arch}=ON {f"-D Kokkos_ENABLE_{backend.upper()}=ON" if backend != "cpu" else ""} \\
-    -D CMAKE_INSTALL_PREFIX={install_path} {extra_flags} && \\
-cmake --build build -j $(nproc) && \\
-cmake --install build"""
-
-        modfile = f"""
-#%Module1.0######################################################################
-##
-## Kokkos @ {backend} @ {arch} modulefile
-##
-#################################################################################
-proc ModulesHelp {{ }} {{
-    puts stderr \"\\tKokkos @ {backend} @ {arch}\\n\"
-}}
-
-module-whatis      \"Sets up Kokkos @ {backend} @ {arch}\"
-
-conflict           kokkos
-{modules_in_module}
-
-set                basedir      {install_path}
-prepend-path       PATH         $basedir/bin
-setenv             Kokkos_DIR   $basedir
-
-setenv Kokkos_ARCH_{arch} ON
-{f"setenv Kokkos_ENABLE_{backend.upper()} ON" if backend != "cpu" else ""}"""
-
-        return (unindent(script), unindent(modfile))
-
-    else:
-        return ("""# skipping Kokkos install""", "")
-
-
-def InstallAdios2Script(settings: Settings) -> tuple[str, str]:
-    if settings.apps.get("adios2", False):
-        prefix = settings.install_prefix
-        version = settings.adios2_version
-        mpi_mode = settings.adios2_mpi
-        modules = "\n".join(
-            [f"module load {module} && \\" for module in settings.module_loads]
-        )
-        modules_in_module = "\n".join(
-            [f"module load {module}" for module in settings.module_loads]
-        )
-        src_path = os.path.join(prefix, "src", "adios2")
-        install_path = os.path.join(prefix, "adios2", version, mpi_mode)
-        if os.path.exists(install_path) and not settings.overwrite:
-            raise FileExistsError(
-                f"Adios2 install path {install_path} already exists and overwrite is disabled"
-            )
-
-        extra_flags = " ".join(["-D " + af for af in settings.extra_adios2_flags])
-        cxx_standard = (
-            20
-            if tuple(map(int, settings.kokkos_version.split("."))) >= (5, 0, 0)
-            else 17
-        )
-
-        with_mpi = "ON" if mpi_mode == "mpi" else "OFF"
-
-        script = f"""
-# Adios2 installation
-{modules}
-rm -rf {src_path} && \\
-git clone https://github.com/ornladios/ADIOS2.git {src_path} && \\
-cd {src_path} && \\
-git checkout v{version} && \\
-cmake -B build \\
-    -D CMAKE_CXX_STANDARD={cxx_standard} \\
-    -D CMAKE_CXX_EXTENSIONS=OFF \\
-    -D CMAKE_POSITION_INDEPENDENT_CODE=TRUE \\
-    -D BUILD_SHARED_LIBS=ON \\
-    -D ADIOS2_USE_Python=OFF \\
-    -D ADIOS2_USE_Fortran=OFF \\
-    -D ADIOS2_USE_ZeroMQ=OFF \\
-    -D BUILD_TESTING=OFF \\
-    -D ADIOS2_BUILD_EXAMPLES=OFF \\
-    -D ADIOS2_USE_HDF5=OFF \\
-    -D ADIOS2_USE_MPI={with_mpi} \\
-    -D CMAKE_INSTALL_PREFIX={install_path} {extra_flags} && \\
-cmake --build build -j $(nproc) && \\
-cmake --install build"""
-
-        modfile = f"""
-#%Module1.0######################################################################
-##
-## ADIOS2 @ {mpi_mode} modulefile
-##
-#################################################################################
-proc ModulesHelp {{ }} {{
-    puts stderr \"\\tADIOS2 @ {mpi_mode}\\n\"
-}}
-
-module-whatis      \"Sets up ADIOS2 @ {mpi_mode}\"    
-
-conflict           adios2
-{modules_in_module}
-
-set                basedir      {install_path}
-prepend-path       PATH         $basedir/bin
-setenv             ADIOS2_DIR   $basedir
-
-setenv ADIOS2_USE_MPI {with_mpi}"""
-
-        return (unindent(script), unindent(modfile))
-
-    else:
-        return ("""# skipping Adios2 install""", "")
-
-
-def InstallNt2pyScript(settings: Settings) -> str:
-    if settings.apps.get("nt2py", False):
-        prefix = settings.install_prefix
-        modules = "\n".join(
-            [f"module load {module} && \\" for module in settings.module_loads]
-        )
-        install_path = f"{prefix}/.venv"
-
-        script = f"""
-        # nt2py installation
-        {modules}
-        rm -rf {install_path} && \\
-        python3 -m venv {install_path} && \\
-        source {install_path}/bin/activate && \\
-        pip install nt2py && \\
-        deactivate
-        """
-        return unindent(script)
-    else:
-        return """# skipping nt2py install"""
-
-
-PRESETS = {
-    "rusty": {
-        "module_loads": ["openmpi/cuda-4.1.8", "cuda/12.8.0.lua", "gcc/14.2.0.lua"],
-        "kokkos_backend": "cuda",
-        "kokkos_arch": "AMPERE80",
-        "adios2_mpi": "mpi",
+LIBRARIES = {
+    "kokkos": {
+        "description": "performance-portability layer (required)",
+        "default_version": "5.3.0",
+        "repo": "https://github.com/kokkos/kokkos.git",
+        "tag_prefix": "",
     },
-    "stellar": {"module_loads": []},
-    "perlmutter": {
-        "module_loads": ["gpu/1.0", "python/3.14-26.8.1"],
-        "kokkos_backend": "cuda",
-        "kokkos_arch": "AMPERE80",
-        "extra_kokkos_flags": [
-            "Kokkos_ENABLE_IMPL_CUDA_MALLOC_ASYNC=OFF",
-            "CMAKE_CXX_COMPILER=CC",
-        ],
-        "extra_adios2_flags": [
-            "LIBFABRIC_ROOT=/opt/cray/libfabric/1.15.2.0/",
-            "MPI_ROOT=/opt/cray/pe/craype/2.7.30",
-        ],
+    "adios2": {
+        "description": "parallel I/O library (output & checkpoints)",
+        "default_version": "2.12.1",
+        "repo": "https://github.com/ornladios/ADIOS2.git",
+        "tag_prefix": "v",
     },
-    "lumi": {
-        "module_loads": [
-            "PrgEnv-cray",
-            "cray-mpich",
-            "craype-accel-amd-gfx90a",
-            "rocm",
-        ],
-        "kokkos_backend": "hip",
-        "kokkos_arch": "AMD_GFX90A",
-        "extra_kokkos_flags": [
-            "CMAKE_CXX_COMPILER=hipcc",
-            "AMDGPU_TARGETS=gfx90a",
-        ],
-        "extra_adios2_flags": ["CMAKE_CXX_COMPILER=CC", "CMAKE_C_COMPILER=cc"],
-    },
-    "frontier": {"module_loads": []},
-    "aurora": {"module_loads": []},
 }
 
+KOKKOS_BACKENDS = ["cpu", "cuda", "hip", "sycl"]
+KOKKOS_ARCHS = {
+    "cpu": [
+        "NATIVE",
+        "ZEN2",
+        "ZEN3",
+        "ZEN4",
+        "SKX",
+        "ICX",
+        "SPR",
+        "ARMV81",
+        "ARMV9_GRACE",
+        "A64FX",
+    ],
+    "cuda": [
+        "AMPERE80",
+        "AMPERE86",
+        "ADA89",
+        "HOPPER90",
+        "BLACKWELL100",
+        "BLACKWELL120",
+        "VOLTA70",
+    ],
+    "hip": ["AMD_GFX90A", "AMD_GFX942", "AMD_GFX942_APU", "AMD_GFX1100", "AMD_GFX1030"],
+    "sycl": ["INTEL_PVC", "INTEL_XEHP", "INTEL_GEN"],
+}
+ADIOS2_MPI_MODES = ["mpi", "non-mpi"]
+CXX_STANDARDS = [0, 17, 20, 23]  # 0 = auto
 
-def apply_preset(s: Settings, name: str) -> None:
-    s.cluster = name
-    s.install_prefix = os.path.join(os.path.expanduser("~"), ".entity")
-    cluster_preset = PRESETS.get(name, {})
-    s.apps["Kokkos"] = True
-    s.apps["adios2"] = True
-    s.apps["nt2py"] = False
-    s.write_modulefiles = True
-    s.overwrite = True
-    s.module_loads = cluster_preset.get("module_loads", [])
-    s.kokkos_backend = cluster_preset.get("kokkos_backend", "cpu")
-    s.kokkos_arch = cluster_preset.get("kokkos_arch", "NATIVE")
-    s.adios2_mpi = cluster_preset.get("adios2_mpi", "mpi")
-    s.extra_kokkos_flags = cluster_preset.get("extra_kokkos_flags", [])
-    s.extra_adios2_flags = cluster_preset.get("extra_adios2_flags", [])
+# each preset queues one kokkos and one adios2 package
+PRESETS: dict[str, dict] = {
+    "rusty": {
+        "modules": ["openmpi/cuda-4.1.8", "cuda/12.8.0.lua", "gcc/14.2.0.lua"],
+        "kokkos": {"backend": "cuda", "arch": "AMPERE80"},
+        "adios2": {"mpi": "mpi"},
+    },
+    "stellar": {},
+    "perlmutter": {
+        "modules": ["gpu/1.0", "python/3.14-26.8.1"],
+        "kokkos": {
+            "backend": "cuda",
+            "arch": "AMPERE80",
+            "extra_flags": [
+                "Kokkos_ENABLE_IMPL_CUDA_MALLOC_ASYNC=OFF",
+                "CMAKE_CXX_COMPILER=CC",
+            ],
+        },
+        "adios2": {
+            "extra_flags": [
+                "LIBFABRIC_ROOT=/opt/cray/libfabric/1.15.2.0/",
+                "MPI_ROOT=/opt/cray/pe/craype/2.7.30",
+            ],
+        },
+    },
+    "lumi": {
+        "modules": ["PrgEnv-cray", "cray-mpich", "craype-accel-amd-gfx90a", "rocm"],
+        "kokkos": {
+            "backend": "hip",
+            "arch": "AMD_GFX90A",
+            "extra_flags": ["CMAKE_CXX_COMPILER=hipcc", "AMDGPU_TARGETS=gfx90a"],
+        },
+        "adios2": {"extra_flags": ["CMAKE_CXX_COMPILER=CC", "CMAKE_C_COMPILER=cc"]},
+    },
+    "frontier": {},
+    "aurora": {},
+}
+
+STATUS_GLYPH = {"installed": "✓", "pending": "…", "failed": "✗", "missing": "?"}
+STATUS_PAIR = {
+    "installed": PAIR_OK,
+    "pending": PAIR_HINT,
+    "failed": PAIR_ERR,
+    "missing": PAIR_ERR,
+}
+STATUS_HINT = {
+    "installed": "installed · → details · d uninstalls",
+    "pending": "build script written but not run yet · → to build now",
+    "failed": "last build failed · → to retry or view the log path",
+    "missing": "tracked, but its install directory is gone · d removes the entry",
+}
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
 
 
-def on_install_confirmed(settings: Settings) -> None:
-    global MESSAGE
-    os.makedirs(settings.install_prefix, exist_ok=True)
-    kokkos_script, kokkos_modfile = InstallKokkosScriptModfile(settings)
-    adios2_script, adios2_modfile = InstallAdios2Script(settings)
-    with open(os.path.join(settings.install_prefix, "install.sh"), "w") as f:
-        f.write("#!/usr/bin/env bash\n\n")
-        f.write(kokkos_script)
-        f.write("\n\n")
-        f.write(adios2_script)
-        f.write("\n")
-    if settings.write_modulefiles:
-        os.makedirs(os.path.join(settings.install_prefix, "modules"), exist_ok=True)
-        if kokkos_modfile != "":
-            kokkos_modfile_file = os.path.join(
-                settings.install_prefix,
-                "modules",
-                "kokkos",
-                settings.kokkos_version,
-                settings.kokkos_backend,
-                settings.kokkos_arch.strip().lower(),
-            )
-            os.makedirs(os.path.dirname(kokkos_modfile_file), exist_ok=True)
-            if os.path.exists(kokkos_modfile_file) and not settings.overwrite:
-                raise FileExistsError(
-                    f"modulefile {kokkos_modfile_file} already exists and overwrite is disabled"
-                )
-            with open(kokkos_modfile_file, "w") as f:
-                f.write(kokkos_modfile)
-        if adios2_modfile != "":
-            adios2_modfile_file = os.path.join(
-                settings.install_prefix,
-                "modules",
-                "adios2",
-                settings.adios2_version,
-                settings.adios2_mpi,
-            )
-            os.makedirs(os.path.dirname(adios2_modfile_file), exist_ok=True)
-            if os.path.exists(adios2_modfile_file) and not settings.overwrite:
-                raise FileExistsError(
-                    f"modulefile {adios2_modfile_file} already exists and overwrite is disabled"
-                )
-            with open(adios2_modfile_file, "w") as f:
-                f.write(adios2_modfile)
+def tilde(path: str) -> str:
+    home = os.path.expanduser("~")
+    if path == home or path.startswith(home + os.sep):
+        return "~" + path[len(home) :]
+    return path
 
-    os.chmod(os.path.join(settings.install_prefix, "install.sh"), 0o755)
-    MESSAGE = f"- installation script written to {os.path.join(settings.install_prefix, 'install.sh')}!\n"
-    MESSAGE += "  please read and verify it before running.\n\n"
-    if settings.write_modulefiles:
-        MESSAGE += f"- module files have been written to {os.path.join(settings.install_prefix, 'modules')} directory.\n"
-        MESSAGE += f"  add them to your .rc script as `module use --append {os.path.join(settings.install_prefix, 'modules')}`\n\n"
 
-    if settings.apps.get("nt2py", False):
-        MESSAGE += (
-            "- nt2py installed in a new virtual environment at "
-            f"{os.path.join(settings.install_prefix, '.venv')}.\n"
+def version_key(v: str) -> tuple:
+    if not re.match(r"\d", v):
+        return (-1,)
+    return tuple(int(x) for x in re.findall(r"\d+", v))
+
+
+def cycle(current, options: list):
+    if current not in options:
+        return options[0]
+    return options[(options.index(current) + 1) % len(options)]
+
+
+def ltrunc(s: str, n: int) -> str:
+    if n <= 0:
+        return ""
+    return s if len(s) <= n else "…" + s[-(n - 1) :]
+
+
+def rtrunc(s: str, n: int) -> str:
+    if n <= 0:
+        return ""
+    return s if len(s) <= n else s[: n - 1] + "…"
+
+
+def listdirs(path: str) -> list[str]:
+    try:
+        return sorted(
+            d for d in os.listdir(path) if os.path.isdir(os.path.join(path, d))
         )
-        MESSAGE += "  activate it with `source {}/bin/activate`.\n\n".format(
-            os.path.join(settings.install_prefix, ".venv")
-        )
+    except OSError:
+        return []
 
-    settings_json = os.path.join(settings.install_prefix, "settings.json")
-    with open(settings_json, "w") as f:
-        f.write(settings.to_json())
+
+# ---------------------------------------------------------------------------
+# packages
+# ---------------------------------------------------------------------------
 
 
 @dataclass
-class MenuItem:
+class Package:
+    name: str
+    version: str
+    modules: list = field(default_factory=list)
+    backend: str = "cpu"  # kokkos only
+    arch: str = "NATIVE"  # kokkos only
+    mpi: str = "mpi"  # adios2 only
+    cxx_standard: int = 0  # 0 = auto
+    extra_flags: list = field(default_factory=list)
+    status: str = "queued"  # queued | pending | installed | failed | missing
+    build_id: str = ""
+    installed_at: str = ""
+    origin: str = ""
+
+    @staticmethod
+    def from_dict(d: dict) -> "Package":
+        known = {f.name for f in fields(Package)}
+        return Package(**{k: v for k, v in d.items() if k in known})
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    def copy(self, **kw) -> "Package":
+        d = self.to_dict()
+        d.update(kw)
+        return Package.from_dict(d)
+
+    @property
+    def variant(self) -> list[str]:
+        v = self.version.replace("/", "-")
+        if self.name == "kokkos":
+            return [v, self.backend, self.arch.lower()]
+        return [v, self.mpi]
+
+    @property
+    def key(self) -> str:
+        """unique id; also the module name (e.g. kokkos/5.3.0/cuda/ampere80)"""
+        return "/".join([self.name] + self.variant)
+
+    @property
+    def slug(self) -> str:
+        return self.key.replace("/", "-")
+
+    @property
+    def git_ref(self) -> str:
+        # numeric versions map to release tags, anything else is used verbatim
+        if re.match(r"\d", self.version):
+            return LIBRARIES[self.name]["tag_prefix"] + self.version
+        return self.version
+
+    def options_summary(self) -> str:
+        if self.name == "kokkos":
+            return f"{self.backend} · {self.arch}"
+        return self.mpi
+
+    def cxx_std(self) -> int:
+        if self.cxx_standard:
+            return self.cxx_standard
+        if self.name == "kokkos":
+            m = re.match(r"\d+", self.version)
+            return 17 if (m and int(m.group()) < 5) else 20
+        return 20
+
+
+def install_path(prefix: str, p: Package) -> str:
+    return os.path.join(prefix, *p.key.split("/"))
+
+
+def modulefile_path(prefix: str, p: Package) -> str:
+    return os.path.join(prefix, "modules", *p.key.split("/"))
+
+
+def source_path(prefix: str, p: Package) -> str:
+    return os.path.join(prefix, "src", p.slug)
+
+
+def script_path(prefix: str, p: Package) -> str:
+    return os.path.join(prefix, "scripts", p.slug + ".sh")
+
+
+def log_path(prefix: str, p: Package) -> str:
+    return os.path.join(prefix, "logs", p.slug + ".log")
+
+
+def cmake_flags(prefix: str, p: Package) -> list[str]:
+    flags = [
+        f"CMAKE_CXX_STANDARD={p.cxx_std()}",
+        "CMAKE_CXX_EXTENSIONS=OFF",
+        "CMAKE_POSITION_INDEPENDENT_CODE=TRUE",
+    ]
+    if p.name == "kokkos":
+        flags.append(f"Kokkos_ARCH_{p.arch.upper()}=ON")
+        if p.backend != "cpu":
+            flags.append(f"Kokkos_ENABLE_{p.backend.upper()}=ON")
+    else:
+        flags += [
+            "BUILD_SHARED_LIBS=ON",
+            "ADIOS2_USE_Python=OFF",
+            "ADIOS2_USE_Fortran=OFF",
+            "ADIOS2_USE_ZeroMQ=OFF",
+            "BUILD_TESTING=OFF",
+            "ADIOS2_BUILD_EXAMPLES=OFF",
+            "ADIOS2_USE_HDF5=OFF",
+            f"ADIOS2_USE_MPI={'ON' if p.mpi == 'mpi' else 'OFF'}",
+            # the adios2-config shell script (for non-cmake users) is generated by
+            # reconfiguring a dummy project with the bare MPI wrappers, which fails
+            # when they wrap a different compiler than the loaded one; entity uses
+            # find_package(adios2), so skip it
+            "ADIOS2_INSTALL_GENERATE_CONFIG=OFF",
+        ]
+    flags.append(f"CMAKE_INSTALL_PREFIX={install_path(prefix, p)}")
+    return flags + list(p.extra_flags)
+
+
+def modulefile_text(prefix: str, p: Package) -> str:
+    loads = "\n".join(f"module load {m}" for m in p.modules)
+    base = install_path(prefix, p)
+    if p.name == "kokkos":
+        what = f"Kokkos {p.version} @ {p.backend} @ {p.arch}"
+        env = f"setenv             Kokkos_DIR   $basedir\n\nsetenv Kokkos_ARCH_{p.arch.upper()} ON"
+        if p.backend != "cpu":
+            env += f"\nsetenv Kokkos_ENABLE_{p.backend.upper()} ON"
+        conflict = "kokkos"
+    else:
+        what = f"ADIOS2 {p.version} @ {p.mpi}"
+        env = (
+            "setenv             ADIOS2_DIR   $basedir\n\n"
+            f"setenv ADIOS2_USE_MPI {'ON' if p.mpi == 'mpi' else 'OFF'}"
+        )
+        conflict = "adios2"
+    return f"""#%Module1.0######################################################################
+##
+## {what} modulefile
+## generated by entity's dependency manager (scripts/dependencies.py)
+##
+#################################################################################
+proc ModulesHelp {{ }} {{
+    puts stderr "\\t{what}\\n"
+}}
+
+module-whatis      "Sets up {what}"
+
+conflict           {conflict}
+{loads}
+
+set                basedir      {base}
+prepend-path       PATH         $basedir/bin
+{env}
+"""
+
+
+def build_script(
+    prefix: str, p: Package, write_modulefile: bool, keep_source: bool
+) -> str:
+    q = shlex.quote
+    lib = LIBRARIES[p.name]
+    flags = cmake_flags(prefix, p)
+    lines = [
+        "#!/usr/bin/env bash",
+        f"# build script for {p.key}",
+        "# generated by entity's dependency manager; safe to read, edit and re-run",
+        "set -eo pipefail",
+        "",
+    ]
+    if p.modules:
+        lines += [
+            "if ! type module >/dev/null 2>&1; then",
+            "  echo 'error: the module command is not available in this shell' >&2",
+            "  exit 1",
+            "fi",
+        ]
+        lines += [f"module load {q(m)}" for m in p.modules]
+        lines.append("")
+    lines += [
+        f"SRC={q(source_path(prefix, p))}",
+        f"DST={q(install_path(prefix, p))}",
+        "",
+        f'echo "==> fetching {p.name} {p.git_ref}"',
+        'rm -rf "$SRC"',
+        f'git clone --depth 1 --branch {q(p.git_ref)} {q(lib["repo"])} "$SRC"',
+        "",
+        'echo "==> configuring"',
+        'cmake -S "$SRC" -B "$SRC/build" \\',
+    ]
+    lines += [f"  -D {q(f)} \\" for f in flags[:-1]]
+    lines.append(f"  -D {q(flags[-1])}")
+    lines += [
+        "",
+        'echo "==> building"',
+        'cmake --build "$SRC/build" -j "$(nproc)"',
+        "",
+        'echo "==> installing"',
+        'rm -rf "$DST"',
+        'cmake --install "$SRC/build"',
+    ]
+    if write_modulefile:
+        mf = modulefile_path(prefix, p)
+        lines += [
+            "",
+            f"mkdir -p {q(os.path.dirname(mf))}",
+            f"cat > {q(mf)} <<'ENTITY_MODULEFILE'",
+            modulefile_text(prefix, p).rstrip("\n"),
+            "ENTITY_MODULEFILE",
+        ]
+    # the marker tells the tracker that this exact build finished successfully
+    lines += [
+        "",
+        f"cat > \"$DST/{MARKER_FILE}\" <<'ENTITY_MARKER'",
+        json.dumps(p.copy(status="installed").to_dict(), indent=2),
+        "ENTITY_MARKER",
+    ]
+    if not keep_source:
+        lines.append('rm -rf "$SRC"')
+    lines += [f'echo "==> installed {p.key}"', ""]
+    return "\n".join(lines)
+
+
+def run_logged(cmd: list[str], log_file: str) -> int:
+    """run a command, streaming its output to the terminal and a log file"""
+    os.makedirs(os.path.dirname(log_file), exist_ok=True)
+    with open(log_file, "wb") as log:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        assert proc.stdout is not None
+        try:
+            for line in iter(proc.stdout.readline, b""):
+                sys.stdout.buffer.write(line)
+                sys.stdout.buffer.flush()
+                log.write(line)
+            return proc.wait()
+        except KeyboardInterrupt:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+            raise
+
+
+# ---------------------------------------------------------------------------
+# tracker
+# ---------------------------------------------------------------------------
+
+
+class Tracker:
+    """packages known in a prefix, persisted to <prefix>/packages.json"""
+
+    def __init__(self, prefix: str):
+        self.prefix = os.path.abspath(os.path.expanduser(prefix))
+        self.path = os.path.join(self.prefix, TRACKER_FILE)
+        self.packages: list[Package] = []
+        self.settings = {"write_modulefiles": True, "keep_sources": False}
+        self.load_error = ""
+        self.detected = 0
+        self.load()
+
+    # ----- persistence -----
+
+    def load(self) -> None:
+        if os.path.isfile(self.path):
+            try:
+                with open(self.path) as f:
+                    data = json.load(f)
+                self.settings.update(data.get("settings", {}))
+                self.packages = [Package.from_dict(d) for d in data.get("packages", [])]
+            except (OSError, ValueError, TypeError) as e:
+                backup = self.path + ".corrupt"
+                shutil.copyfile(self.path, backup)
+                self.load_error = f"could not read {tilde(self.path)} ({e}); backed up to {tilde(backup)}"
+        self.reconcile()
+        self.detect()
+
+    def save(self) -> None:
+        os.makedirs(self.prefix, exist_ok=True)
+        tmp = self.path + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(
+                {
+                    "format": 1,
+                    "settings": self.settings,
+                    "packages": [p.to_dict() for p in self.packages],
+                },
+                f,
+                indent=2,
+            )
+            f.write("\n")
+        os.replace(tmp, self.path)
+
+    # ----- queries -----
+
+    def queued(self) -> list[Package]:
+        return [p for p in self.packages if p.status == "queued"]
+
+    def tracked(self) -> list[Package]:
+        return sorted(
+            (p for p in self.packages if p.status != "queued"),
+            key=lambda p: (p.name, [-x for x in version_key(p.version)], p.key),
+        )
+
+    def find(self, key: str, queued: bool) -> Optional[Package]:
+        for p in self.packages:
+            if p.key == key and (p.status == "queued") == queued:
+                return p
+        return None
+
+    # ----- state sync -----
+
+    def reconcile(self) -> None:
+        """update statuses from what is actually on disk"""
+        for p in self.packages:
+            if p.status == "queued":
+                continue
+            dst = install_path(self.prefix, p)
+            marker = os.path.join(dst, MARKER_FILE)
+            if p.status in ("pending", "failed") and os.path.isfile(marker):
+                try:
+                    with open(marker) as f:
+                        built = json.load(f).get("build_id", "")
+                except (OSError, ValueError):
+                    built = ""
+                if built and built == p.build_id:
+                    p.status = "installed"
+                    p.installed_at = time.strftime(
+                        "%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(marker))
+                    )
+            elif p.status == "installed" and not os.path.isdir(dst):
+                p.status = "missing"
+            elif p.status == "missing" and os.path.isdir(dst):
+                p.status = "installed"
+
+    def detect(self) -> None:
+        """pick up installs in the prefix that are not tracked yet (e.g. older ones)"""
+        found: list[Package] = []
+        kroot = os.path.join(self.prefix, "kokkos")
+        for v in listdirs(kroot):
+            for b in listdirs(os.path.join(kroot, v)):
+                if b not in KOKKOS_BACKENDS:
+                    continue
+                for a in listdirs(os.path.join(kroot, v, b)):
+                    if a in ("bin", "include", "lib", "lib64", "share"):
+                        continue
+                    found.append(Package("kokkos", v, backend=b, arch=a.upper()))
+        aroot = os.path.join(self.prefix, "adios2")
+        for v in listdirs(aroot):
+            for m in listdirs(os.path.join(aroot, v)):
+                if m in ADIOS2_MPI_MODES:
+                    found.append(Package("adios2", v, mpi=m))
+
+        for p in found:
+            if self.find(p.key, queued=False):
+                continue
+            dst = install_path(self.prefix, p)
+            if not os.path.isdir(os.path.join(dst, "include")):
+                continue
+            marker = os.path.join(dst, MARKER_FILE)
+            if os.path.isfile(marker):
+                try:
+                    with open(marker) as f:
+                        p = Package.from_dict(json.load(f))
+                except (OSError, ValueError, TypeError):
+                    pass
+            else:
+                p.modules = self._modules_from_modulefile(p)
+                p.origin = "detected"
+            p.status = "installed"
+            p.installed_at = time.strftime(
+                "%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(dst))
+            )
+            self.packages.append(p)
+            self.detected += 1
+
+    def _modules_from_modulefile(self, p: Package) -> list[str]:
+        mf = modulefile_path(self.prefix, p)
+        if not os.path.isfile(mf):
+            return []
+        try:
+            with open(mf) as f:
+                return [
+                    ln.split()[2]
+                    for ln in f
+                    if ln.startswith("module load ") and len(ln.split()) >= 3
+                ]
+        except OSError:
+            return []
+
+    # ----- actions -----
+
+    def write_scripts(self, pkgs: list[Package]) -> str:
+        """write build scripts; the packages become `pending`. returns install.sh path"""
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        for i, p in enumerate(pkgs):
+            # a rebuild takes over the entry of the existing install with the same key
+            for other in list(self.packages):
+                if other is not p and other.status != "queued" and other.key == p.key:
+                    self.packages.remove(other)
+            p.status = "pending"
+            p.build_id = f"{stamp}-{i}"
+            path = script_path(self.prefix, p)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as f:
+                f.write(
+                    build_script(
+                        self.prefix,
+                        p,
+                        bool(self.settings.get("write_modulefiles", True)),
+                        bool(self.settings.get("keep_sources", False)),
+                    )
+                )
+            os.chmod(path, 0o755)
+        agg = os.path.join(self.prefix, "install.sh")
+        with open(agg, "w") as f:
+            f.write("#!/usr/bin/env bash\n")
+            f.write("# generated by entity's dependency manager: runs every pending build\n")
+            f.write("set -e\n")
+            for p in self.packages:
+                if p.status in ("pending", "failed"):
+                    f.write(f"bash {shlex.quote(script_path(self.prefix, p))}\n")
+        os.chmod(agg, 0o755)
+        self.save()
+        return agg
+
+    def _inside(self, path: str) -> bool:
+        root = os.path.realpath(self.prefix)
+        return os.path.realpath(path).startswith(root + os.sep)
+
+    def _prune(self, d: str) -> None:
+        while self._inside(d) and os.path.isdir(d) and not os.listdir(d):
+            os.rmdir(d)
+            d = os.path.dirname(d)
+
+    def uninstall(self, p: Package) -> None:
+        paths = [
+            install_path(self.prefix, p),
+            modulefile_path(self.prefix, p),
+            script_path(self.prefix, p),
+            log_path(self.prefix, p),
+            source_path(self.prefix, p),
+        ]
+        for path in paths:
+            if not self._inside(path):
+                raise OSError(f"refusing to delete {path}: outside of {self.prefix}")
+            if os.path.isdir(path) and not os.path.islink(path):
+                shutil.rmtree(path)
+            elif os.path.lexists(path):
+                os.remove(path)
+            else:
+                continue
+            self._prune(os.path.dirname(path))
+        self.packages.remove(p)
+        self.save()
+
+
+def preset_packages(name: str) -> list[Package]:
+    pre = PRESETS[name]
+    mods = list(pre.get("modules", []))
+    k, a = pre.get("kokkos", {}), pre.get("adios2", {})
+    return [
+        Package(
+            "kokkos",
+            LIBRARIES["kokkos"]["default_version"],
+            modules=list(mods),
+            backend=k.get("backend", "cpu"),
+            arch=k.get("arch", "NATIVE"),
+            extra_flags=list(k.get("extra_flags", [])),
+            origin=f"preset {name}",
+        ),
+        Package(
+            "adios2",
+            LIBRARIES["adios2"]["default_version"],
+            modules=list(mods),
+            mpi=a.get("mpi", "mpi"),
+            extra_flags=list(a.get("extra_flags", [])),
+            origin=f"preset {name}",
+        ),
+    ]
+
+
+# ---------------------------------------------------------------------------
+# column UI
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Item:
     label: str
+    right: str = ""
     hint: str = ""
-    right: Callable[[], str] | None = None
-    on_enter: Callable[[], None] | None = None
-    on_space: Callable[[], None] | None = None
-    disabled: Callable[[], bool] | None = None
+    action: Optional[Callable[[], object]] = None  # enter (return False to not open child)
+    toggle: Optional[Callable[[], object]] = None  # space
+    child: Optional[Callable[[], "Column"]] = None  # opened to the side with enter/→
+    preview: Optional[Callable[[], "Column"]] = None  # shown to the side, not opened
+    delete: Optional[Callable[[], object]] = None  # d
+    kind: str = "item"  # item | info | header | gap
+    pair: int = 0
+    key: str = ""
+
+    @property
+    def selectable(self) -> bool:
+        return self.kind == "item"
 
 
-class TuiExitInstall(Exception):
-    pass
+def info(text: str, right: str = "", pair: int = 0) -> Item:
+    return Item(text, right, kind="info", pair=pair)
+
+
+def header(text: str) -> Item:
+    return Item(text, kind="header")
+
+
+def gap() -> Item:
+    return Item("", kind="gap")
+
+
+@dataclass
+class Column:
+    title: str
+    items: list
+    focus_key: str = ""  # item selected when the column is first opened
+
+
+@dataclass
+class Frame:
+    builder: Callable[[], Column]
+    sel: int = -1
+    scroll: int = 0
+    want_key: str = ""
+    col: Optional[Column] = None
 
 
 class App:
-    def __init__(self, stdscr):
+    def __init__(self, stdscr, prefix: str):
         self.stdscr = stdscr
-        self.s = Settings()
-        if os.path.exists(os.path.join(self.s.install_prefix, "settings.json")):
-            with open(os.path.join(self.s.install_prefix, "settings.json"), "r") as f:
-                data = json.load(f)
-            self.s.from_json(json.dumps(data))
+        self.tracker = Tracker(prefix)
+        self.stack: list[Frame] = [Frame(self.col_root)]
+        self.drafts: dict[str, Package] = {}
+        self.remote_versions: dict[str, list[str]] = {}
+        self.msg = ""
+        self.msg_pair = PAIR_OK
+        self.quit = False
 
-        self.state = "mainmenu"
-        self.stack: list[tuple[str, int]] = []
-        self.selected = 0
-        self.scroll = 0
-        self.message = "use arrows or j/k"
-
-        self.mod_sel = 0
-        self.mod_scroll = 0
+        if self.tracker.load_error:
+            self.err(self.tracker.load_error)
+        elif self.tracker.detected:
+            self.tracker.save()
+            self.note(
+                f"found {self.tracker.detected} untracked install(s) in "
+                f"{tilde(self.tracker.prefix)}; now tracked"
+            )
 
         self._init_curses()
 
     def _init_curses(self) -> None:
-        curses.curs_set(0)
+        try:
+            curses.curs_set(0)
+        except curses.error:
+            pass
         self.stdscr.keypad(True)
         curses.noecho()
         curses.cbreak()
-
         if curses.has_colors():
             curses.start_color()
             curses.use_default_colors()
             curses.init_pair(PAIR_TITLE, COLOR_TITLE_FG, -1)
             curses.init_pair(PAIR_TEXT, COLOR_TEXT_FG, -1)
-            curses.init_pair(PAIR_SELECTED, COLOR_SELECTED_FG, COLOR_SELECTED_BG)
+            curses.init_pair(PAIR_SELECTED, COLOR_SELECTED_FG, -1)
             curses.init_pair(PAIR_HINT, COLOR_HINT_FG, -1)
             curses.init_pair(PAIR_OK, COLOR_OK_FG, -1)
             curses.init_pair(PAIR_ERR, COLOR_ERR_FG, -1)
@@ -467,729 +788,1103 @@ class App:
     def cp(self, pair_id: int) -> int:
         return curses.color_pair(pair_id) if curses.has_colors() else 0
 
-    # ----- formatting helpers -----
+    # ----- messages -----
 
-    def checkbox(self, on: bool) -> str:
-        return "[x]" if on else "[ ]"
+    def ok(self, text: str) -> None:
+        self.msg, self.msg_pair = text, PAIR_OK
 
-    def pill(self, on: bool) -> str:
-        return "[on]" if on else "[off]"
+    def err(self, text: str) -> None:
+        self.msg, self.msg_pair = "error: " + text, PAIR_ERR
 
-    def kokkos_right(self) -> str:
-        arch = self.s.kokkos_arch.strip() or "-"
-        return f"{self.s.kokkos_version} · {self.s.kokkos_backend} · {arch}"
+    def note(self, text: str) -> None:
+        self.msg, self.msg_pair = text, PAIR_HINT
 
-    def adios2_right(self) -> str:
-        return f"{self.s.adios2_version} · {self.s.adios2_mpi}"
+    # ----- navigation -----
 
-    # ----- nav stack -----
+    def open(self, builder: Callable[[], Column]) -> None:
+        self.stack.append(Frame(builder))
 
-    def push(self, st: str) -> None:
-        self.stack.append((self.state, self.selected))
-        self.state = st
-        self.selected = 0
-        self.scroll = 0
-        self.message = ""
+    def back(self) -> None:
+        if len(self.stack) > 1:
+            self.stack.pop()
 
-    def pop(self) -> None:
-        if self.stack:
-            self.state, self.selected = self.stack.pop()
-        else:
-            self.state, self.selected = "mainmenu", 0
-        self.scroll = 0
-        self.message = ""
+    def to_root(self, key: str = "") -> None:
+        self.stack = self.stack[:1]
+        self.stack[0].want_key = key
+
+    def build(self) -> None:
+        for fr in self.stack:
+            fr.col = fr.builder()
+            items = fr.col.items
+            want = fr.want_key or (fr.col.focus_key if fr.sel < 0 else "")
+            if want:
+                for i, it in enumerate(items):
+                    if it.key == want and it.selectable:
+                        fr.sel = i
+                        break
+                fr.want_key = ""
+            idx = [i for i, it in enumerate(items) if it.selectable]
+            if not idx:
+                fr.sel = -1
+            elif fr.sel not in idx:
+                after = [i for i in idx if i >= fr.sel]
+                fr.sel = after[0] if after else idx[-1]
+
+    def current(self) -> Optional[Item]:
+        top = self.stack[-1]
+        if top.col is None or top.sel < 0:
+            return None
+        return top.col.items[top.sel]
+
+    def move(self, delta: int, wrap: bool = True) -> None:
+        top = self.stack[-1]
+        assert top.col is not None
+        idx = [i for i, it in enumerate(top.col.items) if it.selectable]
+        if not idx:
+            return
+        pos = idx.index(top.sel) if top.sel in idx else 0
+        pos = (pos + delta) % len(idx) if wrap else max(0, min(len(idx) - 1, pos + delta))
+        top.sel = idx[pos]
 
     # ----- drawing -----
 
-    def add(self, y: int, x: int, s: str, attr: int = 0) -> None:
+    def put(self, y: int, x: int, s: str, attr: int = 0, maxw: Optional[int] = None) -> None:
+        h, w = self.stdscr.getmaxyx()
+        if y < 0 or y >= h or x < 0 or x >= w:
+            return
+        room = w - x
+        if maxw is not None:
+            room = min(room, maxw)
+        if room <= 0:
+            return
         try:
-            self.stdscr.addstr(y, x, s, attr)
+            self.stdscr.addstr(y, x, rtrunc(s, room), attr)
         except curses.error:
             pass
 
     def hline(self, y: int) -> None:
         _, w = self.stdscr.getmaxyx()
         try:
-            self.stdscr.hline(y, 0, curses.ACS_HLINE, max(0, w - 1))
+            self.stdscr.hline(y, 0, curses.ACS_HLINE | self.cp(PAIR_DIM), w)
         except curses.error:
             pass
 
-    def draw_keybar(self, y: int, x: int, pairs: list[tuple[str, str]]) -> None:
-        cur_x = x
+    def draw_keybar(self, y: int, pairs: list[tuple[str, str]]) -> None:
+        x = 2
         for key, action in pairs:
-            self.add(y, cur_x, key, self.cp(PAIR_KEY) | curses.A_BOLD)
-            cur_x += len(key)
-            self.add(y, cur_x, " ", self.cp(PAIR_DIM))
-            cur_x += 1
-            self.add(y, cur_x, action, self.cp(PAIR_HINT))
-            cur_x += len(action)
-            self.add(y, cur_x, "   ", self.cp(PAIR_DIM))
-            cur_x += 3
+            self.put(y, x, key, self.cp(PAIR_KEY) | curses.A_BOLD)
+            x += len(key) + 1
+            self.put(y, x, action, self.cp(PAIR_DIM))
+            x += len(action) + 3
 
-    def breadcrumb(self) -> str:
-        if self.state == "mainmenu":
-            return "mainmenu"
-        if self.state == "custom":
-            return "mainmenu › custom install"
-        if self.state == "dependencies":
-            return "mainmenu › custom install › dependencies"
-        if self.state == "versions":
-            return "mainmenu › custom install › versions"
-        if self.state == "options":
-            return "mainmenu › custom install › options"
-        if self.state == "cluster":
-            return "mainmenu › cluster-specific"
-        if self.state == "preset_applied":
-            return f"mainmenu › cluster-specific › {self.s.cluster}"
-        return "mainmenu"
+    @staticmethod
+    def natural_width(col: Column) -> int:
+        best = len(col.title) + 2
+        for it in col.items:
+            n = len(it.label) + 2
+            if it.right:
+                n += len(it.right) + 2
+            if it.child:
+                n += 2
+            best = max(best, n)
+        return best + 2
 
-    def draw_menu(self, title: str, prompt: str, items: list[MenuItem]) -> None:
-        self.stdscr.erase()
-        h, w = self.stdscr.getmaxyx()
+    def draw_columns(self, top: int, bottom: int, w: int) -> None:
+        entries = [(fr.col, fr, "trail") for fr in self.stack[:-1]]
+        entries.append((self.stack[-1].col, self.stack[-1], "focus"))
+        cur = self.current()
+        builder = cur and (cur.child or cur.preview)
+        if builder:
+            try:
+                entries.append((builder(), None, "preview"))
+            except Exception:  # a preview must never crash the UI
+                pass
 
-        self.add(0, 2, title, self.cp(PAIR_TITLE) | curses.A_BOLD)
-        bc = self.breadcrumb()
-        self.add(0, max(2, w - 2 - len(bc)), bc, self.cp(PAIR_DIM))
+        avail = w - 2
+        nat = [self.natural_width(c) for c, _, _ in entries]
+        width = [max(18, min(n, 56 if m == "focus" else 44)) for n, (_, _, m) in zip(nat, entries)]
+        f = len(self.stack) - 1
+        width[f] = min(width[f], avail)
 
-        self.draw_keybar(
-            1,
-            2,
-            [
-                ("↑/↓/j/k", "move"),
-                ("enter", "select"),
-                ("space", "toggle/cycle"),
-                ("b", "back"),
-                ("q", "quit"),
-            ],
+        # priority: focused column, its parent, the preview, then older ancestors
+        chosen = {f}
+        used = width[f]
+        order = [f - 1] + ([f + 1] if len(entries) > f + 1 else []) + list(range(f - 2, -1, -1))
+        ancestors_fit = True
+        for i in order:
+            if i < 0 or (i < f and not ancestors_fit):
+                continue
+            if used + width[i] + 1 <= avail:
+                chosen.add(i)
+                used += width[i] + 1
+            elif i < f:
+                ancestors_fit = False  # keep the visible ancestors contiguous
+        cols = sorted(chosen)
+
+        # give leftover space to the rightmost columns
+        left = avail - used
+        for i in reversed(cols):
+            extra = min(left, max(0, min(nat[i], 90) - width[i]))
+            width[i] += extra
+            left -= extra
+
+        x = 1
+        if cols[0] > 0:
+            self.put(top, 0, "‹", self.cp(PAIR_KEY) | curses.A_BOLD)
+        for n, i in enumerate(cols):
+            col, fr, mode = entries[i]
+            self.draw_column(col, fr, mode, x, width[i], top, bottom)
+            x += width[i]
+            if n < len(cols) - 1:
+                try:
+                    self.stdscr.vline(top, x, curses.ACS_VLINE | self.cp(PAIR_DIM), bottom - top + 1)
+                except curses.error:
+                    pass
+                x += 1
+
+    def draw_column(self, col: Column, fr: Optional[Frame], mode: str, x: int, cw: int, top: int, bottom: int) -> None:
+        if mode == "focus":
+            tattr = self.cp(PAIR_TITLE) | curses.A_BOLD
+        else:
+            tattr = self.cp(PAIR_DIM) | curses.A_BOLD
+        self.put(top, x + 1, col.title, tattr, cw - 2)
+        self.put(top + 1, x + 1, "─" * (cw - 2), self.cp(PAIR_DIM))
+
+        y0 = top + 2
+        view = max(1, bottom - y0 + 1)
+        items = col.items
+        n = len(items)
+        sel = fr.sel if fr else -1
+        scroll = fr.scroll if fr else 0
+        if sel >= 0:
+            if sel < scroll:
+                scroll = sel - 1 if sel > 0 and items[sel - 1].kind == "header" else sel
+            if sel >= scroll + view:
+                scroll = sel - view + 1
+        scroll = max(0, min(scroll, max(0, n - view)))
+        if fr:
+            fr.scroll = scroll
+
+        for row, i in enumerate(range(scroll, min(n, scroll + view))):
+            self.draw_item(items[i], y0 + row, x + 1, cw - 2, mode, i == sel)
+        if scroll > 0:
+            self.put(y0, x + cw - 1, "↑", self.cp(PAIR_KEY))
+        if scroll + view < n:
+            self.put(bottom, x + cw - 1, "↓", self.cp(PAIR_KEY))
+        if n == 0:
+            self.put(y0, x + 2, "(empty)", self.cp(PAIR_DIM))
+
+    def draw_item(self, it: Item, y: int, x: int, inner: int, mode: str, selected: bool) -> None:
+        preview = mode == "preview"
+        if it.kind == "gap":
+            return
+        if it.kind == "header":
+            attr = self.cp(PAIR_DIM if preview else PAIR_KEY) | curses.A_BOLD
+            self.put(y, x, it.label, attr, inner)
+            return
+        if it.kind == "info":
+            attr = self.cp(PAIR_DIM if preview else (it.pair or PAIR_DIM))
+            right = ltrunc(it.right, max(0, inner - len(it.label) - 3))
+            self.put(y, x + 1, it.label, attr, inner - 1 - (len(right) + 1 if right else 0))
+            if right:
+                self.put(y, x + inner - len(right), right, self.cp(PAIR_TEXT if not preview else PAIR_DIM))
+            return
+
+        if selected and mode == "focus":
+            attr = self.cp(PAIR_SELECTED) | curses.A_REVERSE | curses.A_BOLD
+        elif selected and mode == "trail":
+            attr = self.cp(PAIR_TITLE) | curses.A_REVERSE
+        elif preview:
+            attr = self.cp(PAIR_DIM)
+        else:
+            attr = self.cp(it.pair or PAIR_TEXT)
+
+        arrow = " ›" if it.child else ""
+        right = ltrunc(it.right, max(inner // 2, inner - len(it.label) - 3 - len(arrow)))
+        if selected and not preview:
+            self.put(y, x, " " * inner, attr)
+        label_w = inner - 1 - len(arrow) - (len(right) + 1 if right else 0)
+        self.put(y, x + 1, it.label, attr, label_w)
+        if right:
+            rattr = attr if selected else self.cp(PAIR_DIM if preview else PAIR_HINT)
+            self.put(y, x + inner - len(arrow) - len(right), right, rattr)
+        if arrow:
+            self.put(y, x + inner - len(arrow), arrow, attr if selected else self.cp(PAIR_DIM))
+
+    def render(self, prompt: Optional[tuple[str, Optional[str]]] = None) -> None:
+        self.build()
+        scr = self.stdscr
+        scr.erase()
+        h, w = scr.getmaxyx()
+        if h < 10 or w < 40:
+            self.put(0, 0, "terminal too small", self.cp(PAIR_ERR))
+            scr.refresh()
+            return
+
+        t = self.tracker
+        self.put(0, 2, "entity · dependency manager", self.cp(PAIR_TITLE) | curses.A_BOLD)
+        stats = (
+            f"{sum(p.status == 'installed' for p in t.packages)} installed · "
+            f"{len(t.queued())} queued · {tilde(t.prefix)}"
         )
+        if w - len(stats) - 2 > 32:
+            self.put(0, w - len(stats) - 2, stats, self.cp(PAIR_DIM))
+        crumbs = " › ".join(fr.col.title for fr in self.stack if fr.col)
+        self.put(1, 2, ltrunc(crumbs, w - 4), self.cp(PAIR_DIM))
         self.hline(2)
 
-        status1 = f"cluster: {self.s.cluster}    write modulefiles: {self.pill(self.s.write_modulefiles)}    module loads: {len(self.s.module_loads)}"
-        status2 = (
-            f"prefix: {self.s.install_prefix}    dependencies: {self.s.apps_summary()}"
-        )
-        self.add(3, 2, status1[: w - 4], self.cp(PAIR_TEXT))
-        self.add(4, 2, status2[: w - 4], self.cp(PAIR_TEXT))
-        self.hline(5)
-
-        self.add(6, 2, prompt[: w - 4], self.cp(PAIR_TEXT) | curses.A_BOLD)
-
-        list_y = 8
-        footer_h = 3
-        view_h = max(1, h - list_y - footer_h)
-        n = len(items)
-
-        if n == 0:
-            self.add(list_y, 2, "(empty)", self.cp(PAIR_HINT))
-        else:
-            self.selected = max(0, min(self.selected, n - 1))
-
-            self.scroll = min(self.scroll, self.selected)
-            if self.selected >= self.scroll + view_h:
-                self.scroll = self.selected - view_h + 1
-            self.scroll = max(0, min(self.scroll, max(0, n - view_h)))
-
-            shown = items[self.scroll : self.scroll + view_h]
-
-            for i, it in enumerate(shown):
-                idx = self.scroll + i
-                sel = idx == self.selected
-                dis = bool(it.disabled and it.disabled())
-
-                row_attr = (
-                    self.cp(PAIR_SELECTED) | curses.A_BOLD
-                    if sel
-                    else (self.cp(PAIR_DIM) if dis else self.cp(PAIR_TEXT))
-                )
-                self.add(list_y + i, 2, f"  {it.label}"[: w - 4], row_attr)
-
-                if it.right:
-                    rt = (it.right() or "").strip()
-                    if rt:
-                        rt = rt[: max(0, w - 6)]
-                        x = max(2, w - 2 - len(rt))
-                        rt_attr = (
-                            row_attr
-                            if sel
-                            else (self.cp(PAIR_HINT) if not dis else self.cp(PAIR_DIM))
-                        )
-                        self.add(list_y + i, x, rt, rt_attr)
-
-                if sel and it.hint:
-                    self.add(
-                        list_y + i,
-                        min(w - 4, 30),
-                        f"    {it.hint}"[: w - 4],
-                        self.cp(PAIR_HINT),
-                    )
+        self.draw_columns(3, h - 4, w)
 
         self.hline(h - 3)
-        msg = self.message or ""
-        if msg:
-            is_err = msg.startswith("error")
-            attr = (self.cp(PAIR_ERR) if is_err else self.cp(PAIR_OK)) | curses.A_BOLD
-            self.add(h - 2, 2, msg[: w - 4], attr)
+        cur = self.current()
+        if prompt is not None:
+            label, buf = prompt
+            self.put(h - 2, 2, label, self.cp(PAIR_KEY) | curses.A_BOLD)
+            if buf is not None:
+                x0 = 2 + len(label) + 1
+                shown = ltrunc(buf, max(1, w - x0 - 2))
+                self.put(h - 2, x0, shown, self.cp(PAIR_TEXT) | curses.A_BOLD)
+                self.draw_keybar(h - 1, [("enter", "confirm"), ("esc", "cancel"), ("ctrl-u", "clear")])
+                scr.move(h - 2, min(w - 1, x0 + len(shown)))
+        else:
+            if self.msg:
+                self.put(h - 2, 2, self.msg, self.cp(self.msg_pair) | curses.A_BOLD)
+            elif cur and cur.hint:
+                self.put(h - 2, 2, cur.hint, self.cp(PAIR_HINT))
+            keys = [("↑↓", "move")]
+            if cur and cur.child:
+                keys.append(("→/enter", "open"))
+            elif cur and cur.action:
+                keys.append(("enter", "select"))
+            if cur and cur.toggle:
+                keys.append(("space", "toggle"))
+            if len(self.stack) > 1:
+                keys.append(("←", "back"))
+            if cur and cur.delete:
+                keys.append(("d", "delete"))
+            keys.append(("q", "quit"))
+            self.draw_keybar(h - 1, keys)
+        scr.refresh()
+
+    # ----- inline input -----
+
+    def prompt(self, label: str, initial: str = "") -> Optional[str]:
+        buf = list(initial)
+        try:
+            curses.curs_set(1)
+        except curses.error:
+            pass
+        try:
+            while True:
+                self.render(prompt=(label + ":", "".join(buf)))
+                try:
+                    ch = self.stdscr.get_wch()
+                except curses.error:
+                    continue
+                if isinstance(ch, str):
+                    if ch in ("\n", "\r"):
+                        return "".join(buf).strip()
+                    if ch == "\x1b":
+                        return None
+                    if ch in ("\x7f", "\x08"):
+                        if buf:
+                            buf.pop()
+                    elif ch == "\x15":  # ctrl-u
+                        buf.clear()
+                    elif ch == "\x17":  # ctrl-w
+                        s = "".join(buf).rstrip()
+                        buf = list(s[: s.rfind(" ") + 1] if " " in s else "")
+                    elif ch.isprintable():
+                        buf.append(ch)
+                elif ch == curses.KEY_BACKSPACE:
+                    if buf:
+                        buf.pop()
+                elif ch == curses.KEY_ENTER:
+                    return "".join(buf).strip()
+        finally:
+            try:
+                curses.curs_set(0)
+            except curses.error:
+                pass
+
+    def choose(self, question: str, options: dict[str, str]) -> Optional[str]:
+        """single-key choice in the status line; returns the chosen key or None"""
+        hint = " · ".join(f"[{k}] {v}" for k, v in options.items())
+        while True:
+            self.render(prompt=(f"{question}   {hint} · [esc] cancel", None))
+            ch = self.stdscr.getch()
+            if ch == curses.KEY_RESIZE:
+                continue
+            if ch == 27:
+                return None
+            c = chr(ch).lower() if 0 <= ch < 256 else ""
+            if c in options:
+                return c
+            if c in ("q",):
+                return None
+
+    def confirm(self, question: str) -> bool:
+        return self.choose(question, {"y": "yes", "n": "no"}) == "y"
+
+    # ----- external processes -----
+
+    def suspend(self) -> None:
+        curses.def_prog_mode()
+        curses.endwin()
+
+    def resume(self) -> None:
+        curses.reset_prog_mode()
+        try:
+            curses.curs_set(0)
+        except curses.error:
+            pass
+        self.stdscr.clear()
         self.stdscr.refresh()
 
-    # ----- modals -----
+    # ----- actions -----
 
-    def input_box(self, title: str, prompt: str, initial: str) -> str | None:
-        h, w = self.stdscr.getmaxyx()
-        win_h, win_w = 9, min(86, max(46, w - 6))
-        top, left = max(0, (h - win_h) // 2), max(0, (w - win_w) // 2)
+    def last_modules(self) -> list[str]:
+        q = self.tracker.queued()
+        if q:
+            return list(q[-1].modules)
+        done = [p for p in self.tracker.packages if p.status == "installed"]
+        if done:
+            return list(max(done, key=lambda p: p.installed_at).modules)
+        return []
 
-        win = curses.newwin(win_h, win_w, top, left)
-        win.keypad(True)
-        win.border()
+    def draft(self, name: str) -> Package:
+        if name not in self.drafts:
+            self.drafts[name] = Package(
+                name, LIBRARIES[name]["default_version"], modules=self.last_modules()
+            )
+        return self.drafts[name]
 
-        win.addstr(1, 2, title[: win_w - 4], self.cp(PAIR_TITLE) | curses.A_BOLD)
-        win.addstr(2, 2, prompt[: win_w - 4], self.cp(PAIR_TEXT))
+    def fetch_versions(self, name: str) -> None:
+        repo = LIBRARIES[name]["repo"]
+        self.note(f"fetching {name} release tags from {repo} …")
+        self.render()
+        try:
+            out = subprocess.run(
+                ["git", "ls-remote", "--tags", "--refs", repo],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=True,
+            ).stdout
+        except (OSError, subprocess.SubprocessError) as e:
+            self.err(f"could not list tags: {e}")
+            return
+        pre = LIBRARIES[name]["tag_prefix"]
+        tags = []
+        for line in out.splitlines():
+            tag = line.split("refs/tags/")[-1].strip()
+            if pre and tag.startswith(pre):
+                tag = tag[len(pre) :]
+            if re.fullmatch(r"\d+\.\d+(\.\d+)*", tag):
+                tags.append(tag)
+        tags.sort(key=version_key, reverse=True)
+        self.remote_versions[name] = tags[:15]
+        self.ok(f"found {len(tags)} {name} releases (showing the newest {min(15, len(tags))})")
 
-        buf = list(initial)
-        curses.curs_set(1)
+    def custom_version(self, p: Package, editing: bool) -> None:
+        v = self.prompt(f"{p.name} version (release, tag or branch)")
+        if not v:
+            return
+        p.version = v.replace(" ", "")
+        self.open(lambda: self.col_modules(p, editing))
 
-        while True:
-            win.addstr(4, 2, " " * (win_w - 4), self.cp(PAIR_TEXT))
-            text = "".join(buf)
-            if len(text) > win_w - 4:
-                text = text[-(win_w - 4) :]
-            win.addstr(4, 2, text, self.cp(PAIR_TEXT) | curses.A_BOLD)
-            win.addstr(6, 2, "enter=ok   esc=cancel", self.cp(PAIR_DIM))
-            win.refresh()
+    def toggle_module(self, p: Package, m: str) -> None:
+        if m in p.modules:
+            p.modules.remove(m)
+        else:
+            p.modules.append(m)
 
-            ch = win.getch()
-            if ch == 27:
-                curses.curs_set(0)
-                return None
-            if ch in (curses.KEY_ENTER, 10, 13):
-                curses.curs_set(0)
-                return "".join(buf).strip()
-            if ch in (curses.KEY_BACKSPACE, 127, 8):
-                if buf:
-                    buf.pop()
-            elif 32 <= ch <= 126:
-                buf.append(chr(ch))
+    def add_module(self, p: Package) -> None:
+        v = self.prompt("module(s) to load, space-separated")
+        for m in (v or "").split():
+            if m not in p.modules:
+                p.modules.append(m)
 
-    def confirm_install(self) -> bool:
-        arch = self.s.kokkos_arch.strip() or "-"
-        lines = [
-            f"cluster: {self.s.cluster}",
-            f"overwrite existing files: {self.pill(self.s.overwrite)}",
-            f"write modulefiles: {self.pill(self.s.write_modulefiles)}",
-            f"module loads: {len(self.s.module_loads)}",
-            f"prefix: {self.s.install_prefix}",
-            f"dependencies: {self.s.apps_summary()}",
-            f"kokkos: {self.s.kokkos_version} · {self.s.kokkos_backend} · {arch}",
-            f"adios2: {self.s.adios2_version} · {self.s.adios2_mpi}",
-            "",
-            "confirm install?",
+    def set_backend(self, p: Package, backend: str) -> None:
+        p.backend = backend
+        if p.arch not in KOKKOS_ARCHS[backend]:
+            p.arch = KOKKOS_ARCHS[backend][0]
+
+    def add_flag(self, p: Package) -> None:
+        v = self.prompt("cmake flag (KEY=VALUE)")
+        if v:
+            p.extra_flags.append(re.sub(r"^-D\s*", "", v))
+
+    def edit_flag(self, p: Package, i: int) -> None:
+        v = self.prompt("edit flag (empty removes it)", p.extra_flags[i])
+        if v is None:
+            return
+        if v:
+            p.extra_flags[i] = re.sub(r"^-D\s*", "", v)
+        else:
+            p.extra_flags.pop(i)
+
+    def _replace_queued(self, p: Package) -> bool:
+        t = self.tracker
+        dups = [q for q in t.queued() if q.key == p.key and q is not p]
+        for q in dups:
+            t.packages.remove(q)
+        return bool(dups)
+
+    def finish(self, p: Package, editing: bool) -> None:
+        replaced = self._replace_queued(p)
+        if not editing:
+            p.status = "queued"
+            self.tracker.packages.append(p)
+            self.drafts.pop(p.name, None)
+        self.tracker.save()
+        verb = "updated" if editing else "queued"
+        self.ok(f"{verb} {p.key}" + (" (replaced an identical queue entry)" if replaced else ""))
+        self.to_root("q:" + p.key)
+
+    def unqueue(self, p: Package) -> None:
+        if p in self.tracker.packages:
+            self.tracker.packages.remove(p)
+            self.tracker.save()
+        self.ok(f"removed {p.key} from the queue")
+        self.to_root()
+
+    def requeue(self, p: Package) -> None:
+        q = p.copy(status="queued", build_id="", installed_at="", origin="")
+        self._replace_queued(q)
+        self.tracker.packages.append(q)
+        self.tracker.save()
+        self.ok(f"queued a rebuild of {q.key}")
+        self.to_root("q:" + q.key)
+
+    def apply_preset(self, name: str) -> None:
+        pkgs = preset_packages(name)
+        for p in pkgs:
+            self._replace_queued(p)
+            self.tracker.packages.append(p)
+        self.tracker.save()
+        self.ok(f"preset '{name}' queued " + " and ".join(p.key for p in pkgs) + " (edit them from the queue)")
+        self.to_root("q:" + pkgs[0].key)
+
+    def uninstall(self, p: Package) -> None:
+        what = "uninstall" if p.status == "installed" else "remove"
+        if not self.confirm(f"{what} {p.key}? its files under the prefix are deleted"):
+            self.note("cancelled")
+            return
+        try:
+            self.tracker.uninstall(p)
+        except OSError as e:
+            self.err(str(e))
+            return
+        self.ok(f"{'uninstalled' if what == 'uninstall' else 'removed'} {p.key}")
+        self.to_root()
+
+    def install_queue(self) -> None:
+        q = self.tracker.queued()
+        if not q:
+            self.note("the queue is empty")
+            return
+        c = self.choose(
+            f"install {len(q)} package(s)?",
+            {"r": "build now", "s": "only write scripts"},
+        )
+        if c is None:
+            self.note("cancelled")
+            return
+        try:
+            agg = self.tracker.write_scripts(q)
+        except OSError as e:
+            self.err(str(e))
+            return
+        if c == "r":
+            self.run_builds(q, regenerate=False)
+        else:
+            self.ok(f"scripts written · run {tilde(agg)} (statuses update on the next launch)")
+        self.to_root("i:" + q[0].key)
+
+    def run_builds(self, pkgs: list[Package], regenerate: bool = True) -> None:
+        t = self.tracker
+        if regenerate:
+            try:
+                t.write_scripts(pkgs)
+            except OSError as e:
+                self.err(str(e))
+                return
+        results: list[tuple[Package, int]] = []
+        current: Optional[Package] = None
+        self.suspend()
+        try:
+            for i, p in enumerate(pkgs, 1):
+                current = p
+                print(f"\n\033[1;34m==> [{i}/{len(pkgs)}] {p.key}\033[0m", flush=True)
+                rc = run_logged(["bash", script_path(t.prefix, p)], log_path(t.prefix, p))
+                results.append((p, rc))
+                current = None
+                if rc != 0:
+                    print(f"\033[1;31m==> {p.key} failed (exit {rc}); log: {log_path(t.prefix, p)}\033[0m")
+        except KeyboardInterrupt:
+            print("\n\033[1;31m==> interrupted\033[0m")
+            if current is not None:
+                results.append((current, 130))
+        finally:
+            t.reconcile()
+            for p, rc in results:
+                if rc != 0 and p.status != "installed":
+                    p.status = "failed"
+            t.save()
+            print("\n\033[1msummary\033[0m")
+            for p in pkgs:
+                color = {"installed": 32, "failed": 31}.get(p.status, 33)
+                print(f"  \033[{color}m{STATUS_GLYPH.get(p.status, '?')} {p.key}: {p.status}\033[0m")
+            if any(p.status == "installed" for p in pkgs) and t.settings.get("write_modulefiles", True):
+                print(
+                    "\nmodulefiles are in "
+                    f"{os.path.join(t.prefix, 'modules')}; enable them with\n"
+                    f"  module use --append {os.path.join(t.prefix, 'modules')}"
+                )
+            try:
+                input("\npress enter to return to the dependency manager… ")
+            except (EOFError, KeyboardInterrupt):
+                pass
+            self.resume()
+        done = sum(p.status == "installed" for p in pkgs)
+        if done == len(pkgs):
+            self.ok(f"installed {done} package(s)")
+        else:
+            self.err(f"{len(pkgs) - done} of {len(pkgs)} build(s) did not finish; see the logs")
+
+    def change_prefix(self) -> None:
+        v = self.prompt("install prefix", tilde(self.tracker.prefix))
+        if not v:
+            return
+        self.tracker = Tracker(os.path.expanduser(v))
+        if self.tracker.load_error:
+            self.err(self.tracker.load_error)
+        else:
+            self.ok(f"switched to {tilde(self.tracker.prefix)}")
+
+    def toggle_setting(self, name: str) -> None:
+        s = self.tracker.settings
+        s[name] = not s.get(name, False)
+        if os.path.isdir(self.tracker.prefix):
+            self.tracker.save()
+
+    # ----- columns -----
+
+    def col_root(self) -> Column:
+        t = self.tracker
+        queued, tracked = t.queued(), t.tracked()
+        items = [
+            Item(
+                "add library",
+                hint="queue kokkos or adios2: version → modules → build options",
+                child=self.col_libraries,
+                key="add",
+            ),
+            Item(
+                "apply cluster preset",
+                hint="queue a ready-made kokkos + adios2 pair for a known cluster",
+                child=self.col_presets,
+                key="preset",
+            ),
+            Item(
+                "install queued",
+                right=str(len(queued)),
+                hint="generate build scripts for the queue and run them",
+                action=self.install_queue,
+                pair=PAIR_OK,
+                key="install",
+            )
+            if queued
+            else info("install queued", "queue is empty"),
+            Item(
+                "settings",
+                hint="install prefix, modulefiles, sources",
+                child=self.col_settings,
+                key="settings",
+            ),
+            Item("quit", action=lambda: setattr(self, "quit", True), key="quit"),
+            gap(),
+            header(f"to install ({len(queued)})"),
         ]
-
-        h, w = self.stdscr.getmaxyx()
-        win_h, win_w = min(16, max(10, h - 6)), min(94, max(52, w - 6))
-        top, left = max(0, (h - win_h) // 2), max(0, (w - win_w) // 2)
-
-        win = curses.newwin(win_h, win_w, top, left)
-        win.keypad(True)
-        win.border()
-        win.addstr(1, 2, "confirm", self.cp(PAIR_TITLE) | curses.A_BOLD)
-
-        y = 3
-        for ln in lines[: win_h - 6]:
-            win.addstr(y, 2, ln[: win_w - 4], self.cp(PAIR_TEXT))
-            y += 1
-
-        win.addstr(win_h - 3, 2, "y=yes   n=no", self.cp(PAIR_DIM))
-        win.refresh()
-
-        while True:
-            ch = win.getch()
-            if ch in (ord("y"), ord("Y")):
-                return True
-            if ch in (ord("n"), ord("N"), 27):
-                return False
-
-    # ----- helpers -----
-
-    def cycle(self, current: str, options: list[str]) -> str:
-        if current not in options:
-            return options[0]
-        i = options.index(current)
-        return options[(i + 1) % len(options)]
-
-    # ----- module editor -----
-
-    def module_editor(self) -> None:
-        while True:
-            self.stdscr.erase()
-            h, w = self.stdscr.getmaxyx()
-
-            self.add(0, 2, "module lines", self.cp(PAIR_TITLE) | curses.A_BOLD)
-            self.draw_keybar(
-                1,
-                2,
-                [
-                    ("↑/↓/j/k", "move"),
-                    ("enter", "edit"),
-                    ("a", "add"),
-                    ("d", "delete"),
-                    ("u/m", "reorder"),
-                    ("b", "back"),
-                ],
+        for p in queued:
+            items.append(
+                Item(
+                    f"+ {p.name} {p.version}",
+                    right=p.options_summary(),
+                    hint="→ details & edit · d removes it from the queue",
+                    child=lambda p=p: self.col_queued(p),
+                    delete=lambda p=p: self.unqueue(p),
+                    key="q:" + p.key,
+                )
             )
-            self.hline(2)
-
-            self.add(3, 2, f"lines: {len(self.s.module_loads)}", self.cp(PAIR_TEXT))
-            self.hline(4)
-
-            lines = self.s.module_loads
-            n = len(lines)
-            list_y = 6
-            view_h = max(1, h - list_y - 3)
-
-            if n == 0:
-                self.add(list_y, 2, "(empty) press a to add", self.cp(PAIR_HINT))
-            else:
-                self.mod_sel = max(0, min(self.mod_sel, n - 1))
-                self.mod_scroll = min(self.mod_scroll, self.mod_sel)
-                if self.mod_sel >= self.mod_scroll + view_h:
-                    self.mod_scroll = self.mod_sel - view_h + 1
-                self.mod_scroll = max(0, min(self.mod_scroll, max(0, n - view_h)))
-
-                shown = lines[self.mod_scroll : self.mod_scroll + view_h]
-                for i, ln in enumerate(shown):
-                    idx = self.mod_scroll + i
-                    sel = idx == self.mod_sel
-                    attr = (
-                        self.cp(PAIR_SELECTED) | curses.A_BOLD
-                        if sel
-                        else self.cp(PAIR_TEXT)
-                    )
-                    self.add(list_y + i, 2, f"  {ln}"[: w - 4], attr)
-
-            self.hline(h - 3)
-            self.add(
-                h - 2,
-                2,
-                "tip: example: cuda/12.9"[: w - 4],
-                self.cp(PAIR_HINT),
+        if not queued:
+            items.append(info("nothing queued"))
+        counts = [
+            f"{sum(p.status == st for p in tracked)} {st}"
+            for st in ("installed", "pending", "failed", "missing")
+            if any(p.status == st for p in tracked)
+        ]
+        items += [gap(), header("installed" + (f" ({', '.join(counts)})" if counts else ""))]
+        for p in tracked:
+            items.append(
+                Item(
+                    f"{STATUS_GLYPH.get(p.status, '?')} {p.name} {p.version}",
+                    right=p.options_summary(),
+                    hint=STATUS_HINT.get(p.status, ""),
+                    child=lambda p=p: self.col_package(p),
+                    delete=lambda p=p: self.uninstall(p),
+                    pair=STATUS_PAIR.get(p.status, 0),
+                    key="i:" + p.key,
+                )
             )
-            self.stdscr.refresh()
+        if not tracked:
+            items.append(info("nothing installed in this prefix"))
+        return Column("packages", items)
 
-            ch = self.stdscr.getch()
-            if ch in (ord("q"), ord("Q"), ord("b"), 8, 127):
-                return
-
-            n = len(self.s.module_loads)
-            self.mod_sel = 0 if n == 0 else max(0, min(self.mod_sel, n - 1))
-
-            if ch in (curses.KEY_UP, ord("k"), ord("K")) and n:
-                self.mod_sel = (self.mod_sel - 1) % n
-                continue
-            if ch in (curses.KEY_DOWN, ord("j"), ord("J")) and n:
-                self.mod_sel = (self.mod_sel + 1) % n
-                continue
-
-            if ch in (ord("a"), ord("A")):
-                val = self.input_box("add module line", "example: cuda/12.9", "")
-                if val:
-                    self.s.module_loads.append(val)
-                    self.mod_sel = len(self.s.module_loads) - 1
-                continue
-
-            if ch in (ord("d"), ord("D")):
-                if n == 0:
-                    continue
-                val = self.input_box("delete line", "type 'delete' to confirm:", "")
-                if val == "delete":
-                    del self.s.module_loads[self.mod_sel]
-                    self.mod_sel = max(
-                        0, min(self.mod_sel, len(self.s.module_loads) - 1)
-                    )
-                continue
-
-            if ch in (ord("u"), ord("U")):
-                if n >= 2 and self.mod_sel > 0:
-                    i = self.mod_sel
-                    self.s.module_loads[i - 1], self.s.module_loads[i] = (
-                        self.s.module_loads[i],
-                        self.s.module_loads[i - 1],
-                    )
-                    self.mod_sel -= 1
-                continue
-
-            if ch in (ord("m"), ord("M")):
-                if n >= 2 and self.mod_sel < n - 1:
-                    i = self.mod_sel
-                    self.s.module_loads[i + 1], self.s.module_loads[i] = (
-                        self.s.module_loads[i],
-                        self.s.module_loads[i + 1],
-                    )
-                    self.mod_sel += 1
-                continue
-
-            if ch in (curses.KEY_ENTER, 10, 13):
-                if n == 0:
-                    continue
-                cur = self.s.module_loads[self.mod_sel]
-                val = self.input_box("edit module line", "edit the selected line:", cur)
-                if val is not None and val.strip():
-                    self.s.module_loads[self.mod_sel] = val.strip()
-                continue
-
-    # ----- menus -----
-
-    def versions_menu(self) -> tuple[str, str, list[MenuItem]]:
-        def edit_kokkos():
-            val = self.input_box(
-                "kokkos version", "enter version/tag:", self.s.kokkos_version
-            )
-            if val:
-                self.s.kokkos_version = val.strip()
-
-        def edit_adios2():
-            val = self.input_box(
-                "adios2 version", "enter version/tag:", self.s.adios2_version
-            )
-            if val:
-                self.s.adios2_version = val.strip()
-
-        return (
-            "versions",
-            "set versions:",
+    def col_libraries(self) -> Column:
+        return Column(
+            "add library",
             [
-                MenuItem(
-                    "kokkos version",
-                    "enter to edit",
-                    right=lambda: self.s.kokkos_version,
-                    on_enter=edit_kokkos,
-                ),
-                MenuItem(
-                    "adios2 version",
-                    "enter to edit",
-                    right=lambda: self.s.adios2_version,
-                    on_enter=edit_adios2,
-                ),
-                MenuItem("back", "return", on_enter=self.pop),
+                Item(
+                    name,
+                    right=lib["default_version"],
+                    hint=lib["description"],
+                    child=lambda n=name: self.col_versions(self.draft(n), False),
+                    key=name,
+                )
+                for name, lib in LIBRARIES.items()
             ],
         )
 
-    def options_menu(self) -> tuple[str, str, list[MenuItem]]:
-        def cycle_kokkos():
-            self.s.kokkos_backend = self.cycle(self.s.kokkos_backend, KOKKOS_BACKENDS)
+    def col_versions(self, p: Package, editing: bool) -> Column:
+        lib = LIBRARIES[p.name]
+        versions: list[str] = []
+        for v in (
+            [p.version, lib["default_version"]]
+            + self.remote_versions.get(p.name, [])
+            + [q.version for q in self.tracker.packages if q.name == p.name]
+        ):
+            if v and v not in versions:
+                versions.append(v)
+        versions.sort(key=version_key, reverse=True)
+        installed = {
+            q.version
+            for q in self.tracker.packages
+            if q.name == p.name and q.status == "installed"
+        }
 
-        def edit_kokkos_arch():
-            val = self.input_box(
-                "kokkos arch", "enter arch text (free-form):", self.s.kokkos_arch
+        def pick(v: str) -> None:
+            p.version = v
+
+        items = []
+        for v in versions:
+            tags = (["default"] if v == lib["default_version"] else []) + (
+                ["installed"] if v in installed else []
             )
-            if val is not None:
-                self.s.kokkos_arch = val.strip()
-
-        def cycle_adios2():
-            self.s.adios2_mpi = self.cycle(self.s.adios2_mpi, ADIOS2_MPI_MODES)
-
-        return (
-            "options",
-            "set build options:",
-            [
-                MenuItem(
-                    "kokkos backend",
-                    "space cycles: cpu/cuda/hip/sycl",
-                    right=lambda: self.s.kokkos_backend,
-                    on_enter=cycle_kokkos,
-                    on_space=cycle_kokkos,
-                    disabled=lambda: not self.s.apps.get("Kokkos", False),
-                ),
-                MenuItem(
-                    "kokkos arch",
-                    "enter to edit (optional)",
-                    right=lambda: self.s.kokkos_arch.strip() or "-",
-                    on_enter=edit_kokkos_arch,
-                    disabled=lambda: not self.s.apps.get("Kokkos", False),
-                ),
-                MenuItem(
-                    "adios2 mpi",
-                    "space cycles: non-mpi/mpi",
-                    right=lambda: self.s.adios2_mpi,
-                    on_enter=cycle_adios2,
-                    on_space=cycle_adios2,
-                    disabled=lambda: not self.s.apps.get("adios2", False),
-                ),
-                MenuItem("back", "return", on_enter=self.pop),
-            ],
-        )
-
-    def menu_main(self) -> tuple[str, str, list[MenuItem]]:
-        return (
-            "entity deps",
-            "main menu:",
-            [
-                MenuItem(
-                    "custom install",
-                    "edit settings then install",
-                    on_enter=lambda: self.push("custom"),
-                ),
-                MenuItem(
-                    "cluster-specific",
-                    "apply a cluster-specific preset (editable)",
-                    on_enter=lambda: self.push("cluster"),
-                ),
-                MenuItem("exit", "", on_enter=lambda: setattr(self, "state", "exit")),
-            ],
-        )
-
-    def menu_custom(self) -> tuple[str, str, list[MenuItem]]:
-        def toggle_write_modulefiles():
-            self.s.write_modulefiles = not self.s.write_modulefiles
-
-        def toggle_overwrite():
-            self.s.overwrite = not self.s.overwrite
-
-        def edit_prefix():
-            val = self.input_box(
-                "install location", "enter install prefix:", self.s.install_prefix
+            items.append(
+                Item(
+                    f"{'●' if v == p.version else '○'} {v}",
+                    right=", ".join(tags),
+                    hint="enter picks this version and continues · space only selects it",
+                    action=lambda v=v: pick(v),
+                    toggle=lambda v=v: pick(v),
+                    child=lambda: self.col_modules(p, editing),
+                    key="v:" + v,
+                )
             )
-            if val:
-                self.s.install_prefix = os.path.expanduser(val.strip())
+        fetched = p.name in self.remote_versions
+        items += [
+            gap(),
+            Item(
+                "other version…",
+                hint="any release, tag or branch (e.g. 4.7.01 or develop)",
+                action=lambda: self.custom_version(p, editing),
+            ),
+            Item(
+                "refresh list from remote" if fetched else "list versions from remote",
+                hint=f"fetch release tags from {lib['repo']}",
+                action=lambda: self.fetch_versions(p.name),
+            ),
+        ]
+        return Column(f"{p.name} · version", items, focus_key="v:" + p.version)
 
-        def go_apps():
-            self.push("dependencies")
+    def col_modules(self, p: Package, editing: bool) -> Column:
+        known: list[str] = []
+        # stable order, so toggling does not move entries around
+        for m in [m for q in self.tracker.packages for m in q.modules] + list(p.modules):
+            if m not in known:
+                known.append(m)
+        items: list[Item] = [info("loaded for the build & by the modulefile")]
+        for m in known:
+            mark = f"[{p.modules.index(m) + 1}]" if m in p.modules else "[ ]"
+            items.append(
+                Item(
+                    f"{mark} {m}",
+                    hint="space/enter toggles · numbers give the load order",
+                    action=lambda m=m: self.toggle_module(p, m),
+                    toggle=lambda m=m: self.toggle_module(p, m),
+                    key="m:" + m,
+                )
+            )
+        items.append(
+            Item(
+                "+ add module…",
+                hint="e.g. gcc/14.2.0 (several can be separated by spaces)",
+                action=lambda: self.add_module(p),
+            )
+        )
+        if p.modules:
+            items.append(Item("clear selection", action=p.modules.clear))
+        items += [
+            gap(),
+            Item(
+                "next: build options",
+                right=f"{len(p.modules)} selected",
+                hint="continue to backend / architecture / cmake flags",
+                child=lambda: self.col_config(p, editing),
+                pair=PAIR_OK,
+                key="next",
+            ),
+        ]
+        return Column(f"{p.name} {p.version} · modules", items)
 
-        def go_versions():
-            self.push("versions")
+    def col_choice(
+        self,
+        title: str,
+        options: list[str],
+        get: Callable[[], str],
+        set_: Callable[[str], None],
+        custom: str = "",
+    ) -> Column:
+        cur = get()
+        opts = ([cur] if cur not in options else []) + list(options)
 
-        def go_options():
-            self.push("options")
+        def pick(v: str) -> None:
+            set_(v)
+            self.back()
 
-        def do_install():
-            if not self.confirm_install():
-                self.message = "cancelled."
-                return
-            on_install_confirmed(self.s)
-            raise TuiExitInstall
+        def pick_custom() -> None:
+            v = self.prompt(custom)
+            if v:
+                pick(v)
 
-        return (
-            "custom install",
-            "settings:",
-            [
-                MenuItem(
-                    "overwrite existing files",
-                    "whether to overwrite existing files",
-                    right=lambda: "enabled" if self.s.overwrite else "disabled",
-                    on_enter=toggle_overwrite,
-                    on_space=toggle_overwrite,
-                ),
-                MenuItem(
-                    "write modulefiles",
-                    "whether to create module files",
-                    right=lambda: "enabled" if self.s.write_modulefiles else "disabled",
-                    on_enter=toggle_write_modulefiles,
-                    on_space=toggle_write_modulefiles,
-                ),
-                MenuItem(
-                    "module load lines",
-                    "add/remove modules to load",
-                    right=lambda: f"{len(self.s.module_loads)} entry(s)",
-                    on_enter=self.module_editor,
-                ),
-                MenuItem(
-                    "install location",
-                    "root location where modules and dependencies are installed",
-                    right=lambda: self.s.install_prefix,
-                    on_enter=edit_prefix,
-                ),
-                MenuItem(
-                    "dependencies to install",
-                    "select which dependencies to install",
-                    right=lambda: self.s.apps_summary(),
-                    on_enter=go_apps,
-                ),
-                MenuItem(
-                    "versions",
-                    "edit dependency versions",
-                    right=lambda: " · ".join(
-                        [
-                            a
-                            for (a, ae) in zip(
-                                [
-                                    f"kokkos {self.s.kokkos_version}",
-                                    f"adios2 {self.s.adios2_version}",
-                                ],
-                                [
-                                    self.s.apps.get(app, False)
-                                    for app in ["Kokkos", "adios2"]
-                                ],
-                            )
-                            if ae
-                        ]
+        items = [
+            Item(f"{'●' if o == cur else '○'} {o}", action=lambda o=o: pick(o), key=o)
+            for o in opts
+        ]
+        if custom:
+            items += [gap(), Item("other…", hint=custom, action=pick_custom)]
+        return Column(title, items, focus_key=cur)
+
+    def col_config(self, p: Package, editing: bool) -> Column:
+        items: list[Item] = []
+        if p.name == "kokkos":
+            items += [
+                Item(
+                    "backend",
+                    right=p.backend,
+                    hint="space cycles · →/enter lists the options",
+                    toggle=lambda: self.set_backend(p, cycle(p.backend, KOKKOS_BACKENDS)),
+                    child=lambda: self.col_choice(
+                        "backend",
+                        KOKKOS_BACKENDS,
+                        lambda: p.backend,
+                        lambda v: self.set_backend(p, v),
                     ),
-                    on_enter=go_versions,
                 ),
-                MenuItem(
-                    "options",
-                    "pick backends/architectures/mpi",
-                    right=lambda: " · ".join(
-                        [
-                            a
-                            for (a, ae) in zip(
-                                [
-                                    f"kokkos {self.s.kokkos_backend}/{self.s.kokkos_arch.strip() or '-'}",
-                                    f"adios2 {self.s.adios2_mpi}",
-                                ],
-                                [
-                                    self.s.apps.get(app, False)
-                                    for app in ["Kokkos", "adios2"]
-                                ],
-                            )
-                            if ae
-                        ]
+                Item(
+                    "architecture",
+                    right=p.arch,
+                    hint="Kokkos_ARCH_<name>; NATIVE targets the build machine's cpu",
+                    child=lambda: self.col_choice(
+                        f"{p.backend} architecture",
+                        KOKKOS_ARCHS[p.backend],
+                        lambda: p.arch,
+                        lambda v: setattr(p, "arch", v.upper()),
+                        custom="architecture name, as in Kokkos_ARCH_<name>",
                     ),
-                    on_enter=go_options,
                 ),
-                MenuItem("install", "", on_enter=do_install),
-                MenuItem("back", "", on_enter=self.pop),
-            ],
-        )
-
-    def menu_apps(self) -> tuple[str, str, list[MenuItem]]:
-        def toggle(k: str):
-            self.s.apps[k] = not self.s.apps.get(k, False)
-
-        return (
-            "dependencies",
-            "select the dependencies:",
-            [
-                MenuItem(
-                    f"{self.checkbox(self.s.apps.get('Kokkos', False))} kokkos",
-                    "",
-                    on_enter=lambda: toggle("Kokkos"),
-                    on_space=lambda: toggle("Kokkos"),
-                    right=self.kokkos_right,
-                ),
-                MenuItem(
-                    f"{self.checkbox(self.s.apps.get('adios2', False))} adios2",
-                    "",
-                    on_enter=lambda: toggle("adios2"),
-                    on_space=lambda: toggle("adios2"),
-                    right=self.adios2_right,
-                ),
-                MenuItem(
-                    f"{self.checkbox(self.s.apps.get('nt2py', False))} nt2py",
-                    "",
-                    on_enter=lambda: toggle("nt2py"),
-                    on_space=lambda: toggle("nt2py"),
-                ),
-                MenuItem("back", "", on_enter=self.pop),
-            ],
-        )
-
-    def menu_cluster(self) -> tuple[str, str, list[MenuItem]]:
-        def choose(name: str):
-            print("CALLING:", name)
-            apply_preset(self.s, name)
-            self.push("custom")
-
-        return (
-            "cluster-specific",
-            "pick a preset:",
-            [
-                MenuItem(cluster, "apply preset", on_enter=lambda c=cluster: choose(c))
-                for cluster in list(PRESETS.keys())
             ]
-            + [MenuItem("back", "", on_enter=self.pop)],
+        else:
+            items.append(
+                Item(
+                    "mpi",
+                    right=p.mpi,
+                    hint="space cycles · build with or without MPI support",
+                    toggle=lambda: setattr(p, "mpi", cycle(p.mpi, ADIOS2_MPI_MODES)),
+                    child=lambda: self.col_choice(
+                        "mpi", ADIOS2_MPI_MODES, lambda: p.mpi, lambda v: setattr(p, "mpi", v)
+                    ),
+                )
+            )
+
+        def cycle_std() -> None:
+            p.cxx_standard = cycle(p.cxx_standard, CXX_STANDARDS)
+
+        items += [
+            Item(
+                "c++ standard",
+                right=f"auto ({p.cxx_std()})" if not p.cxx_standard else str(p.cxx_standard),
+                hint="space/enter cycles · auto: 20, or 17 for kokkos < 5",
+                action=cycle_std,
+                toggle=cycle_std,
+            ),
+            Item(
+                "extra cmake flags",
+                right=str(len(p.extra_flags)) if p.extra_flags else "none",
+                hint="additional -D options, e.g. compilers or library roots",
+                child=lambda: self.col_flags(p),
+            ),
+            gap(),
+            info("installs to"),
+            info("  " + tilde(install_path(self.tracker.prefix, p))),
+            info("module " + p.key),
+        ]
+        if self.tracker.find(p.key, queued=False):
+            items.append(info("! already installed: it will be rebuilt", pair=PAIR_HINT))
+        dup = self.tracker.find(p.key, queued=True)
+        if dup is not None and dup is not p:
+            items.append(info("! already queued: it will be replaced", pair=PAIR_HINT))
+        items += [
+            gap(),
+            Item(
+                "✓ save changes" if editing else "✓ add to queue",
+                hint="back to the package list; add more or install the queue",
+                action=lambda: self.finish(p, editing),
+                pair=PAIR_OK,
+                key="finish",
+            ),
+        ]
+        return Column(f"{p.name} {p.version} · options", items)
+
+    def col_flags(self, p: Package) -> Column:
+        items: list[Item] = [info("each is passed to cmake as -D <flag>")]
+        for i, f in enumerate(p.extra_flags):
+            items.append(
+                Item(
+                    f,
+                    hint="enter edits · d deletes",
+                    action=lambda i=i: self.edit_flag(p, i),
+                    delete=lambda i=i: p.extra_flags.pop(i),
+                )
+            )
+        items.append(
+            Item(
+                "+ add flag…",
+                hint="KEY=VALUE, e.g. CMAKE_CXX_COMPILER=CC",
+                action=lambda: self.add_flag(p),
+            )
+        )
+        return Column("extra cmake flags", items)
+
+    def details(self, p: Package) -> list[Item]:
+        rows = [info("version", p.version)]
+        if p.name == "kokkos":
+            rows += [info("backend", p.backend), info("architecture", p.arch)]
+        else:
+            rows.append(info("mpi", p.mpi))
+        rows.append(info("c++ standard", str(p.cxx_std())))
+        rows.append(info("modules", "" if p.modules else "none"))
+        rows += [info(f"  {i + 1}. {m}") for i, m in enumerate(p.modules)]
+        rows.append(info("cmake flags", "" if p.extra_flags else "none"))
+        rows += [info(f"  -D {f}") for f in p.extra_flags]
+        rows.append(info("path", tilde(install_path(self.tracker.prefix, p))))
+        if p.origin:
+            rows.append(info("origin", p.origin))
+        return rows
+
+    def col_queued(self, p: Package) -> Column:
+        items = self.details(p) + [
+            gap(),
+            Item(
+                "edit",
+                hint="walk through version → modules → options again",
+                child=lambda: self.col_versions(p, True),
+            ),
+            Item("remove from queue", action=lambda: self.unqueue(p), pair=PAIR_ERR),
+        ]
+        return Column(f"queued · {p.name} {p.version}", items)
+
+    def col_package(self, p: Package) -> Column:
+        t = self.tracker
+        items = [info("status", p.status, pair=STATUS_PAIR.get(p.status, 0))]
+        items += self.details(p)
+        if p.installed_at:
+            items.append(info("installed", p.installed_at))
+        if os.path.isfile(modulefile_path(t.prefix, p)):
+            items.append(info("module", p.key))
+        if os.path.isfile(script_path(t.prefix, p)):
+            items.append(info("script", tilde(script_path(t.prefix, p))))
+        if os.path.isfile(log_path(t.prefix, p)):
+            items.append(info("log", tilde(log_path(t.prefix, p))))
+        items.append(gap())
+        if p.status in ("pending", "failed"):
+            items.append(
+                Item(
+                    "build now",
+                    hint="run the build script here (output is also saved to the log)",
+                    action=lambda: self.run_builds([p]),
+                    pair=PAIR_OK,
+                )
+            )
+        if p.status in ("installed", "missing", "failed"):
+            items.append(
+                Item(
+                    "queue a rebuild",
+                    hint="add a copy with the same settings to the queue (editable there)",
+                    action=lambda: self.requeue(p),
+                )
+            )
+        items.append(
+            Item(
+                "uninstall" if p.status == "installed" else "remove",
+                hint="delete install dir, modulefile, script and log of this package",
+                action=lambda: self.uninstall(p),
+                pair=PAIR_ERR,
+            )
+        )
+        return Column(f"{p.name} {p.version}", items)
+
+    def col_presets(self) -> Column:
+        items = []
+        for name in PRESETS:
+            k = PRESETS[name].get("kokkos", {})
+            items.append(
+                Item(
+                    name,
+                    right=f"{k.get('backend', 'cpu')} · {k.get('arch', 'NATIVE')}",
+                    hint="enter queues this kokkos + adios2 pair; edit or add more afterwards",
+                    action=lambda n=name: self.apply_preset(n),
+                    preview=lambda n=name: self.col_preset_preview(n),
+                    key=name,
+                )
+            )
+        return Column("cluster presets", items)
+
+    def col_preset_preview(self, name: str) -> Column:
+        items: list[Item] = []
+        for p in preset_packages(name):
+            items += [header(p.name)] + self.details(p)[:-1] + [gap()]
+        return Column(f"preset · {name}", items)
+
+    def col_settings(self) -> Column:
+        t = self.tracker
+        s = t.settings
+        mods = os.path.join(t.prefix, "modules")
+        return Column(
+            "settings",
+            [
+                Item(
+                    "install prefix",
+                    right=tilde(t.prefix),
+                    hint="where packages, modulefiles and the tracker live",
+                    action=self.change_prefix,
+                ),
+                Item(
+                    "write modulefiles",
+                    right="on" if s.get("write_modulefiles", True) else "off",
+                    hint="space/enter toggles",
+                    action=lambda: self.toggle_setting("write_modulefiles"),
+                    toggle=lambda: self.toggle_setting("write_modulefiles"),
+                ),
+                Item(
+                    "keep sources after build",
+                    right="on" if s.get("keep_sources", False) else "off",
+                    hint="space/enter toggles · sources go to <prefix>/src",
+                    action=lambda: self.toggle_setting("keep_sources"),
+                    toggle=lambda: self.toggle_setting("keep_sources"),
+                ),
+                gap(),
+                info("to use the modulefiles, add to your shell rc:"),
+                info(f"  module use --append {tilde(mods)}"),
+                gap(),
+                info("tracker file"),
+                info("  " + tilde(t.path)),
+            ],
         )
 
-    def get_menu(self) -> tuple[str, str, list[MenuItem]]:
-        if self.state == "mainmenu":
-            return self.menu_main()
-        if self.state == "custom":
-            return self.menu_custom()
-        if self.state == "dependencies":
-            return self.menu_apps()
-        if self.state == "versions":
-            return self.versions_menu()
-        if self.state == "options":
-            return self.options_menu()
-        if self.state == "cluster":
-            return self.menu_cluster()
-        self.state = "mainmenu"
-        return self.menu_main()
+    # ----- main loop -----
 
-    # ----- navigation -----
-
-    def is_disabled(self, it: MenuItem) -> bool:
-        return bool(it.disabled and it.disabled())
-
-    def move_sel(self, items: list[MenuItem], delta: int) -> None:
-        if not items:
+    def handle(self, ch: int) -> None:
+        cur = self.current()
+        if ch == curses.KEY_RESIZE:
             return
-        n = len(items)
-        start = self.selected
-        for _ in range(n):
-            self.selected = (self.selected + delta) % n
-            if not self.is_disabled(items[self.selected]):
+        self.msg = ""
+        if ch in (ord("q"), ord("Q")):
+            self.quit = True
+        elif ch in (curses.KEY_UP, ord("k")):
+            self.move(-1)
+        elif ch in (curses.KEY_DOWN, ord("j")):
+            self.move(+1)
+        elif ch == curses.KEY_PPAGE:
+            self.move(-10, wrap=False)
+        elif ch == curses.KEY_NPAGE:
+            self.move(+10, wrap=False)
+        elif ch in (curses.KEY_HOME, ord("g")):
+            self.move(-10**6, wrap=False)
+        elif ch in (curses.KEY_END, ord("G")):
+            self.move(+10**6, wrap=False)
+        elif ch in (curses.KEY_LEFT, ord("h"), ord("b"), curses.KEY_BACKSPACE, 127, 8, 27):
+            self.back()
+        elif cur is None:
+            return
+        elif ch in (curses.KEY_RIGHT, ord("l")):
+            if cur.child:
+                self.open(cur.child)
+        elif ch in (curses.KEY_ENTER, 10, 13):
+            if cur.action and cur.action() is False:
                 return
-        self.selected = start
-
-    def activate(self, items: list[MenuItem], enter: bool) -> None:
-        if not items:
-            return
-        it = items[self.selected]
-        if self.is_disabled(it):
-            self.message = "error: option disabled."
-            return
-        fn = it.on_enter if enter else it.on_space
-        if fn:
-            fn()
-
-    # ----- loop -----
+            if cur.child:
+                self.open(cur.child)
+        elif ch == ord(" "):
+            fn = cur.toggle or (cur.action if not cur.child else None)
+            if fn:
+                fn()
+        elif ch in (ord("d"), ord("x"), curses.KEY_DC):
+            if cur.delete:
+                cur.delete()
 
     def run(self) -> None:
-        while True:
-            if self.state == "exit":
-                return
-
-            title, prompt, items = self.get_menu()
-            self.draw_menu(title, prompt, items)
-
+        while not self.quit:
+            self.render()
             ch = self.stdscr.getch()
-
-            if ch in (ord("q"), ord("Q")):
-                self.state = "exit"
-                continue
-
-            if ch in (ord("b"), 8, 127):
-                self.pop()
-                continue
-
-            if ch in (curses.KEY_UP, ord("k"), ord("K")):
-                self.move_sel(items, -1)
-                continue
-
-            if ch in (curses.KEY_DOWN, ord("j"), ord("J")):
-                self.move_sel(items, +1)
-                continue
-
-            if ch in (curses.KEY_ENTER, 10, 13):
-                self.activate(items, enter=True)
-                continue
-
-            if ch == ord(" "):
-                self.activate(items, enter=False)
-                continue
+            try:
+                self.handle(ch)
+            except Exception as e:  # keep the UI alive; report instead
+                self.err(f"{type(e).__name__}: {e}")
+        if self.tracker.packages and os.path.isdir(self.tracker.prefix):
+            self.tracker.save()
 
 
-def _wrapper_capture(stdscr) -> None:
-    app = App(stdscr)
-    app.run()
+def main() -> int:
+    ap = argparse.ArgumentParser(
+        description="entity dependency manager: build, track and remove kokkos/adios2 installs"
+    )
+    ap.add_argument(
+        "--prefix",
+        default=os.environ.get("ENTITY_DEPS_PREFIX", DEFAULT_PREFIX),
+        help="install prefix (default: $ENTITY_DEPS_PREFIX or ~/.entity)",
+    )
+    ap.add_argument("--list", action="store_true", help="print tracked packages and exit")
+    args = ap.parse_args()
+
+    if args.list:
+        t = Tracker(args.prefix)
+        if t.load_error:
+            print("error:", t.load_error, file=sys.stderr)
+        for p in t.queued() + t.tracked():
+            print(f"{p.status:10} {p.key}")
+        return 0
+
+    locale.setlocale(locale.LC_ALL, "")
+    os.environ.setdefault("ESCDELAY", "25")
+    try:
+        curses.wrapper(lambda scr: App(scr, args.prefix).run())
+    except KeyboardInterrupt:
+        return 130
+    return 0
 
 
 if __name__ == "__main__":
-    try:
-        curses.wrapper(_wrapper_capture)
-        raise SystemExit(0)
-    except TuiExitInstall:
-        print(MESSAGE)
-        raise SystemExit(0)
-    except KeyboardInterrupt:
-        raise SystemExit(130)
+    raise SystemExit(main())

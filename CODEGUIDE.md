@@ -33,7 +33,7 @@ entity
 ├── examples                     # example problem generators with standard use-cases
 ├── tutorials                    # problem generators from tutorials
 ├── scripts                      # user-facing helper scripts
-│   ├── dependencies.py          #   deployment scripts on various machines
+│   ├── dependencies.py          #   TUI package manager for kokkos/adios2 deps
 │   ├── generate_template.py     #   renders `input.default.toml` from `entity.schema.json`
 │   ├── ideal_tile_size.py       #   recommends the team tile size for the tiled deposit
 │   └── render.py                #   helper tools for the on-the-fly rendering routine
