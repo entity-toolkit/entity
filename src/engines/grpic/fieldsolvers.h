@@ -34,19 +34,19 @@
 namespace ntt {
   namespace grpic {
 
-    enum class gr_getE : uint8_t {
+    enum class gr_getE : std::uint8_t {
       D0_B,
       D_B0
     };
-    enum class gr_getH : uint8_t {
+    enum class gr_getH : std::uint8_t {
       D_B0,
       D0_B0
     };
-    enum class gr_faraday : uint8_t {
+    enum class gr_faraday : std::uint8_t {
       aux,
       main
     };
-    enum class gr_ampere : uint8_t {
+    enum class gr_ampere : std::uint8_t {
       init,
       aux,
       main

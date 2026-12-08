@@ -28,7 +28,7 @@ namespace kernel::comm {
     array_t<npart_t*>   outgoing_indices;
 
     const npart_t npart, npart_alive, npart_dead;
-    const uint8_t ntags;
+    const std::uint8_t ntags;
 
     array_t<int*>         i1, i1_prev, i2, i2_prev, i3, i3_prev;
     const array_t<short*> tag;
@@ -45,7 +45,7 @@ namespace kernel::comm {
                                 npart_t                  npart,
                                 npart_t                  npart_alive,
                                 npart_t                  npart_dead,
-                                uint8_t                  ntags,
+                                std::uint8_t                  ntags,
                                 array_t<int*>&           i1,
                                 array_t<int*>&           i1_prev,
                                 array_t<int*>&           i2,

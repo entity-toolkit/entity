@@ -37,7 +37,7 @@ namespace {
     if (hipDeviceGetDefaultMemPool(&pool, device) != hipSuccess or pool == nullptr) {
       return;
     }
-    uint64_t threshold = UINT64_MAX;
+    std::uint64_t threshold = UINT64_MAX;
     (void)hipMemPoolSetAttribute(pool, hipMemPoolAttrReleaseThreshold, &threshold);
   }
 #endif // HIP_ENABLED

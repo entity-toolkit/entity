@@ -36,7 +36,7 @@ namespace ntt {
                       const Mesh<M>&          mesh,
                       const std::vector<Particles<M::Dim, M::CoordType>>& prtl_species,
                       const std::vector<spidx_t>& species,
-                      const std::vector<uint8_t>& components,
+                      const std::vector<std::uint8_t>& components,
                       ndfield_t<M::Dim, 6>&       buffer,
                       idx_t                       buff_idx) {
     std::vector<spidx_t> specs = species;
@@ -258,7 +258,7 @@ namespace ntt {
     for (auto& fld : g_writer.fieldWriters()) {
       Kokkos::deep_copy(local_domain->fields.bckp, ZERO);
       std::vector<std::string> names;
-      std::vector<size_t>      addresses;
+      std::vector<std::size_t>      addresses;
       if (fld.comp.empty() || fld.comp.size() == 1) { // scalar
         names.push_back(fld.name());
         addresses.push_back(0);
@@ -335,7 +335,7 @@ namespace ntt {
           }
         } else if (fld.is_vpotential()) {
           if constexpr (S == SimEngine::GRPIC && M::Dim == Dim::_2D) {
-            const auto c = static_cast<uint8_t>(addresses.back());
+            const auto c = static_cast<std::uint8_t>(addresses.back());
             ComputeVectorPotential<S, M>(local_domain->fields.bckp,
                                          local_domain->fields.em,
                                          c,
@@ -466,8 +466,8 @@ namespace ntt {
           if (not output_asis) {
             // copy fields from bckp(:, 0, 1, 2) -> bckp(:, 3, 4, 5)
             // converting to proper basis and properly interpolating
-            list_t<uint8_t, 3> comp_from = { 0, 1, 2 };
-            list_t<uint8_t, 3> comp_to   = { 3, 4, 5 };
+            list_t<std::uint8_t, 3> comp_from = { 0, 1, 2 };
+            list_t<std::uint8_t, 3> comp_to   = { 3, 4, 5 };
             DeepCopyFields<M::Dim, 6, 6>(local_domain->fields.bckp,
                                          local_domain->fields.bckp,
                                          { 0, 3 },

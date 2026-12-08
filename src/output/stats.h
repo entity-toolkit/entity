@@ -40,7 +40,7 @@ namespace stats {
     StatsID           m_id { StatsID::INVALID };
 
   public:
-    std::vector<std::vector<uint8_t>> comp;
+    std::vector<std::vector<std::uint8_t>> comp;
     std::vector<spidx_t>              species;
 
     OutputStats(const std::string&, bool);

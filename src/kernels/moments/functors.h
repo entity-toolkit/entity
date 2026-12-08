@@ -127,7 +127,7 @@ namespace kernel::moments {
   };
 
   struct Rho : public MomentFunctorBase {
-    static constexpr uint8_t N = 1;
+    static constexpr std::uint8_t N = 1;
     using MomentFunctorBase::MomentFunctorBase;
 
     Inline void operator()(prtlidx_t /* p */, list_t<real_t, N>& out) const {
@@ -136,7 +136,7 @@ namespace kernel::moments {
   };
 
   struct Charge : public MomentFunctorBase {
-    static constexpr uint8_t N = 1;
+    static constexpr std::uint8_t N = 1;
     using MomentFunctorBase::MomentFunctorBase;
 
     Inline void operator()(prtlidx_t /* p */, list_t<real_t, N>& out) const {
@@ -145,7 +145,7 @@ namespace kernel::moments {
   };
 
   struct Number : public MomentFunctorBase {
-    static constexpr uint8_t N = 1;
+    static constexpr std::uint8_t N = 1;
     using MomentFunctorBase::MomentFunctorBase;
 
     Inline void operator()(prtlidx_t /* p */, list_t<real_t, N>& out) const {
@@ -154,7 +154,7 @@ namespace kernel::moments {
   };
 
   struct Nppc : public MomentFunctorBase {
-    static constexpr uint8_t N         = 1;
+    static constexpr std::uint8_t N         = 1;
     static constexpr bool    normalize = false;
     using MomentFunctorBase::MomentFunctorBase;
 
@@ -163,16 +163,16 @@ namespace kernel::moments {
     }
   };
 
-  template <SimEngine::type S, MetricClass M, uint8_t NC>
+  template <SimEngine::type S, MetricClass M, std::uint8_t NC>
   struct StressEnergy : public MomentFunctorBase {
     M                                                 metric;
-    Kokkos::Array<Kokkos::pair<uint8_t, uint8_t>, NC> comps;
-    static constexpr uint8_t                          N = NC;
+    Kokkos::Array<Kokkos::pair<std::uint8_t, std::uint8_t>, NC> comps;
+    static constexpr std::uint8_t                          N = NC;
 
     template <ParticleClass P>
     StressEnergy(const P& particles,
                  const M& metric,
-                 const Kokkos::Array<Kokkos::pair<uint8_t, uint8_t>, NC>& comps)
+                 const Kokkos::Array<Kokkos::pair<std::uint8_t, std::uint8_t>, NC>& comps)
       : MomentFunctorBase { particles }
       , metric { metric }
       , comps { comps } {}
@@ -202,7 +202,7 @@ namespace kernel::moments {
    */
   template <SimEngine::type S, MetricClass M>
   struct MassFlux : public MomentFunctorBase {
-    static constexpr uint8_t N = 4;
+    static constexpr std::uint8_t N = 4;
 
     M metric;
 

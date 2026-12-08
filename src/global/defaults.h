@@ -100,8 +100,8 @@ namespace ntt::defaults {
     // own built-in defaults; aggregators_per_node == 0 leaves the default of
     // one aggregator per node in place.
     const int    aggregators_per_node = 0;
-    const size_t max_shm_size         = 4294967296ull; // 4 GiB
-    const size_t buffer_chunk_size    = 16777216ull;   // 16 MiB
+    const std::size_t max_shm_size         = 4294967296ull; // 4 GiB
+    const std::size_t buffer_chunk_size    = 16777216ull;   // 16 MiB
   } // namespace adios2
 
   namespace gca {

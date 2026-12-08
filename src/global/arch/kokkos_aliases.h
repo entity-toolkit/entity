@@ -423,7 +423,7 @@ Inline auto Random<double>(random_generator_t& gen) -> double {
 
 template <class Field, class C>
 auto subview_from_components(const Field& field, C c) {
-  return [&]<size_t... Is>(std::index_sequence<Is...>) {
+  return [&]<std::size_t... Is>(std::index_sequence<Is...>) {
     return Kokkos::subview(field, ((void)Is, Kokkos::ALL)..., c);
   }(std::make_index_sequence<Field::rank() - 1> {});
 }

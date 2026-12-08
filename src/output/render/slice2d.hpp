@@ -320,8 +320,8 @@ namespace render {
     }
 
     Inline void operator()(cellidx_t lpx, cellidx_t lpy) const {
-      const auto pix = static_cast<size_t>(lpy) * static_cast<size_t>(bw) +
-                       static_cast<size_t>(lpx);
+      const auto pix = static_cast<std::size_t>(lpy) * static_cast<std::size_t>(bw) +
+                       static_cast<std::size_t>(lpx);
       const int gpx = bx0 + static_cast<int>(lpx);
       const int gpy = by0 + static_cast<int>(lpy);
       // default transparent

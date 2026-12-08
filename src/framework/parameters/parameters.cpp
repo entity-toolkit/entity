@@ -207,12 +207,12 @@ namespace ntt {
                            "aggregators_per_node",
                            defaults::adios2::aggregators_per_node));
     set("adios2.max_shm_size",
-        toml::find_or<size_t>(toml_data,
+        toml::find_or<std::size_t>(toml_data,
                               "adios2",
                               "max_shm_size",
                               defaults::adios2::max_shm_size));
     set("adios2.buffer_chunk_size",
-        toml::find_or<size_t>(toml_data,
+        toml::find_or<std::size_t>(toml_data,
                               "adios2",
                               "buffer_chunk_size",
                               defaults::adios2::buffer_chunk_size));

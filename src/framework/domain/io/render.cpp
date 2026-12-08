@@ -69,7 +69,7 @@ namespace ntt {
                       const Mesh<M>&          mesh,
                       const std::vector<Particles<M::Dim, M::CoordType>>& prtl_species,
                       const std::vector<spidx_t>& species,
-                      const std::vector<uint8_t>& components,
+                      const std::vector<std::uint8_t>& components,
                       ndfield_t<M::Dim, 6>&       buffer,
                       idx_t                       buff_idx) {
       std::vector<spidx_t> specs = species;
@@ -145,7 +145,7 @@ namespace ntt {
                              const real_t gdx[3]) -> out::CoarseField {
       const auto         metric   = mesh.metric;
       // raw vector components -> bckp(0,1,2)
-      uint8_t            src_base = em::bx1;
+      std::uint8_t            src_base = em::bx1;
       PrepareOutputFlags interp   = PrepareOutput::InterpToCellCenterFromFaces;
       bool               is_current = false;
       if (fbase == 'E') {
@@ -169,8 +169,8 @@ namespace ntt {
       const PrepareOutputFlags prepare   = (S == SimEngine::SRPIC)
                                              ? PrepareOutput::ConvertToHat
                                              : PrepareOutput::ConvertToPhysCntrv;
-      list_t<uint8_t, 3>       comp_from = { 0, 1, 2 };
-      list_t<uint8_t, 3>       comp_to   = { 3, 4, 5 };
+      list_t<std::uint8_t, 3>       comp_from = { 0, 1, 2 };
+      list_t<std::uint8_t, 3>       comp_to   = { 3, 4, 5 };
       Kokkos::parallel_for("RenderFLFieldsToPhys",
                            mesh.rangeActiveCells(),
                            kernel::FieldsToPhys_kernel<M, 6, 6>(bckp,
@@ -273,7 +273,7 @@ namespace ntt {
                             const int                gnc[2],
                             const real_t gdx[2]) -> out::CoarseField2D {
       const auto         metric   = mesh.metric;
-      uint8_t            src_base = em::bx1;
+      std::uint8_t            src_base = em::bx1;
       PrepareOutputFlags interp   = PrepareOutput::InterpToCellCenterFromFaces;
       bool               is_current = false;
       if (fbase == 'E') {
@@ -296,8 +296,8 @@ namespace ntt {
       const PrepareOutputFlags prepare   = (S == SimEngine::SRPIC)
                                              ? PrepareOutput::ConvertToHat
                                              : PrepareOutput::ConvertToPhysCntrv;
-      list_t<uint8_t, 3>       comp_from = { 0, 1, 2 };
-      list_t<uint8_t, 3>       comp_to   = { 3, 4, 5 };
+      list_t<std::uint8_t, 3>       comp_from = { 0, 1, 2 };
+      list_t<std::uint8_t, 3>       comp_to   = { 3, 4, 5 };
       Kokkos::parallel_for("RenderFL2DFieldsToPhys",
                            mesh.rangeActiveCells(),
                            kernel::FieldsToPhys_kernel<M, 6, 6>(bckp,
@@ -484,8 +484,8 @@ namespace ntt {
       const int i = axisIdx(base[1]);
       const int j = axisIdx(base[2]);
       if (i >= 0 and j >= 0) {
-        const std::vector<uint8_t> comps { static_cast<uint8_t>(i),
-                                           static_cast<uint8_t>(j) };
+        const std::vector<std::uint8_t> comps { static_cast<std::uint8_t>(i),
+                                           static_cast<std::uint8_t>(j) };
         renderMoment<S, M, FldsID::T>(params,
                                       mesh,
                                       domain.species,
@@ -648,7 +648,7 @@ namespace ntt {
               "RenderPickV",
               mesh.rangeActiveCells(),
               render::RenderPickComp_kernel<M::Dim, 6>(bckp,
-                                                       static_cast<uint8_t>(c),
+                                                       static_cast<std::uint8_t>(c),
                                                        0));
           }
           return true;
@@ -660,7 +660,7 @@ namespace ntt {
                                         mesh,
                                         domain.species,
                                         species,
-                                        { static_cast<uint8_t>(c) },
+                                        { static_cast<std::uint8_t>(c) },
                                         bckp,
                                         0u);
           renderMoment<S, M, FldsID::Rho>(params,
@@ -686,7 +686,7 @@ namespace ntt {
       const char fbase = f.empty() ? '?' : static_cast<char>(std::toupper(f[0]));
       bool               ok         = true;
       bool               is_current = false;
-      uint8_t            src_base   = 0; // first component of the source field
+      std::uint8_t            src_base   = 0; // first component of the source field
       PrepareOutputFlags interp     = PrepareOutput::None;
       if (fbase == 'B') {
         src_base = em::bx1;
@@ -730,8 +730,8 @@ namespace ntt {
         const PrepareOutputFlags prepare   = (S == SimEngine::SRPIC)
                                                ? PrepareOutput::ConvertToHat
                                                : PrepareOutput::ConvertToPhysCntrv;
-        list_t<uint8_t, 3>       comp_from = { 0, 1, 2 };
-        list_t<uint8_t, 3>       comp_to   = { 3, 4, 5 };
+        list_t<std::uint8_t, 3>       comp_from = { 0, 1, 2 };
+        list_t<std::uint8_t, 3>       comp_to   = { 3, 4, 5 };
         Kokkos::parallel_for("RenderFieldsToPhys",
                              mesh.rangeActiveCells(),
                              kernel::FieldsToPhys_kernel<M, 6, 6>(bckp,
@@ -751,7 +751,7 @@ namespace ntt {
                                mesh.rangeActiveCells(),
                                render::RenderPickComp_kernel<M::Dim, 6>(
                                  bckp,
-                                 static_cast<uint8_t>(3 + comp),
+                                 static_cast<std::uint8_t>(3 + comp),
                                  0));
         }
         return true;
@@ -865,7 +865,7 @@ namespace ntt {
       const real_t spine_rgb[3] = { sc, sc, sc };
 
       // composite order key (depends on the current decomposition offsets)
-      const uint64_t order_key = out::compositeOrderKey(
+      const std::uint64_t order_key = out::compositeOrderKey(
         local_domain->offset_ndomains(),
         ndomains_per_dim(),
         cam.forward);
@@ -1332,7 +1332,7 @@ namespace ntt {
       // disjoint tiling -> any consistent total order composites correctly;
       // a lexicographic key over the decomposition offsets is unique per rank.
       const real_t   fwd2d[3]  = { ONE, ONE, ZERO };
-      const uint64_t order_key = out::compositeOrderKey(
+      const std::uint64_t order_key = out::compositeOrderKey(
         local_domain->offset_ndomains(),
         ndomains_per_dim(),
         fwd2d);

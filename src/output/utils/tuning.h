@@ -28,8 +28,8 @@ namespace out {
   // one aggregator per node in place.
   struct Bp5Tuning {
     const int aggregators_per_node { ntt::defaults::adios2::aggregators_per_node };
-    const size_t max_shm_size { ntt::defaults::adios2::max_shm_size };
-    const size_t buffer_chunk_size { ntt::defaults::adios2::buffer_chunk_size };
+    const std::size_t max_shm_size { ntt::defaults::adios2::max_shm_size };
+    const std::size_t buffer_chunk_size { ntt::defaults::adios2::buffer_chunk_size };
   };
 
   // Total BP5 aggregator count for the current job = aggregators_per_node *

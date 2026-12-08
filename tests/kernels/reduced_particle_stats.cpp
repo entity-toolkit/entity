@@ -85,8 +85,8 @@ void testParticleStats(float mass, bool unit_weights, bool use_weights) {
   // All tensor components for unit-mass charges and photons. For other masses,
   // only T00 is in scope here; spatial-component mass conventions are unchanged.
   const int components = mass > 1 ? 1 : 4;
-  for (uint8_t a = 0; a < components; ++a) {
-    for (uint8_t b = 0; b < components; ++b) {
+  for (std::uint8_t a = 0; a < components; ++a) {
+    for (std::uint8_t b = 0; b < components; ++b) {
       double expected = 0;
       for (int p = 0; p < 3; ++p) {
         const double norm2 = u[p][0] * u[p][0] + u[p][1] * u[p][1] +

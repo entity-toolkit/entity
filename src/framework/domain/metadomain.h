@@ -162,7 +162,7 @@ namespace ntt {
 #if defined(OUTPUT_ENABLED)
     using custom_field_output_t = std::function<void(const std::string&,
                                                      ndfield_t<M::Dim, 6>&,
-                                                     uint32_t,
+                                                     std::uint32_t,
                                                      timestep_t,
                                                      simtime_t,
                                                      const Domain<S, M>&)>;

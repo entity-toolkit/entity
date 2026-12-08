@@ -152,7 +152,7 @@ namespace ntt {
       if (toml_data.contains("output") and
           toml_data.at("output").contains("spectra") and
           toml_data.at("output").at("spectra").contains("n_bins")) {
-        spectra_num_energy_bins = toml::find<size_t>(toml_data,
+        spectra_num_energy_bins = toml::find<std::size_t>(toml_data,
                                                      "output",
                                                      "spectra",
                                                      "n_bins");
@@ -167,15 +167,15 @@ namespace ntt {
                                                 "num_energy_bins",
                                                 defaults::output::spec_num_e_bins);
       }
-      spectra_num_spatial_bins = toml::find_or<std::vector<size_t>>(
+      spectra_num_spatial_bins = toml::find_or<std::vector<std::size_t>>(
         toml_data,
         "output",
         "spectra",
         "num_spatial_bins",
-        std::vector<size_t> { 1, 1, 1 });
-      if (spectra_num_spatial_bins->size() < static_cast<size_t>(dim)) {
+        std::vector<std::size_t> { 1, 1, 1 });
+      if (spectra_num_spatial_bins->size() < static_cast<std::size_t>(dim)) {
         raise::Error("`output.spectra.num_spatial_bins` must have at least " +
-                       std::to_string(static_cast<size_t>(dim)) + " entries",
+                       std::to_string(static_cast<std::size_t>(dim)) + " entries",
                      HERE);
       }
       spectra_num_spatial_bins->erase(

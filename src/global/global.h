@@ -118,7 +118,7 @@
 #define HERE __FILE__, __func__, __LINE__
 
 namespace files {
-  enum : uint8_t {
+  enum : std::uint8_t {
     LogFile = 1,
     ErrFile,
     InfoFile
@@ -129,9 +129,9 @@ namespace ntt {
 
 #if !defined(SHAPE_ORDER)
   #define SHAPE_ORDER 0
-  inline constexpr uint32_t N_GHOSTS = 2;
+  inline constexpr std::uint32_t N_GHOSTS = 2;
 #else  // SHAPE_ORDER
-  inline constexpr uint32_t N_GHOSTS = static_cast<uint32_t>((SHAPE_ORDER + 1) / 2) +
+  inline constexpr std::uint32_t N_GHOSTS = static_cast<std::uint32_t>((SHAPE_ORDER + 1) / 2) +
                                        1;
 #endif // SHAPE_ORDER
 
@@ -139,7 +139,7 @@ namespace ntt {
 #define COORD(I)                                                               \
   (static_cast<real_t>(static_cast<int>((I)) - static_cast<int>(N_GHOSTS)))
 
-  enum em : uint8_t {
+  enum em : std::uint8_t {
     ex1 = 0,
     ex2 = 1,
     ex3 = 2,
@@ -154,13 +154,13 @@ namespace ntt {
     hx3 = 5
   };
 
-  enum cur : uint8_t {
+  enum cur : std::uint8_t {
     jx1 = 0,
     jx2 = 1,
     jx3 = 2
   };
 
-  enum pldi : uint8_t {
+  enum pldi : std::uint8_t {
     spcCtr = 0,
     domIdx = 1
   };
@@ -178,14 +178,14 @@ namespace ntt {
 
 /* global scope enums & aliases --------------------------------------------- */
 
-enum Dimension : uint8_t {
+enum Dimension : std::uint8_t {
   _1D = 1,
   _2D = 2,
   _3D = 3,
   _4D = 4
 };
 
-enum class CellLayer : uint8_t {
+enum class CellLayer : std::uint8_t {
   allLayer,
   activeLayer,
   minGhostLayer,
@@ -194,7 +194,7 @@ enum class CellLayer : uint8_t {
   maxGhostLayer
 };
 
-enum class Idx : uint8_t {
+enum class Idx : std::uint8_t {
   U,   // contravariant
   D,   // covariant
   T,   // tetrad
@@ -204,14 +204,14 @@ enum class Idx : uint8_t {
   PD,  // physical covariant
 };
 
-enum class Crd : uint8_t {
+enum class Crd : std::uint8_t {
   Cd,  // code units
   Ph,  // physical units
   XYZ, // Cartesian
   Sph, // spherical
 };
 
-enum class in : uint8_t {
+enum class in : std::uint8_t {
   x1 = 0,
   x2 = 1,
   x3 = 2,
@@ -232,7 +232,7 @@ using box_region_t = CellLayer[D];
 /* config flags ------------------------------------------------------------- */
 
 namespace PrepareOutput {
-  enum PrepareOutputFlags_ : uint8_t {
+  enum PrepareOutputFlags_ : std::uint8_t {
     None                        = 0,
     InterpToCellCenterFromEdges = 1 << 0,
     InterpToCellCenterFromFaces = 1 << 1,
@@ -242,10 +242,10 @@ namespace PrepareOutput {
   };
 } // namespace PrepareOutput
 
-using PrepareOutputFlags = uint8_t;
+using PrepareOutputFlags = std::uint8_t;
 
 namespace Timer {
-  enum TimerFlags_ : uint8_t {
+  enum TimerFlags_ : std::uint8_t {
     None              = 0,
     PrintTotal        = 1 << 0,
     PrintTitle        = 1 << 1,
@@ -259,10 +259,10 @@ namespace Timer {
   };
 } // namespace Timer
 
-using TimerFlags = uint8_t;
+using TimerFlags = std::uint8_t;
 
 namespace Diag {
-  enum DiagFlags_ : uint8_t {
+  enum DiagFlags_ : std::uint8_t {
     None     = 0,
     Progress = 1 << 0,
     Timers   = 1 << 1,
@@ -273,10 +273,10 @@ namespace Diag {
 
 } // namespace Diag
 
-using DiagFlags = uint8_t;
+using DiagFlags = std::uint8_t;
 
 namespace Comm {
-  enum CommTags_ : uint16_t {
+  enum CommTags_ : std::uint16_t {
     None = 0,
     E    = 1 << 0,
     B    = 1 << 1,
@@ -290,10 +290,10 @@ namespace Comm {
   };
 } // namespace Comm
 
-using CommTags = uint16_t;
+using CommTags = std::uint16_t;
 
 namespace WriteMode {
-  enum WriteModeTags_ : uint8_t {
+  enum WriteModeTags_ : std::uint8_t {
     None      = 0,
     Fields    = 1 << 0,
     Particles = 1 << 1,
@@ -302,10 +302,10 @@ namespace WriteMode {
   };
 } // namespace WriteMode
 
-using WriteModeTags = uint8_t;
+using WriteModeTags = std::uint8_t;
 
 namespace BC {
-  enum BCTags_ : uint16_t {
+  enum BCTags_ : std::uint16_t {
     None = 0,
     Ex1  = 1 << 0,
     Ex2  = 1 << 1,
@@ -330,16 +330,16 @@ namespace BC {
   };
 } // namespace BC
 
-using BCTags = uint16_t;
+using BCTags = std::uint16_t;
 
 namespace Inj {
-  enum InjTags_ : uint8_t {
+  enum InjTags_ : std::uint8_t {
     None        = 0,
     AssumeEmpty = 1 << 0,
   };
 } // namespace Inj
 
-using InjTags = uint8_t;
+using InjTags = std::uint8_t;
 
 /* aliases ------------------------------------------------------------------ */
 
@@ -381,9 +381,9 @@ using vec_t = tuple_t<real_t, D>;
 // time/duration
 using duration_t = double;
 using simtime_t  = double;
-using timestep_t = uint32_t;
-using ncells_t   = uint32_t;
-using npart_t    = uint32_t;
+using timestep_t = std::uint32_t;
+using ncells_t   = std::uint32_t;
+using npart_t    = std::uint32_t;
 
 // walltime
 using timestamp_t = std::chrono::time_point<std::chrono::system_clock>;
@@ -391,9 +391,9 @@ using timestamp_t = std::chrono::time_point<std::chrono::system_clock>;
 // index/number
 using cellidx_t = const ncells_t;
 using prtlidx_t = const npart_t;
-using idx_t     = uint8_t;
-using spidx_t   = uint8_t;
-using dim_t     = uint8_t;
+using idx_t     = std::uint8_t;
+using spidx_t   = std::uint8_t;
+using dim_t     = std::uint8_t;
 
 // utility
 using path_t = std::filesystem::path;

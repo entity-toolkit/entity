@@ -114,7 +114,7 @@ namespace ntt {
   } // namespace enums_hidden
 
   struct Coord : public enums_hidden::EnumBase<Coord> {
-    enum class type : uint8_t {
+    enum class type : std::uint8_t {
       INVALID   = 0,
       Cartesian = 1,
       Spherical,
@@ -135,7 +135,7 @@ namespace ntt {
   };
 
   struct Metric : public enums_hidden::EnumBase<Metric> {
-    enum class type : uint8_t {
+    enum class type : std::uint8_t {
       INVALID       = 0,
       Minkowski     = 1,
       Spherical     = 2,
@@ -163,7 +163,7 @@ namespace ntt {
   };
 
   struct SimEngine : public enums_hidden::EnumBase<SimEngine> {
-    enum class type : uint8_t {
+    enum class type : std::uint8_t {
       INVALID = 0,
       SRPIC   = 1,
       GRPIC   = 2,
@@ -183,7 +183,7 @@ namespace ntt {
   };
 
   struct PrtlBC : public enums_hidden::EnumBase<PrtlBC> {
-    enum class type : uint8_t {
+    enum class type : std::uint8_t {
       INVALID    = 0,
       PERIODIC   = 1,
       ABSORB     = 2,
@@ -213,7 +213,7 @@ namespace ntt {
   };
 
   struct FldsBC : public enums_hidden::EnumBase<FldsBC> {
-    enum class type : uint8_t {
+    enum class type : std::uint8_t {
       INVALID    = 0,
       PERIODIC   = 1,
       MATCH      = 2,
@@ -246,7 +246,7 @@ namespace ntt {
   };
 
   struct FldsID : public enums_hidden::EnumBase<FldsID> {
-    enum class type : uint8_t {
+    enum class type : std::uint8_t {
       INVALID = 0,
       E       = 1,
       divE    = 2,
@@ -284,7 +284,7 @@ namespace ntt {
   };
 
   struct StatsID : public enums_hidden::EnumBase<StatsID> {
-    enum class type : uint8_t {
+    enum class type : std::uint8_t {
       INVALID = 0,
       B2      = 1,
       E2      = 2,
@@ -315,7 +315,7 @@ namespace ntt {
   };
 
   namespace ParticlePusher {
-    enum ParticlePusherFlags_ : uint8_t {
+    enum ParticlePusherFlags_ : std::uint8_t {
       NONE   = 0,
       PHOTON = 1 << 0,
       BORIS  = 1 << 1,
@@ -323,7 +323,7 @@ namespace ntt {
       GCA    = 1 << 3,
     };
 
-    inline auto to_string(uint8_t flags) -> std::string {
+    inline auto to_string(std::uint8_t flags) -> std::string {
       if (flags == NONE) {
         return "none";
       } else {
@@ -346,16 +346,16 @@ namespace ntt {
     }
   } // namespace ParticlePusher
 
-  using ParticlePusherFlags = uint8_t;
+  using ParticlePusherFlags = std::uint8_t;
 
   namespace RadiativeDrag {
-    enum RadiativeDragFlags_ : uint8_t {
+    enum RadiativeDragFlags_ : std::uint8_t {
       NONE        = 0,
       SYNCHROTRON = 1 << 0,
       COMPTON     = 1 << 1,
     };
 
-    inline auto to_string(uint8_t flags) -> std::string {
+    inline auto to_string(std::uint8_t flags) -> std::string {
       if (flags == NONE) {
         return "none";
       } else {
@@ -374,17 +374,17 @@ namespace ntt {
     }
   } // namespace RadiativeDrag
 
-  using RadiativeDragFlags = uint8_t;
+  using RadiativeDragFlags = std::uint8_t;
 
   namespace EmissionType {
-    enum EmissionTypeFlag_ : uint8_t {
+    enum EmissionTypeFlag_ : std::uint8_t {
       NONE        = 0,
       SYNCHROTRON = 1,
       COMPTON     = 2,
       CUSTOM      = 3,
     };
 
-    inline auto to_string(uint8_t flags) -> std::string {
+    inline auto to_string(std::uint8_t flags) -> std::string {
       switch (flags) {
         case NONE:
           return "none";
@@ -400,16 +400,16 @@ namespace ntt {
     }
   } // namespace EmissionType
 
-  using EmissionTypeFlag = uint8_t;
+  using EmissionTypeFlag = std::uint8_t;
 
   namespace TwoBodyInteraction {
-    enum TwoBodyInteractionFlag_ : uint8_t {
+    enum TwoBodyInteractionFlag_ : std::uint8_t {
       NONE    = 0,
       COMPTON = 1,
       CUSTOM  = 2,
     };
 
-    inline auto to_string(uint8_t flags) -> std::string {
+    inline auto to_string(std::uint8_t flags) -> std::string {
       switch (flags) {
         case NONE:
           return "none";
@@ -422,7 +422,7 @@ namespace ntt {
       }
     }
 
-    inline auto from_string(const std::string& s) -> uint8_t {
+    inline auto from_string(const std::string& s) -> std::uint8_t {
       if (fmt::toLower(s) == "none") {
         return NONE;
       } else if (fmt::toLower(s) == "compton") {
@@ -437,16 +437,16 @@ namespace ntt {
     }
   } // namespace TwoBodyInteraction
 
-  using TwoBodyInteractionFlag = uint8_t;
+  using TwoBodyInteractionFlag = std::uint8_t;
 
   namespace OutputSmoothingType {
-    enum OutputSmoothingTypeFlag_ : uint8_t {
+    enum OutputSmoothingTypeFlag_ : std::uint8_t {
       NONE   = 0,
       CONST  = 1,
       SPLINE = 2,
     };
 
-    inline auto to_string(uint8_t flags) -> std::string {
+    inline auto to_string(std::uint8_t flags) -> std::string {
       switch (flags) {
         case NONE:
           return "none";
@@ -459,7 +459,7 @@ namespace ntt {
       }
     }
 
-    inline auto from_string(const std::string& str) -> uint8_t {
+    inline auto from_string(const std::string& str) -> std::uint8_t {
       const auto str_lo = fmt::toLower(str);
       if (str_lo == "const") {
         return CONST;
@@ -471,7 +471,7 @@ namespace ntt {
     }
   } // namespace OutputSmoothingType
 
-  using OutputSmoothingTypeFlag = uint8_t;
+  using OutputSmoothingTypeFlag = std::uint8_t;
 
 } // namespace ntt
 

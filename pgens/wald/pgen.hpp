@@ -15,7 +15,7 @@
 
 #include <string>
 
-enum class InitFieldGeometry : uint8_t {
+enum class InitFieldGeometry : std::uint8_t {
   Wald,
   Vertical,
 };

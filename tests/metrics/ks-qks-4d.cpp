@@ -40,9 +40,9 @@ Inline auto almostZero(real_t val, real_t scale, real_t acc) -> bool {
 }
 
 template <Dimension D>
-Inline void unravel(size_t                    idx,
-                    tuple_t<size_t, D>&       ijk,
-                    const tuple_t<size_t, D>& res) {
+Inline void unravel(std::size_t                    idx,
+                    tuple_t<std::size_t, D>&       ijk,
+                    const tuple_t<std::size_t, D>& res) {
   for (auto d { 0u }; d < D; ++d) {
     ijk[d]  = idx % res[d];
     idx    /= res[d];
@@ -60,8 +60,8 @@ void testGInverse(const std::vector<ncells_t>&         res,
   static_assert(M::Dim == 2, "Dim != 2");
 
   M                       metric(res, ext, params);
-  tuple_t<size_t, M::Dim> res_tup;
-  size_t                  npts = 1;
+  tuple_t<std::size_t, M::Dim> res_tup;
+  std::size_t                  npts = 1;
   for (auto d = 0; d < M::Dim; ++d) {
     res_tup[d]  = res[d];
     npts       *= res[d];
@@ -71,7 +71,7 @@ void testGInverse(const std::vector<ncells_t>&         res,
     "g_inverse",
     npts,
     Lambda(cellidx_t n) {
-      tuple_t<size_t, M::Dim> idx;
+      tuple_t<std::size_t, M::Dim> idx;
       unravel<M::Dim>(n, idx, res_tup);
       coord_t<M::Dim> x { ZERO };
       for (auto d { 0u }; d < M::Dim; ++d) {
@@ -144,8 +144,8 @@ void testGSpatial(const std::vector<ncells_t>&         res,
   static_assert(M::Dim == 2, "Dim != 2");
 
   M                       metric(res, ext, params);
-  tuple_t<size_t, M::Dim> res_tup;
-  size_t                  npts = 1;
+  tuple_t<std::size_t, M::Dim> res_tup;
+  std::size_t                  npts = 1;
   for (auto d = 0; d < M::Dim; ++d) {
     res_tup[d]  = res[d];
     npts       *= res[d];
@@ -155,7 +155,7 @@ void testGSpatial(const std::vector<ncells_t>&         res,
     "g_spatial",
     npts,
     Lambda(cellidx_t n) {
-      tuple_t<size_t, M::Dim> idx;
+      tuple_t<std::size_t, M::Dim> idx;
       unravel<M::Dim>(n, idx, res_tup);
       coord_t<M::Dim> x_Code { ZERO };
       for (auto d { 0u }; d < M::Dim; ++d) {
@@ -189,8 +189,8 @@ void testG00Analytical(const std::vector<ncells_t>&         res,
   static_assert(M::Dim == 2, "Dim != 2");
 
   M                       metric(res, ext, params);
-  tuple_t<size_t, M::Dim> res_tup;
-  size_t                  npts = 1;
+  tuple_t<std::size_t, M::Dim> res_tup;
+  std::size_t                  npts = 1;
   for (auto d = 0; d < M::Dim; ++d) {
     res_tup[d]  = res[d];
     npts       *= res[d];
@@ -202,7 +202,7 @@ void testG00Analytical(const std::vector<ncells_t>&         res,
     "g00_analytical",
     npts,
     Lambda(cellidx_t n) {
-      tuple_t<size_t, M::Dim> idx;
+      tuple_t<std::size_t, M::Dim> idx;
       unravel<M::Dim>(n, idx, res_tup);
       coord_t<M::Dim> x_Code { ZERO };
       coord_t<M::Dim> x_Phys { ZERO };
@@ -244,8 +244,8 @@ void testU0(const std::vector<ncells_t>&         res,
   static_assert(M::Dim == 2, "Dim != 2");
 
   M                       metric(res, ext, params);
-  tuple_t<size_t, M::Dim> res_tup;
-  size_t                  npts = 1;
+  tuple_t<std::size_t, M::Dim> res_tup;
+  std::size_t                  npts = 1;
   for (auto d = 0; d < M::Dim; ++d) {
     res_tup[d]  = res[d];
     npts       *= res[d];
@@ -255,7 +255,7 @@ void testU0(const std::vector<ncells_t>&         res,
     "u0_normalization",
     npts,
     Lambda(cellidx_t n) {
-      tuple_t<size_t, M::Dim> idx;
+      tuple_t<std::size_t, M::Dim> idx;
       unravel<M::Dim>(n, idx, res_tup);
       coord_t<M::Dim> x { ZERO };
       for (auto d { 0u }; d < M::Dim; ++d) {
@@ -333,8 +333,8 @@ void testTransform4d(const std::vector<ncells_t>&         res,
   static_assert(M::Dim == 2, "Dim != 2");
 
   M                       metric(res, ext, params);
-  tuple_t<size_t, M::Dim> res_tup;
-  size_t                  npts = 1;
+  tuple_t<std::size_t, M::Dim> res_tup;
+  std::size_t                  npts = 1;
   for (auto d = 0; d < M::Dim; ++d) {
     res_tup[d]  = res[d];
     npts       *= res[d];
@@ -344,7 +344,7 @@ void testTransform4d(const std::vector<ncells_t>&         res,
     "transform_4d",
     npts,
     Lambda(cellidx_t n) {
-      tuple_t<size_t, M::Dim> idx;
+      tuple_t<std::size_t, M::Dim> idx;
       unravel<M::Dim>(n, idx, res_tup);
       coord_t<M::Dim> x { ZERO };
       for (auto d { 0u }; d < M::Dim; ++d) {

@@ -54,9 +54,9 @@ namespace out {
       }
     }
 
-    inline auto quantize(real_t v) -> uint8_t {
+    inline auto quantize(real_t v) -> std::uint8_t {
       const real_t c = (v < ZERO) ? ZERO : ((v > ONE) ? ONE : v);
-      return static_cast<uint8_t>(c * static_cast<real_t>(255.0) + HALF);
+      return static_cast<std::uint8_t>(c * static_cast<real_t>(255.0) + HALF);
     }
 
   } // namespace
@@ -113,7 +113,7 @@ namespace out {
     m_has_region = false;
     {
       const char* keys[3] = { "x1", "x2", "x3" };
-      for (size_t d = 0; d < global_extent.size() and d < 3; ++d) {
+      for (std::size_t d = 0; d < global_extent.size() and d < 3; ++d) {
         const auto lim = params.get<std::vector<real_t>>(
           "render.extent." + std::string(keys[d]));
         if (lim.empty()) {
@@ -199,7 +199,7 @@ namespace out {
       const auto al = params.get<std::vector<std::string>>(
         "render.axis_labels");
       m_axis_labels_set = not al.empty();
-      for (size_t d = 0; d < al.size() and d < 3; ++d) {
+      for (std::size_t d = 0; d < al.size() and d < 3; ++d) {
         m_axis_labels[d] = al[d];
       }
       // default 2D slice names track the labels (overridden per-metric by Render)
@@ -216,7 +216,7 @@ namespace out {
      * and ignores this, so a missing 3rd axis is zero-filled harmlessly) ---- */
     // frame the camera on the render region (== the full extent when uncropped)
     real_t center[3] = { ZERO, ZERO, ZERO }, size[3] = { ZERO, ZERO, ZERO };
-    for (size_t d = 0; d < m_region.size() and d < 3; ++d) {
+    for (std::size_t d = 0; d < m_region.size() and d < 3; ++d) {
       center[d] = static_cast<real_t>(0.5) *
                   (m_region[d].first + m_region[d].second);
       size[d] = m_region[d].second - m_region[d].first;
@@ -337,7 +337,7 @@ namespace out {
       // side). A value of 0 disables the clip (march to the box boundary); a
       // negative value also selects the default.
       real_t insc = static_cast<real_t>(1e30);
-      for (size_t d = 0; d < m_region.size() and d < 3; ++d) {
+      for (std::size_t d = 0; d < m_region.size() and d < 3; ++d) {
         insc = (size[d] < insc) ? size[d] : insc;
       }
       insc         *= HALF;
@@ -359,7 +359,7 @@ namespace out {
     {
       const auto vel = params.get<std::vector<real_t>>(
         "render.moving_view.velocity");
-      for (size_t d = 0; d < vel.size() and d < 3; ++d) {
+      for (std::size_t d = 0; d < vel.size() and d < 3; ++d) {
         m_cam_vel[d] = vel[d];
       }
       m_cam_moving = (m_cam_vel[0] != ZERO) or (m_cam_vel[1] != ZERO) or
@@ -448,7 +448,7 @@ namespace out {
                               m_cam_vel[1] * dt,
                               m_cam_vel[2] * dt };
     // translate the render region (its width is preserved)
-    for (size_t d = 0; d < m_region.size() and d < 3; ++d) {
+    for (std::size_t d = 0; d < m_region.size() and d < 3; ++d) {
       m_region[d] = { m_region_base[d].first + shift[d],
                       m_region_base[d].second + shift[d] };
     }
@@ -463,9 +463,9 @@ namespace out {
                             const Scene&               scene,
                             timestep_t                 step,
                             simtime_t                  time) const {
-    const size_t npix = static_cast<size_t>(m_width) *
-                        static_cast<size_t>(m_height);
-    const size_t n   = npix * 4;
+    const std::size_t npix = static_cast<std::size_t>(m_width) *
+                        static_cast<std::size_t>(m_height);
+    const std::size_t n   = npix * 4;
     // ensure <name>/renders/ exists
     const auto   dir = m_root / path_t("renders");
     try {
@@ -480,8 +480,8 @@ namespace out {
     }
     // composite the premultiplied image over the opaque background:
     // out = src_premult + (1 - src_alpha) * background, alpha = opaque.
-    std::vector<uint8_t> data(n);
-    for (size_t p = 0; p < npix; ++p) {
+    std::vector<std::uint8_t> data(n);
+    for (std::size_t p = 0; p < npix; ++p) {
       const real_t a   = img[p * 4 + 3];
       const real_t inv = ONE - a;
       data[p * 4 + 0]  = quantize(img[p * 4 + 0] + inv * m_background[0]);
@@ -493,7 +493,7 @@ namespace out {
                                          scene.prefix.c_str(),
                                          static_cast<unsigned long>(step));
 
-    auto drawBar = [&](uint8_t* buf, int bw, int bh, int span_top, int span_bot) {
+    auto drawBar = [&](std::uint8_t* buf, int bw, int bh, int span_top, int span_bot) {
       if (m_colorbar) {
         drawColorbar(buf,
                      bw,
@@ -515,7 +515,7 @@ namespace out {
     // above the colorbar (3D / disk) or, for a 2D slice, in the aspect-pad
     // above the data box (so it never sits inside the simulation axes).
     auto drawTimeLabel =
-      [&](uint8_t* buf, int cw, int ch, int right_x, int top_limit) {
+      [&](std::uint8_t* buf, int cw, int ch, int right_x, int top_limit) {
         if (not m_time_label) {
           return;
         }
@@ -537,7 +537,7 @@ namespace out {
         const real_t lum = static_cast<real_t>(0.299) * m_background[0] +
                            static_cast<real_t>(0.587) * m_background[1] +
                            static_cast<real_t>(0.114) * m_background[2];
-        const uint8_t tc = (lum < HALF) ? 255 : 0;
+        const std::uint8_t tc = (lum < HALF) ? 255 : 0;
         cbar_hidden::drawText(buf, cw, ch, tx, ty, str, s, tc, tc, tc);
       };
 
@@ -603,20 +603,20 @@ namespace out {
       drawTimeLabel(data.data(), m_width, m_height, tl_right, tl_top);
       ok = write_png(fname, m_width, m_height, data.data());
     } else {
-      const uint8_t        bR = quantize(m_background[0]);
-      const uint8_t        bG = quantize(m_background[1]);
-      const uint8_t        bB = quantize(m_background[2]);
-      std::vector<uint8_t> canvas(static_cast<size_t>(CW) * CH * 4);
-      for (size_t i = 0; i < canvas.size(); i += 4) {
+      const std::uint8_t        bR = quantize(m_background[0]);
+      const std::uint8_t        bG = quantize(m_background[1]);
+      const std::uint8_t        bB = quantize(m_background[2]);
+      std::vector<std::uint8_t> canvas(static_cast<std::size_t>(CW) * CH * 4);
+      for (std::size_t i = 0; i < canvas.size(); i += 4) {
         canvas[i + 0] = bR;
         canvas[i + 1] = bG;
         canvas[i + 2] = bB;
         canvas[i + 3] = 255;
       }
       for (int y = 0; y < m_height; ++y) {
-        std::copy_n(&data[static_cast<size_t>(y) * m_width * 4],
-                    static_cast<size_t>(m_width) * 4,
-                    &canvas[(static_cast<size_t>(y) * CW + ml) * 4]);
+        std::copy_n(&data[static_cast<std::size_t>(y) * m_width * 4],
+                    static_cast<std::size_t>(m_width) * 4,
+                    &canvas[(static_cast<std::size_t>(y) * CW + ml) * 4]);
       }
       if (m_axes and not dome) {
         if (m_global_extent.size() == 3) {
@@ -687,13 +687,13 @@ namespace out {
   }
 
   void Renderer::compositeAndWrite(const SubImage& sub,
-                                   uint64_t        order_key,
+                                   std::uint64_t        order_key,
                                    const Scene&    scene,
                                    timestep_t      step,
                                    simtime_t       time) const {
-    const size_t npix = static_cast<size_t>(m_width) *
-                        static_cast<size_t>(m_height);
-    const size_t n = npix * 4;
+    const std::size_t npix = static_cast<std::size_t>(m_width) *
+                        static_cast<std::size_t>(m_height);
+    const std::size_t n = npix * 4;
 
     // expand a sparse sub-image into a full transparent frame (premultiplied)
     auto subToFull = [&](const SubImage& s) -> std::vector<real_t> {
@@ -705,8 +705,8 @@ namespace out {
           if (fx < 0 or fx >= m_width or fy < 0 or fy >= m_height) {
             continue;
           }
-          const size_t fi = (static_cast<size_t>(fy) * m_width + fx) * 4;
-          const size_t si = (static_cast<size_t>(y) * s.w + x) * 4;
+          const std::size_t fi = (static_cast<std::size_t>(fy) * m_width + fx) * 4;
+          const std::size_t si = (static_cast<std::size_t>(y) * s.w + x) * 4;
           full[fi + 0]    = s.rgba[si + 0];
           full[fi + 1]    = s.rgba[si + 1];
           full[fi + 2]    = s.rgba[si + 2];
@@ -742,7 +742,7 @@ namespace out {
       MPI_Send(hdr, 4, MPI_INT, dest, TAG_HDR, MPI_COMM_WORLD);
       const int cnt = s.w * s.h * 4;
       if (cnt > 0) {
-        std::vector<uint8_t> bytes(static_cast<size_t>(cnt));
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(cnt));
         for (int i = 0; i < cnt; ++i) {
           bytes[i] = quantize(s.rgba[i]);
         }
@@ -759,7 +759,7 @@ namespace out {
       s.h           = hdr[3];
       const int cnt = s.w * s.h * 4;
       if (cnt > 0) {
-        std::vector<uint8_t> bytes(static_cast<size_t>(cnt));
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(cnt));
         MPI_Recv(bytes.data(),
                  cnt,
                  MPI_UNSIGNED_CHAR,
@@ -767,7 +767,7 @@ namespace out {
                  TAG_DATA,
                  MPI_COMM_WORLD,
                  MPI_STATUS_IGNORE);
-        s.rgba.resize(static_cast<size_t>(cnt));
+        s.rgba.resize(static_cast<std::size_t>(cnt));
         const real_t inv255 = ONE / static_cast<real_t>(255);
         for (int i = 0; i < cnt; ++i) {
           s.rgba[i] = static_cast<real_t>(bytes[i]) * inv255;
@@ -780,7 +780,7 @@ namespace out {
     // derives the same global front-to-back order, so no rank needs the others'
     // images to agree on the composite order.
     const unsigned long long my_key = static_cast<unsigned long long>(order_key);
-    std::vector<unsigned long long> keys(static_cast<size_t>(size));
+    std::vector<unsigned long long> keys(static_cast<std::size_t>(size));
     MPI_Allgather(&my_key,
                   1,
                   MPI_UNSIGNED_LONG_LONG,
@@ -844,8 +844,8 @@ namespace out {
 
     // collapse a merged fragment image into a full premultiplied float frame
     auto fragToFull = [&](const FragImage& f) -> std::vector<real_t> {
-      const size_t npix = static_cast<size_t>(m_width) *
-                          static_cast<size_t>(m_height);
+      const std::size_t npix = static_cast<std::size_t>(m_width) *
+                          static_cast<std::size_t>(m_height);
       std::vector<real_t> full(npix * 4, ZERO);
       for (int y = 0; y < f.h; ++y) {
         for (int x = 0; x < f.w; ++x) {
@@ -853,14 +853,14 @@ namespace out {
           if (fx < 0 or fx >= m_width or fy < 0 or fy >= m_height) {
             continue;
           }
-          const size_t   p  = static_cast<size_t>(y) * f.w + x;
-          const uint32_t k0 = f.offs[p], k1 = f.offs[p + 1];
+          const std::size_t   p  = static_cast<std::size_t>(y) * f.w + x;
+          const std::uint32_t k0 = f.offs[p], k1 = f.offs[p + 1];
           if (k1 <= k0) {
             continue;
           }
           real_t out[4];
           out::fragOver(f.depth, f.rgba, k0, k1, out);
-          const size_t fi = (static_cast<size_t>(fy) * m_width + fx) * 4;
+          const std::size_t fi = (static_cast<std::size_t>(fy) * m_width + fx) * 4;
           full[fi + 0]    = out[0];
           full[fi + 1]    = out[1];
           full[fi + 2]    = out[2];
@@ -889,7 +889,7 @@ namespace out {
     // per-fragment depth (full real_t, so the cross-rank ordering key is exact)
     // and premultiplied RGBA (uint8; only this adds ~1 LSB through the tree).
     auto sendFrag = [&](const FragImage& s, int dest) {
-      const uint32_t nfrag = s.offs.empty() ? 0u : s.offs.back();
+      const std::uint32_t nfrag = s.offs.empty() ? 0u : s.offs.back();
       // MPI counts are `int`; the RGBA payload has nfrag*4 elements, so a
       // single message overflows int once nfrag > INT_MAX/4. That regime (a
       // 4096^2 near-opaque-free dome on many ranks) needs the band-tiling
@@ -917,8 +917,8 @@ namespace out {
                  dest,
                  TAG_DEPTH,
                  MPI_COMM_WORLD);
-        std::vector<uint8_t> bytes(static_cast<size_t>(nfrag) * 4);
-        for (size_t i = 0; i < bytes.size(); ++i) {
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(nfrag) * 4);
+        for (std::size_t i = 0; i < bytes.size(); ++i) {
           bytes[i] = quantize(s.rgba[i]);
         }
         MPI_Send(bytes.data(),
@@ -937,10 +937,10 @@ namespace out {
       s.y0                 = hdr[1];
       s.w                  = hdr[2];
       s.h                  = hdr[3];
-      const uint32_t nfrag = static_cast<uint32_t>(hdr[4]);
+      const std::uint32_t nfrag = static_cast<std::uint32_t>(hdr[4]);
       const int      np    = s.w * s.h;
       if (np > 0) {
-        s.offs.resize(static_cast<size_t>(np) + 1);
+        s.offs.resize(static_cast<std::size_t>(np) + 1);
         MPI_Recv(s.offs.data(),
                  np + 1,
                  MPI_UINT32_T,
@@ -958,7 +958,7 @@ namespace out {
                  TAG_DEPTH,
                  MPI_COMM_WORLD,
                  MPI_STATUS_IGNORE);
-        std::vector<uint8_t> bytes(static_cast<size_t>(nfrag) * 4);
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(nfrag) * 4);
         MPI_Recv(bytes.data(),
                  static_cast<int>(bytes.size()),
                  MPI_UNSIGNED_CHAR,
@@ -966,9 +966,9 @@ namespace out {
                  TAG_RGBA,
                  MPI_COMM_WORLD,
                  MPI_STATUS_IGNORE);
-        s.rgba.resize(static_cast<size_t>(nfrag) * 4);
+        s.rgba.resize(static_cast<std::size_t>(nfrag) * 4);
         const real_t inv255 = ONE / static_cast<real_t>(255);
-        for (size_t i = 0; i < s.rgba.size(); ++i) {
+        for (std::size_t i = 0; i < s.rgba.size(); ++i) {
           s.rgba[i] = static_cast<real_t>(bytes[i]) * inv255;
         }
       }

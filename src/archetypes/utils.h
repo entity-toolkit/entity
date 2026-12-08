@@ -138,9 +138,9 @@ namespace arch {
     Domain<S, M>&               domain,
     const std::vector<spidx_t>& species,
     ndfield_t<M::Dim, N>&       buffer,
-    const std::vector<uint8_t>& components      = {},
+    const std::vector<std::uint8_t>& components      = {},
     idx_t                       buffer_idx      = 0u,
-    uint8_t                     smoothing_order = 0u,
+    std::uint8_t                     smoothing_order = 0u,
     OutputSmoothingTypeFlag smoothing_method    = OutputSmoothingType::SPLINE) {
     const auto ni2         = domain.mesh.n_active(in::x2);
     const auto inv_n0      = ONE / params.template get<real_t>("scales.n0");

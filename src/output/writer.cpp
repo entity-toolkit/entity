@@ -201,7 +201,7 @@ namespace out {
   }
 
   void Writer::defineSpectraOutputs(const std::vector<spidx_t>& specs,
-                                    const std::vector<size_t>& num_spatial_bins) {
+                                    const std::vector<std::size_t>& num_spatial_bins) {
     m_spectra_writers.clear();
     for (const auto& s : specs) {
       m_spectra_writers.emplace_back(s);
@@ -367,7 +367,7 @@ namespace out {
   template <Dimension D, int N>
   void Writer::writeField(const std::vector<std::string>& names,
                           const ndfield_t<D, N>&          fld,
-                          const std::vector<size_t>&      addresses) {
+                          const std::vector<std::size_t>&      addresses) {
     raise::ErrorIf(addresses.size() > N,
                    "addresses vector size must be less than N",
                    HERE);
@@ -403,7 +403,7 @@ namespace out {
     m_keepalive.emplace_back(array_h);
   }
 
-  template <uint8_t N, class HostView>
+  template <std::uint8_t N, class HostView>
   void PutSpectrumSpatial(adios2::IO&            io,
                           adios2::Engine&        writer,
                           std::vector<std::any>& keepalive,
@@ -477,7 +477,7 @@ namespace out {
 #endif
   }
 
-  template <uint8_t N>
+  template <std::uint8_t N>
   void Writer::writeSpectrumSpatial(const nddata_t<N, real_t>& counts,
                                     const std::string&         varname) {
     static_assert(N >= 2 and N <= 4, "writeSpectrumSpatial: N must be 2, 3 or 4");

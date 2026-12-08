@@ -89,9 +89,9 @@ namespace ntt {
     bool    m_is_sorted { false };
 
 #if !defined(MPI_ENABLED)
-    const uint8_t m_ntags { 2u };
+    const std::uint8_t m_ntags { 2u };
 #else // MPI_ENABLED
-    const uint8_t m_ntags { (uint8_t)(2 + math::pow(3, (int)D) - 1) };
+    const std::uint8_t m_ntags { (std::uint8_t)(2 + math::pow(3, (int)D) - 1) };
 #endif
 
     // tiled_deposit: tile metadata produced by SortSpatially
@@ -233,7 +233,7 @@ namespace ntt {
      * @brief Get the number of distinct tags possible
      */
     [[nodiscard]]
-    auto ntags() const -> uint8_t {
+    auto ntags() const -> std::uint8_t {
       return m_ntags;
     }
 
@@ -252,8 +252,8 @@ namespace ntt {
 #endif
 
     [[nodiscard]]
-    auto memory_footprint() const -> size_t {
-      size_t footprint  = 0;
+    auto memory_footprint() const -> std::size_t {
+      std::size_t footprint  = 0;
       footprint        += sizeof(int) * i1.extent(0);
       footprint        += sizeof(int) * i2.extent(0);
       footprint        += sizeof(int) * i3.extent(0);

@@ -220,7 +220,7 @@ namespace kernel {
      * @brief Per-team scratch size in bytes. Used by the launcher to set
      *        `team_policy.set_scratch_size(0, Kokkos::PerTeam(bytes))`.
      */
-    static constexpr size_t scratch_bytes() {
+    static constexpr std::size_t scratch_bytes() {
       // The component count (3) is a *static* extent of scratch_ndfield_t
       // (View<real_t*[3]> / **[3] / ***[3]), so shmem_size() takes only the
       // dynamic spatial extents — passing 3 as well trips Kokkos'

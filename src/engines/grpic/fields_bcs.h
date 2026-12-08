@@ -32,7 +32,7 @@
 namespace ntt {
   namespace grpic {
 
-    enum class gr_bc : uint8_t {
+    enum class gr_bc : std::uint8_t {
       main,
       aux,
       curr

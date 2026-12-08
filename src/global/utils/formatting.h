@@ -91,19 +91,19 @@ namespace fmt {
                       HasToString<typename T::second_type>) {
           oss << "{" << vec[0].first.to_string() << ", "
               << vec[0].second.to_string() << "}";
-          for (size_t i = 1; i < vec.size(); ++i) {
+          for (std::size_t i = 1; i < vec.size(); ++i) {
             oss << ", {" << vec[i].first.to_string() << ", "
                 << vec[i].second.to_string() << "}";
           }
         } else {
           oss << "{" << vec[0].first << ", " << vec[0].second << "}";
-          for (size_t i = 1; i < vec.size(); ++i) {
+          for (std::size_t i = 1; i < vec.size(); ++i) {
             oss << ", {" << vec[i].first << ", " << vec[i].second << "}";
           }
         }
       } else {
         oss << vec[0];
-        for (size_t i = 1; i < vec.size(); ++i) {
+        for (std::size_t i = 1; i < vec.size(); ++i) {
           oss << ", " << vec[i];
         }
       }

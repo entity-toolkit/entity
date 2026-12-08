@@ -403,7 +403,7 @@ namespace kernel {
   class ReducedParticleMoments_kernel {
     static constexpr auto D = M::Dim;
 
-    const uint8_t        c1, c2;
+    const std::uint8_t        c1, c2;
     const ParticleArrays particles;
     const float          mass;
     const float          charge;
@@ -413,12 +413,12 @@ namespace kernel {
     const real_t contrib;
 
   public:
-    ReducedParticleMoments_kernel(const std::vector<uint8_t>& components,
+    ReducedParticleMoments_kernel(const std::vector<std::uint8_t>& components,
                                   const Particles<M::Dim, M::CoordType>& particles,
                                   bool     use_weights,
                                   const M& metric)
-      : c1 { not components.empty() ? components[0] : static_cast<uint8_t>(0) }
-      , c2 { (components.size() == 2) ? components[1] : static_cast<uint8_t>(0) }
+      : c1 { not components.empty() ? components[0] : static_cast<std::uint8_t>(0) }
+      , c2 { (components.size() == 2) ? components[1] : static_cast<std::uint8_t>(0) }
       , particles { static_cast<const ParticleArrays&>(particles) }
       , mass { particles.mass() }
       , charge { particles.charge() }

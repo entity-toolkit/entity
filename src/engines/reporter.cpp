@@ -188,10 +188,10 @@ namespace ntt {
           TwoBodyInteraction::to_string(interaction.type).c_str());
         std::vector<int> group1(interaction.group1.size());
         std::vector<int> group2(interaction.group2.size());
-        for (size_t g1 = 0; g1 < interaction.group1.size(); ++g1) {
+        for (std::size_t g1 = 0; g1 < interaction.group1.size(); ++g1) {
           group1[g1] = interaction.group1[g1];
         }
-        for (size_t g2 = 0; g2 < interaction.group2.size(); ++g2) {
+        for (std::size_t g2 = 0; g2 < interaction.group2.size(); ++g2) {
           group2[g2] = interaction.group2[g2];
         }
         reporter::AddParam(report,

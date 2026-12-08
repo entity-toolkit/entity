@@ -46,10 +46,10 @@ namespace ntt {
   template <SimEngine::type S, MetricClass M>
   void GenerateSpatialEnergyDistribution(
     const Particles<M::Dim, M::CoordType>&              species,
-    nddata_t<static_cast<uint8_t>(M::Dim) + 1, real_t>& dn,
+    nddata_t<static_cast<std::uint8_t>(M::Dim) + 1, real_t>& dn,
     const array_t<real_t[M::Dim]>&                      nmin_i,
     const array_t<real_t[M::Dim]>&                      dncells_i,
-    const array_t<size_t[M::Dim]>&                      nbins_i,
+    const array_t<std::size_t[M::Dim]>&                      nbins_i,
     const kernel::EnergyBinning&                        energy_binning,
     const M&                                            metric) {
     auto dn_scatter = Kokkos::Experimental::create_scatter_view(dn);
@@ -70,11 +70,11 @@ namespace ntt {
   void GenerateSpatialBins(array_t<real_t*>& bins,
                            const M&          metric,
                            real_t            dncells,
-                           size_t            nbins) {
+                           std::size_t            nbins) {
     Kokkos::parallel_for(
       "GenerateSpatialBins",
       nbins + 1,
-      Lambda(uint32_t b) {
+      Lambda(std::uint32_t b) {
         bins(b) = metric.template convert<O, Crd::Cd, Crd::Ph>(
           static_cast<real_t>(b) * dncells);
       });
@@ -85,11 +85,11 @@ namespace ntt {
                                       Domain<S, M>*           local_domain,
                                       timestep_t              current_step,
                                       simtime_t               current_time) {
-    constexpr auto dim = static_cast<size_t>(M::Dim);
+    constexpr auto dim = static_cast<std::size_t>(M::Dim);
     g_writer.beginWriting(WriteMode::Spectra, current_step, current_time);
     const auto log_bins = params.template get<bool>("output.spectra.log_bins");
 
-    const auto num_energy_bins = params.template get<size_t>(
+    const auto num_energy_bins = params.template get<std::size_t>(
       "output.spectra.num_energy_bins");
     auto e_min = params.template get<real_t>("output.spectra.e_min");
     auto e_max = params.template get<real_t>("output.spectra.e_max");
@@ -98,7 +98,7 @@ namespace ntt {
       e_max = math::log10(e_max);
     }
 
-    const auto num_spatial_bins = params.template get<std::vector<size_t>>(
+    const auto num_spatial_bins = params.template get<std::vector<std::size_t>>(
       "output.spectra.num_spatial_bins");
     const auto spatial_binning_enabled = std::any_of(num_spatial_bins.begin(),
                                                      num_spatial_bins.end(),
@@ -110,7 +110,7 @@ namespace ntt {
     const array_t<real_t[dim]> dncells_i { "dncells_i" };
     // left edge of the local domain in each direction in number of cells
     const array_t<real_t[dim]> nmin_i { "nmin_i" };
-    const array_t<size_t[dim]> nbins_i { "nbins_i" };
+    const array_t<std::size_t[dim]> nbins_i { "nbins_i" };
     if (spatial_binning_enabled) {
       auto dncells_i_h = Kokkos::create_mirror_view(dncells_i);
       auto nmin_i_h    = Kokkos::create_mirror_view(nmin_i);
@@ -157,7 +157,7 @@ namespace ntt {
           nbins_i,
           { e_min, e_max, log_bins, num_energy_bins },
           local_domain->mesh.metric);
-        g_writer.writeSpectrumSpatial<static_cast<uint8_t>(dim + 1u)>(dn,
+        g_writer.writeSpectrumSpatial<static_cast<std::uint8_t>(dim + 1u)>(dn,
                                                                       spec.name());
       }
     }
@@ -168,7 +168,7 @@ namespace ntt {
       Kokkos::parallel_for(
         "GenerateEnergyBins",
         num_energy_bins + 1,
-        Lambda(uint32_t e) {
+        Lambda(std::uint32_t e) {
           if (log_bins) {
             energy(e) = math::pow(static_cast<real_t>(10),
                                   e_min + (e_max - e_min) * static_cast<real_t>(e) /

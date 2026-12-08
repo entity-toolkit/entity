@@ -73,7 +73,7 @@ namespace prm {
   auto write_vec(adios2::IO& io, const std::string& name, const std::vector<T>& var)
     -> typename std::enable_if<has_to_string<T>::value, void>::type {
     std::vector<std::string> var_str(var.size());
-    for (size_t i = 0; i < var.size(); ++i) {
+    for (std::size_t i = 0; i < var.size(); ++i) {
       var_str[i] = var[i].to_string();
     }
     io.DefineAttribute(name, var_str.data(), var_str.size());
@@ -104,7 +104,7 @@ namespace prm {
                       const std::vector<std::pair<T, T>>& var)
     -> decltype(void(T()), void()) {
     std::vector<T> var_vec(var.size() * 2);
-    for (size_t i = 0; i < var.size(); ++i) {
+    for (std::size_t i = 0; i < var.size(); ++i) {
       var_vec[i * 2]     = var[i].first;
       var_vec[i * 2 + 1] = var[i].second;
     }
@@ -221,7 +221,7 @@ namespace prm {
 
   void Parameters::write(adios2::IO& io) const {
     register_write_function<bool>();
-    register_write_function<uint8_t>();
+    register_write_function<std::uint8_t>();
     register_write_function<float>();
     register_write_function<double>();
     register_write_function<long double>();
@@ -241,7 +241,7 @@ namespace prm {
     register_write_function<ntt::Metric>();
     register_write_function<ntt::SimEngine>();
 
-    register_write_function_for_pair<uint8_t>();
+    register_write_function_for_pair<std::uint8_t>();
     register_write_function_for_pair<float>();
     register_write_function_for_pair<double>();
     register_write_function_for_pair<long double>();
@@ -260,7 +260,7 @@ namespace prm {
     register_write_function_for_pair<ntt::Metric>();
     register_write_function_for_pair<ntt::SimEngine>();
 
-    register_write_function_for_vector<uint8_t>();
+    register_write_function_for_vector<std::uint8_t>();
     register_write_function_for_vector<float>();
     register_write_function_for_vector<double>();
     register_write_function_for_vector<long double>();
@@ -279,7 +279,7 @@ namespace prm {
     register_write_function_for_vector<ntt::Metric>();
     register_write_function_for_vector<ntt::SimEngine>();
 
-    register_write_function_for_vector_of_pair<uint8_t>();
+    register_write_function_for_vector_of_pair<std::uint8_t>();
     register_write_function_for_vector_of_pair<float>();
     register_write_function_for_vector_of_pair<double>();
     register_write_function_for_vector_of_pair<long double>();
@@ -298,7 +298,7 @@ namespace prm {
     register_write_function_for_vector_of_pair<ntt::Metric>();
     register_write_function_for_vector_of_pair<ntt::SimEngine>();
 
-    register_write_function_for_vector_of_vector<uint8_t>();
+    register_write_function_for_vector_of_vector<std::uint8_t>();
     register_write_function_for_vector_of_vector<float>();
     register_write_function_for_vector_of_vector<double>();
     register_write_function_for_vector_of_vector<long double>();
@@ -317,7 +317,7 @@ namespace prm {
     register_write_function_for_vector_of_vector<ntt::Metric>();
     register_write_function_for_vector_of_vector<ntt::SimEngine>();
 
-    register_write_function_for_dict<uint8_t>();
+    register_write_function_for_dict<std::uint8_t>();
     register_write_function_for_dict<float>();
     register_write_function_for_dict<double>();
     register_write_function_for_dict<long double>();

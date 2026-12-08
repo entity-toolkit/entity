@@ -61,9 +61,9 @@ namespace ntt {
       params.template get<std::string>("simulation.name"),
       { params.template get<int>("adios2.aggregators_per_node",
                                  defaults::adios2::aggregators_per_node),
-        params.template get<size_t>("adios2.max_shm_size",
+        params.template get<std::size_t>("adios2.max_shm_size",
                                     defaults::adios2::max_shm_size),
-        params.template get<size_t>("adios2.buffer_chunk_size",
+        params.template get<std::size_t>("adios2.buffer_chunk_size",
                                     defaults::adios2::buffer_chunk_size) });
     g_writer.defineMeshLayout(glob_shape_with_ghosts,
                               off_ncells_with_ghosts,
@@ -100,7 +100,7 @@ namespace ntt {
     for (const auto& sp : species_params()) {
       spectra_species.push_back(sp.index());
     }
-    const auto num_spatial_bins = params.template get<std::vector<size_t>>(
+    const auto num_spatial_bins = params.template get<std::vector<std::size_t>>(
       "output.spectra.num_spatial_bins");
     g_writer.defineSpectraOutputs(spectra_species, num_spatial_bins);
     for (const auto& type : { "fields", "particles", "spectra" }) {
