@@ -21,13 +21,18 @@
   #include <adios2/cxx/KokkosView.h>
 #endif
 
+#include <algorithm>
 #include <any>
+#include <cstddef>
+#include <exception>
 #include <ios>
 #include <map>
 #include <optional>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace prm {

@@ -3,6 +3,7 @@
 
 #include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
+#include "utils/error.h"
 
 #include "framework/containers/particles.h"
 #include "framework/domain/domain.h"
@@ -45,13 +46,13 @@ namespace ntt {
 
   template <SimEngine::type S, MetricClass M>
   void GenerateSpatialEnergyDistribution(
-    const Particles<M::Dim, M::CoordType>&              species,
+    const Particles<M::Dim, M::CoordType>&                   species,
     nddata_t<static_cast<std::uint8_t>(M::Dim) + 1, real_t>& dn,
-    const array_t<real_t[M::Dim]>&                      nmin_i,
-    const array_t<real_t[M::Dim]>&                      dncells_i,
+    const array_t<real_t[M::Dim]>&                           nmin_i,
+    const array_t<real_t[M::Dim]>&                           dncells_i,
     const array_t<std::size_t[M::Dim]>&                      nbins_i,
-    const kernel::EnergyBinning&                        energy_binning,
-    const M&                                            metric) {
+    const kernel::EnergyBinning&                             energy_binning,
+    const M&                                                 metric) {
     auto dn_scatter = Kokkos::Experimental::create_scatter_view(dn);
     Kokkos::parallel_for(
       "ComputeSpectra",
@@ -70,7 +71,7 @@ namespace ntt {
   void GenerateSpatialBins(array_t<real_t*>& bins,
                            const M&          metric,
                            real_t            dncells,
-                           std::size_t            nbins) {
+                           std::size_t       nbins) {
     Kokkos::parallel_for(
       "GenerateSpatialBins",
       nbins + 1,
@@ -107,9 +108,9 @@ namespace ntt {
                                                      });
 
     // fractional number of cells per each direction in each bin
-    const array_t<real_t[dim]> dncells_i { "dncells_i" };
+    const array_t<real_t[dim]>      dncells_i { "dncells_i" };
     // left edge of the local domain in each direction in number of cells
-    const array_t<real_t[dim]> nmin_i { "nmin_i" };
+    const array_t<real_t[dim]>      nmin_i { "nmin_i" };
     const array_t<std::size_t[dim]> nbins_i { "nbins_i" };
     if (spatial_binning_enabled) {
       auto dncells_i_h = Kokkos::create_mirror_view(dncells_i);
@@ -157,8 +158,9 @@ namespace ntt {
           nbins_i,
           { e_min, e_max, log_bins, num_energy_bins },
           local_domain->mesh.metric);
-        g_writer.writeSpectrumSpatial<static_cast<std::uint8_t>(dim + 1u)>(dn,
-                                                                      spec.name());
+        g_writer.writeSpectrumSpatial<static_cast<std::uint8_t>(dim + 1u)>(
+          dn,
+          spec.name());
       }
     }
 

@@ -24,11 +24,15 @@
 
 #include "global.h"
 
-#include "output/render/colorbar.h"  // glyph, scale, fmtNum
-#include "output/render/composite.h" // projectToScreen, CameraDevice
+#include "utils/numeric.h"
+
+#include "output/render/colorbar.h"
+#include "output/render/composite.h"
+#include "output/render/renderer.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <numeric>
 #include <string>
@@ -50,7 +54,13 @@ namespace out {
       b[i + 3]            = 255;
     }
 
-    inline void thickPx(std::uint8_t* b, int CW, int CH, int x, int y, int t, std::uint8_t c) {
+    inline void thickPx(std::uint8_t* b,
+                        int           CW,
+                        int           CH,
+                        int           x,
+                        int           y,
+                        int           t,
+                        std::uint8_t  c) {
       for (int dy = -t; dy <= t; ++dy) {
         for (int dx = -t; dx <= t; ++dx) {
           px(b, CW, CH, x + dx, y + dy, c);
@@ -60,13 +70,13 @@ namespace out {
 
     // Bresenham line, thickness (2t+1)
     inline void line(std::uint8_t* b,
-                     int      CW,
-                     int      CH,
-                     int      x0,
-                     int      y0,
-                     int      x1,
-                     int      y1,
-                     int      t,
+                     int           CW,
+                     int           CH,
+                     int           x0,
+                     int           y0,
+                     int           x1,
+                     int           y1,
+                     int           t,
                      std::uint8_t  c) {
       int dx = std::abs(x1 - x0), sx = (x0 < x1) ? 1 : -1;
       int dy = -std::abs(y1 - y0), sy = (y0 < y1) ? 1 : -1;
@@ -88,14 +98,14 @@ namespace out {
       }
     }
 
-    inline void text(std::uint8_t*           b,
+    inline void text(std::uint8_t*      b,
                      int                CW,
                      int                CH,
                      int                x,
                      int                y,
                      const std::string& str,
                      int                s,
-                     std::uint8_t            c) {
+                     std::uint8_t       c) {
       int cx = x;
       for (const char ch : str) {
         const std::uint8_t* gl = cbar_hidden::glyph(ch);
@@ -117,7 +127,7 @@ namespace out {
     // Rotated bitmap text: the baseline advances along unit (ax, ay); (ox, oy)
     // is the text-local origin (top-left of the first glyph). Each glyph cell
     // is oversampled 2x so rotation leaves no gaps.
-    inline void textRot(std::uint8_t*           b,
+    inline void textRot(std::uint8_t*      b,
                         int                CW,
                         int                CH,
                         real_t             ox,
@@ -126,7 +136,7 @@ namespace out {
                         int                s,
                         real_t             ax,
                         real_t             ay,
-                        std::uint8_t            c) {
+                        std::uint8_t       c) {
       const real_t dnx = -ay, dny = ax; // glyph "down" (perp. to baseline)
       for (std::size_t ci = 0; ci < str.size(); ++ci) {
         const std::uint8_t* gl = cbar_hidden::glyph(str[ci]);
@@ -156,7 +166,7 @@ namespace out {
     }
 
     // rotated text centered on (cxp, cyp), baseline along unit (ax, ay)
-    inline void textRotCentered(std::uint8_t*           b,
+    inline void textRotCentered(std::uint8_t*      b,
                                 int                CW,
                                 int                CH,
                                 real_t             cxp,
@@ -165,7 +175,7 @@ namespace out {
                                 int                s,
                                 real_t             ax,
                                 real_t             ay,
-                                std::uint8_t            c) {
+                                std::uint8_t       c) {
       const real_t dnx = -ay, dny = ax;
       const real_t w = static_cast<real_t>(str.size() * 6 * s);
       const real_t h = static_cast<real_t>(7 * s);
@@ -205,14 +215,14 @@ namespace out {
     }
 
     // vertical stack of characters (top to bottom), used for the y-axis name
-    inline void textVert(std::uint8_t*           b,
+    inline void textVert(std::uint8_t*      b,
                          int                CW,
                          int                CH,
                          int                x,
                          int                y,
                          const std::string& str,
                          int                s,
-                         std::uint8_t            c) {
+                         std::uint8_t       c) {
       int cy = y;
       for (const char ch : str) {
         const std::string one(1, ch);
@@ -372,7 +382,7 @@ namespace out {
    * @param bg     background RGB (for contrasting text color)
    * @param nticks target number of ticks per axis
    */
-  inline void drawAxes2D(std::uint8_t*           rgba,
+  inline void drawAxes2D(std::uint8_t*      rgba,
                          int                CW,
                          int                CH,
                          int                x0,
@@ -392,11 +402,11 @@ namespace out {
                          int                nticks) {
     using namespace axes_hidden;
     const std::uint8_t c   = contrast(bg);
-    const int     s   = cbar_hidden::scale(H);
-    const int     ch  = 8 * s;
-    const int     tl  = 5 * s;
-    const int     gap = 2 * s;
-    const int     th  = std::max(0, s / 2 - 1); // spine half-thickness
+    const int          s   = cbar_hidden::scale(H);
+    const int          ch  = 8 * s;
+    const int          tl  = 5 * s;
+    const int          gap = 2 * s;
+    const int          th  = std::max(0, s / 2 - 1); // spine half-thickness
 
     // [u0,u1]x[v0,v1] is the world window mapped onto the full data region;
     // [du0,du1]x[dv0,dv1] is the actual data box (the domain/region), a
@@ -483,7 +493,7 @@ namespace out {
    * symmetry axis (X=0) with R=0 at the center, increasing outward; (3) a
    * "Theta" angular axis with ticks along the outer arc.
    */
-  inline void drawAxesPolar(std::uint8_t*           rgba,
+  inline void drawAxesPolar(std::uint8_t*      rgba,
                             int                CW,
                             int                CH,
                             int                x0,
@@ -504,10 +514,10 @@ namespace out {
                             int                nticks) {
     using namespace axes_hidden;
     const std::uint8_t c   = contrast(bg);
-    const int     s   = cbar_hidden::scale(H);
-    const int     ch  = 8 * s;
-    const int     tl  = 5 * s;
-    const int     gap = 2 * s;
+    const int          s   = cbar_hidden::scale(H);
+    const int          ch  = 8 * s;
+    const int          tl  = 5 * s;
+    const int          gap = 2 * s;
 
     auto WX = [&](real_t X) -> real_t {
       return static_cast<real_t>(x0) +
@@ -676,7 +686,7 @@ namespace out {
    * @param bg    background RGB
    * @param nticks target number of ticks per axis
    */
-  inline void drawAxes3D(std::uint8_t*                    rgba,
+  inline void drawAxes3D(std::uint8_t*               rgba,
                          int                         CW,
                          int                         CH,
                          int                         x0,
@@ -692,9 +702,9 @@ namespace out {
       return;
     }
     const std::uint8_t c  = contrast(bg);
-    const int     s  = cbar_hidden::scale(H);
-    const int     ch = 8 * s;
-    const int     tl = 5 * s;
+    const int          s  = cbar_hidden::scale(H);
+    const int          ch = 8 * s;
+    const int          tl = 5 * s;
 
     auto corner = [&](int m, real_t p[3]) {
       p[0] = (m & 1) ? ext[0].second : ext[0].first;

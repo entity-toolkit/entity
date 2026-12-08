@@ -22,10 +22,12 @@
 #include "traits/archetypes.h"
 #include "traits/metric.h"
 #include "utils/error.h"
+#include "utils/log.h"
 #include "utils/numeric.h"
 
 #include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
+#include "framework/parameters/parameters.h"
 #include "kernels/injectors.hpp"
 
 #include <Kokkos_Core.hpp>
@@ -35,6 +37,7 @@
 #endif
 
 #include <map>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>

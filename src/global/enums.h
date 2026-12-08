@@ -51,6 +51,7 @@
 #include "utils/error.h"
 #include "utils/formatting.h"
 
+#include <cstdint>
 #include <cstring>
 #include <string>
 

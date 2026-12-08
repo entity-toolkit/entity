@@ -26,10 +26,12 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+#include "utils/numeric.h"
 #include "utils/tools.h"
 
 #include "framework/parameters/parameters.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -242,8 +244,8 @@ namespace out {
     int w { 0 }, h { 0 };   // bbox size in pixels (0 => empty)
     // per-pixel prefix offsets into depth/rgba, length w*h+1 (offs[0] == 0).
     std::vector<std::uint32_t> offs;
-    std::vector<real_t>   depth; // n_frag entries, ascending within each pixel
-    std::vector<real_t>   rgba;  // n_frag*4 premultiplied, pixel-major
+    std::vector<real_t> depth; // n_frag entries, ascending within each pixel
+    std::vector<real_t> rgba;  // n_frag*4 premultiplied, pixel-major
   };
 
   class Renderer {
@@ -287,7 +289,7 @@ namespace out {
      *       rank assembles the full frame and writes the file.
      */
     void compositeAndWrite(const SubImage& sub,
-                           std::uint64_t        order_key,
+                           std::uint64_t   order_key,
                            const Scene&    scene,
                            timestep_t      step,
                            simtime_t       time) const;

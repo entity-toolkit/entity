@@ -1,31 +1,31 @@
 #include "enums.h"
 #include "global.h"
 
-#include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
-#include "utils/error.h"
-#include "utils/log.h"
-#include "utils/numeric.h"
 
-#include "framework/containers/fields.h"
 #include "framework/domain/metadomain.h"
 #include "framework/specialization_registry.h"
 
 #if defined(MPI_ENABLED)
+  #include "arch/kokkos_aliases.h"
   #include "arch/mpi_aliases.h"
   #include "arch/mpi_tags.h"
+  #include "utils/error.h"
+  #include "utils/log.h"
+  #include "utils/numeric.h"
 
+  #include "framework/containers/fields.h"
+
+  #include <Kokkos_Core.hpp>
   #include <mpi.h>
+
+  #include <algorithm>
+  #include <cmath>
+  #include <cstddef>
+  #include <limits>
+  #include <utility>
+  #include <vector>
 #endif
-
-#include <Kokkos_Core.hpp>
-
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <limits>
-#include <utility>
-#include <vector>
 
 namespace ntt {
 
@@ -190,7 +190,6 @@ namespace ntt {
     (void)dim_mask;
     (void)tolerance;
     (void)max_shift_cells;
-    return;
 #else
     raise::ErrorIf(l_subdomain_indices().size() != 1,
                    "Rebalance assumes one local subdomain per rank",

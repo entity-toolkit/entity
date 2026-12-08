@@ -15,7 +15,10 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
+#include "utils/error.h"
+#include "utils/numeric.h"
 
 #include "archetypes/energy_dist.h"
 #include "archetypes/field_setter.h"
@@ -24,7 +27,9 @@
 #include "framework/parameters/parameters.h"
 #include "kernels/particle_moments.hpp"
 
+#include <cstdint>
 #include <utility>
+#include <vector>
 
 namespace arch {
 
@@ -134,14 +139,14 @@ namespace arch {
    */
   template <SimEngine::type S, MetricClass M, FldsID::type F, int N>
   inline void ComputeMomentWithSpecies(
-    const SimulationParams&     params,
-    Domain<S, M>&               domain,
-    const std::vector<spidx_t>& species,
-    ndfield_t<M::Dim, N>&       buffer,
+    const SimulationParams&          params,
+    Domain<S, M>&                    domain,
+    const std::vector<spidx_t>&      species,
+    ndfield_t<M::Dim, N>&            buffer,
     const std::vector<std::uint8_t>& components      = {},
-    idx_t                       buffer_idx      = 0u,
+    idx_t                            buffer_idx      = 0u,
     std::uint8_t                     smoothing_order = 0u,
-    OutputSmoothingTypeFlag smoothing_method    = OutputSmoothingType::SPLINE) {
+    OutputSmoothingTypeFlag smoothing_method = OutputSmoothingType::SPLINE) {
     const auto ni2         = domain.mesh.n_active(in::x2);
     const auto inv_n0      = ONE / params.template get<real_t>("scales.n0");
     const auto use_weights = params.template get<bool>("particles.use_weights");

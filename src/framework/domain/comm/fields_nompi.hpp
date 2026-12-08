@@ -18,6 +18,8 @@
 
 #include <Kokkos_Core.hpp>
 
+#include <vector>
+
 namespace comm {
   using namespace ntt;
 

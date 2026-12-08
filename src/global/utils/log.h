@@ -25,6 +25,7 @@
 
 #include <Kokkos_Core.hpp>
 #include <plog/Log.h>
+#include <plog/Severity.h>
 
 #include <iostream>
 #include <string>

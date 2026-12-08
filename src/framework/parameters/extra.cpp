@@ -1,6 +1,7 @@
 #include "framework/parameters/extra.h"
 
 #include "defaults.h"
+#include "enums.h"
 #include "global.h"
 
 #include "utils/numeric.h"

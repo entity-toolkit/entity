@@ -1,6 +1,7 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/mpi_aliases.h"
 #include "traits/metric.h"
 #include "utils/error.h"
 
@@ -24,6 +25,7 @@
   #include <iterator>
 #endif // OUTPUT_ENABLED
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -62,9 +64,9 @@ namespace ntt {
       { params.template get<int>("adios2.aggregators_per_node",
                                  defaults::adios2::aggregators_per_node),
         params.template get<std::size_t>("adios2.max_shm_size",
-                                    defaults::adios2::max_shm_size),
+                                         defaults::adios2::max_shm_size),
         params.template get<std::size_t>("adios2.buffer_chunk_size",
-                                    defaults::adios2::buffer_chunk_size) });
+                                         defaults::adios2::buffer_chunk_size) });
     g_writer.defineMeshLayout(glob_shape_with_ghosts,
                               off_ncells_with_ghosts,
                               loc_shape_with_ghosts,

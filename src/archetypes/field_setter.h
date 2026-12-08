@@ -28,6 +28,7 @@
 #include "arch/kokkos_aliases.h"
 #include "traits/archetypes.h"
 #include "traits/metric.h"
+#include "utils/error.h"
 #include "utils/numeric.h"
 
 #include <Kokkos_Core.hpp>

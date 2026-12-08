@@ -26,6 +26,9 @@
   #include <mpi.h>
 #endif
 
+#include <cctype>
+#include <cstddef>
+#include <cstdint>
 #include <fstream>
 #include <iomanip>
 #include <string>
@@ -41,7 +44,7 @@ namespace stats {
 
   public:
     std::vector<std::vector<std::uint8_t>> comp;
-    std::vector<spidx_t>              species;
+    std::vector<spidx_t>                   species;
 
     OutputStats(const std::string&, bool);
 

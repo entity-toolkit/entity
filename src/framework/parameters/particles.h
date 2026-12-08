@@ -12,6 +12,7 @@
 #define FRAMEWORK_PARAMETERS_PARTICLES_H
 
 #include "enums.h"
+#include "global.h"
 
 #include "framework/containers/species.h"
 #include "framework/parameters/parameters.h"

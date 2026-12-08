@@ -28,6 +28,8 @@
 
 #include <Kokkos_Pair.hpp>
 
+#include <concepts>
+
 template <class ED, Dimension D>
 concept EnrgDistClass = requires(const ED&         edist,
                                  const coord_t<D>& x_Ph,

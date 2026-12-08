@@ -21,6 +21,7 @@
   #include <mpi.h>
 #endif
 
+#include <algorithm>
 #include <cstddef>
 #include <limits>
 #include <map>

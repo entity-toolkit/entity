@@ -18,9 +18,14 @@
 
 #include "arch/kokkos_aliases.h"
 #include "utils/comparators.h"
+#include "utils/error.h"
 #include "utils/numeric.h"
 
 #include "metrics/metric_base.h"
+
+#include <map>
+#include <string>
+#include <vector>
 
 namespace metric {
 

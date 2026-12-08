@@ -27,8 +27,11 @@
 
 #include <initializer_list>
 #include <iomanip>
+#include <ios>
 #include <map>
 #include <ostream>
+#include <sstream>
+#include <string>
 #include <vector>
 
 namespace dir {

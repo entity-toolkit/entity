@@ -16,6 +16,7 @@
 #include "arch/kokkos_aliases.h"
 #include "traits/policies.h"
 #include "utils/error.h"
+#include "utils/numeric.h"
 #include "utils/sorting.h"
 
 #include "framework/containers/particles.h"
@@ -23,6 +24,7 @@
 #include <Kokkos_Core.hpp>
 #include <Kokkos_Sort.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -103,15 +105,15 @@ namespace kernel::mink {
 
     namespace {
       struct PackIndex {
-        const npart_t          offset;
-        const CollisionSpecies species;
-        array_t<std::uint64_t*>     combined_idx;
-        array_t<ncells_t*>     combined_tileidx;
+        const npart_t           offset;
+        const CollisionSpecies  species;
+        array_t<std::uint64_t*> combined_idx;
+        array_t<ncells_t*>      combined_tileidx;
 
-        PackIndex(npart_t                 offset,
-                  const CollisionSpecies& species,
-                  array_t<std::uint64_t*>&     combined_idx,
-                  array_t<ncells_t*>&     combined_tileidx)
+        PackIndex(npart_t                  offset,
+                  const CollisionSpecies&  species,
+                  array_t<std::uint64_t*>& combined_idx,
+                  array_t<ncells_t*>&      combined_tileidx)
           : offset { offset }
           , species { species }
           , combined_idx { combined_idx }
@@ -141,11 +143,11 @@ namespace kernel::mink {
 
       struct PackRandom {
         const array_t<ncells_t*> combined_tileidx;
-        array_t<std::uint64_t*>       shuffle_key;
+        array_t<std::uint64_t*>  shuffle_key;
         random_number_pool_t     random_pool;
 
         PackRandom(const array_t<ncells_t*>& combined_tileidx,
-                   array_t<std::uint64_t*>&       shuffle_key,
+                   array_t<std::uint64_t*>&  shuffle_key,
                    random_number_pool_t&     random_pool)
           : combined_tileidx { combined_tileidx }
           , shuffle_key { shuffle_key }
@@ -184,9 +186,9 @@ namespace kernel::mink {
       std::vector<CollisionSpecies> group;
 
       array_t<std::uint64_t*> combined_idx;
-      array_t<ncells_t*> combined_tileidx;
-      array_t<npart_t*>  combined_num_ppt;
-      array_t<npart_t*>  tile_offsets;
+      array_t<ncells_t*>      combined_tileidx;
+      array_t<npart_t*>       combined_num_ppt;
+      array_t<npart_t*>       tile_offsets;
 
       ncells_t num_tiles { 0u };
 
@@ -227,7 +229,7 @@ namespace kernel::mink {
           tot_npart += species.npart;
         }
 
-        combined_idx     = array_t<std::uint64_t*> { "combined_idx", tot_npart };
+        combined_idx = array_t<std::uint64_t*> { "combined_idx", tot_npart };
         combined_tileidx = array_t<ncells_t*> { "combined_tileidx", tot_npart };
         combined_num_ppt = array_t<npart_t*> { "combined_num_ppt", num_tiles };
         tile_offsets     = array_t<npart_t*> { "tile_offsets", num_tiles };
@@ -387,8 +389,8 @@ namespace kernel::mink {
     }
 
     array_t<std::uint64_t* [2]> interaction_pairs { "interaction_pairs",
-                                               combined_idx1.extent(0) };
-    array_t<npart_t>       counter { "counter" };
+                                                    combined_idx1.extent(0) };
+    array_t<npart_t>            counter { "counter" };
 
     Kokkos::parallel_for(
       "PopulateInteractionPairs",

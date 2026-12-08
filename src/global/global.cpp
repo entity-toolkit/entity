@@ -7,6 +7,7 @@
 #endif // MPI_ENABLED
 
 #if defined(HIP_ENABLED)
+  #include <hip/amd_detail/amd_hip_runtime.h>
   #include <hip/hip_runtime.h>
 
   #include <cstdint>

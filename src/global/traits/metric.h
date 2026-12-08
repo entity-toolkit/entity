@@ -34,6 +34,8 @@
 #include "enums.h"
 #include "global.h"
 
+#include <concepts>
+
 namespace traits::metric {
 
   template <class M>

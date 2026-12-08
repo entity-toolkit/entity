@@ -57,6 +57,7 @@ Testing/
 
 tags
 .clangd
+.clangd-hip.cfg
 .schema.json
 *_old/
 action-token

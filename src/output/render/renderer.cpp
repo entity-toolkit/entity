@@ -3,11 +3,11 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
-#include "utils/error.h"
 #include "utils/formatting.h"
 #include "utils/log.h"
 #include "utils/numeric.h"
 
+#include "framework/parameters/parameters.h"
 #include "output/render/axes.h"
 #include "output/render/colorbar.h"
 #include "output/render/composite.h"
@@ -26,7 +26,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
-#include <numeric>
 #include <string>
 #include <utility>
 #include <vector>
@@ -464,10 +463,10 @@ namespace out {
                             timestep_t                 step,
                             simtime_t                  time) const {
     const std::size_t npix = static_cast<std::size_t>(m_width) *
-                        static_cast<std::size_t>(m_height);
+                             static_cast<std::size_t>(m_height);
     const std::size_t n   = npix * 4;
     // ensure <name>/renders/ exists
-    const auto   dir = m_root / path_t("renders");
+    const auto        dir = m_root / path_t("renders");
     try {
       if (not std::filesystem::exists(m_root)) {
         std::filesystem::create_directory(m_root);
@@ -493,22 +492,23 @@ namespace out {
                                          scene.prefix.c_str(),
                                          static_cast<unsigned long>(step));
 
-    auto drawBar = [&](std::uint8_t* buf, int bw, int bh, int span_top, int span_bot) {
-      if (m_colorbar) {
-        drawColorbar(buf,
-                     bw,
-                     bh,
-                     scene.tf.colormap,
-                     scene.tf.vmin,
-                     scene.tf.vmax,
-                     scene.tf.log_scale,
-                     scene.label,
-                     m_background,
-                     scene.ticks,
-                     span_top,
-                     span_bot);
-      }
-    };
+    auto drawBar =
+      [&](std::uint8_t* buf, int bw, int bh, int span_top, int span_bot) {
+        if (m_colorbar) {
+          drawColorbar(buf,
+                       bw,
+                       bh,
+                       scene.tf.colormap,
+                       scene.tf.vmin,
+                       scene.tf.vmax,
+                       scene.tf.log_scale,
+                       scene.label,
+                       m_background,
+                       scene.ticks,
+                       span_top,
+                       span_bot);
+        }
+      };
 
     // Draw the sim-time label, right-aligned to `right_x` and vertically
     // centered in the band [0, top_limit] -- i.e. OUTSIDE the plotted data:
@@ -687,12 +687,12 @@ namespace out {
   }
 
   void Renderer::compositeAndWrite(const SubImage& sub,
-                                   std::uint64_t        order_key,
+                                   std::uint64_t   order_key,
                                    const Scene&    scene,
                                    timestep_t      step,
                                    simtime_t       time) const {
     const std::size_t npix = static_cast<std::size_t>(m_width) *
-                        static_cast<std::size_t>(m_height);
+                             static_cast<std::size_t>(m_height);
     const std::size_t n = npix * 4;
 
     // expand a sparse sub-image into a full transparent frame (premultiplied)
@@ -707,10 +707,10 @@ namespace out {
           }
           const std::size_t fi = (static_cast<std::size_t>(fy) * m_width + fx) * 4;
           const std::size_t si = (static_cast<std::size_t>(y) * s.w + x) * 4;
-          full[fi + 0]    = s.rgba[si + 0];
-          full[fi + 1]    = s.rgba[si + 1];
-          full[fi + 2]    = s.rgba[si + 2];
-          full[fi + 3]    = s.rgba[si + 3];
+          full[fi + 0]         = s.rgba[si + 0];
+          full[fi + 1]         = s.rgba[si + 1];
+          full[fi + 2]         = s.rgba[si + 2];
+          full[fi + 3]         = s.rgba[si + 3];
         }
       }
       return full;
@@ -845,7 +845,7 @@ namespace out {
     // collapse a merged fragment image into a full premultiplied float frame
     auto fragToFull = [&](const FragImage& f) -> std::vector<real_t> {
       const std::size_t npix = static_cast<std::size_t>(m_width) *
-                          static_cast<std::size_t>(m_height);
+                               static_cast<std::size_t>(m_height);
       std::vector<real_t> full(npix * 4, ZERO);
       for (int y = 0; y < f.h; ++y) {
         for (int x = 0; x < f.w; ++x) {
@@ -861,10 +861,10 @@ namespace out {
           real_t out[4];
           out::fragOver(f.depth, f.rgba, k0, k1, out);
           const std::size_t fi = (static_cast<std::size_t>(fy) * m_width + fx) * 4;
-          full[fi + 0]    = out[0];
-          full[fi + 1]    = out[1];
-          full[fi + 2]    = out[2];
-          full[fi + 3]    = out[3];
+          full[fi + 0] = out[0];
+          full[fi + 1] = out[1];
+          full[fi + 2] = out[2];
+          full[fi + 3] = out[3];
         }
       }
       return full;
@@ -933,12 +933,12 @@ namespace out {
       int hdr[5];
       MPI_Recv(hdr, 5, MPI_INT, src, TAG_HDR, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
       FragImage s;
-      s.x0                 = hdr[0];
-      s.y0                 = hdr[1];
-      s.w                  = hdr[2];
-      s.h                  = hdr[3];
+      s.x0                      = hdr[0];
+      s.y0                      = hdr[1];
+      s.w                       = hdr[2];
+      s.h                       = hdr[3];
       const std::uint32_t nfrag = static_cast<std::uint32_t>(hdr[4]);
-      const int      np    = s.w * s.h;
+      const int           np    = s.w * s.h;
       if (np > 0) {
         s.offs.resize(static_cast<std::size_t>(np) + 1);
         MPI_Recv(s.offs.data(),

@@ -26,8 +26,11 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+#include "utils/numeric.h"
 
 #include "output/render/renderer.h"
+
+#include <cstddef>
 
 namespace render {
   using namespace ntt;

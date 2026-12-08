@@ -20,8 +20,10 @@
 
 #include "global.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <fstream>
+#include <ios>
 #include <vector>
 
 namespace out {
@@ -30,7 +32,7 @@ namespace out {
 
     inline auto crc32(const std::uint8_t* data, std::size_t len) -> std::uint32_t {
       static std::uint32_t table[256];
-      static bool     ready = false;
+      static bool          ready = false;
       if (not ready) {
         for (std::uint32_t n = 0; n < 256; ++n) {
           std::uint32_t c = n;
@@ -48,7 +50,8 @@ namespace out {
       return c ^ 0xFFFFFFFFu;
     }
 
-    inline auto adler32(const std::uint8_t* data, std::size_t len) -> std::uint32_t {
+    inline auto adler32(const std::uint8_t* data, std::size_t len)
+      -> std::uint32_t {
       constexpr std::uint32_t MOD = 65521u;
       std::uint32_t           a = 1u, b = 0u;
       for (std::size_t i = 0; i < len; ++i) {
@@ -66,7 +69,7 @@ namespace out {
     }
 
     inline void write_chunk(std::vector<std::uint8_t>&       out,
-                            const char                  type[4],
+                            const char                       type[4],
                             const std::vector<std::uint8_t>& data) {
       put_u32_be(out, static_cast<std::uint32_t>(data.size()));
       std::vector<std::uint8_t> typed_data;
@@ -97,7 +100,7 @@ namespace out {
       }
       while (off < n) {
         const std::size_t len   = (n - off > BLOCK) ? BLOCK : (n - off);
-        const bool   final = (off + len >= n);
+        const bool        final = (off + len >= n);
         z.push_back(final ? 0x01 : 0x00);
         const std::uint16_t l  = static_cast<std::uint16_t>(len);
         const std::uint16_t nl = static_cast<std::uint16_t>(~l);
@@ -106,8 +109,8 @@ namespace out {
         z.push_back(static_cast<std::uint8_t>(nl & 0xFFu));
         z.push_back(static_cast<std::uint8_t>((nl >> 8) & 0xFFu));
         z.insert(z.end(),
-                 raw.begin() + static_cast<ssize_t>(off),
-                 raw.begin() + static_cast<ssize_t>(off + len));
+                 raw.begin() + static_cast<std::ptrdiff_t>(off),
+                 raw.begin() + static_cast<std::ptrdiff_t>(off + len));
         off += len;
       }
       put_u32_be(z, adler32(raw.data(), raw.size()));
@@ -124,8 +127,10 @@ namespace out {
    * @param rgba pointer to width*height*4 bytes, row-major, top-left origin
    * @return true on success
    */
-  inline auto write_png(const path_t& path, int width, int height, const std::uint8_t* rgba)
-    -> bool {
+  inline auto write_png(const path_t&       path,
+                        int                 width,
+                        int                 height,
+                        const std::uint8_t* rgba) -> bool {
     using namespace png_hidden;
     const std::size_t         w = static_cast<std::size_t>(width);
     const std::size_t         h = static_cast<std::size_t>(height);

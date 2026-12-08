@@ -42,217 +42,217 @@ namespace out {
       switch (c) {
         case '0': {
           static const std::uint8_t g[7] = { 0b01110, 0b10001, 0b10011, 0b10101,
-                                        0b11001, 0b10001, 0b01110 };
+                                             0b11001, 0b10001, 0b01110 };
           return g;
         }
         case '1': {
           static const std::uint8_t g[7] = { 0b00100, 0b01100, 0b00100, 0b00100,
-                                        0b00100, 0b00100, 0b01110 };
+                                             0b00100, 0b00100, 0b01110 };
           return g;
         }
         case '2': {
           static const std::uint8_t g[7] = { 0b01110, 0b10001, 0b00001, 0b00010,
-                                        0b00100, 0b01000, 0b11111 };
+                                             0b00100, 0b01000, 0b11111 };
           return g;
         }
         case '3': {
           static const std::uint8_t g[7] = { 0b11111, 0b00010, 0b00100, 0b00010,
-                                        0b00001, 0b10001, 0b01110 };
+                                             0b00001, 0b10001, 0b01110 };
           return g;
         }
         case '4': {
           static const std::uint8_t g[7] = { 0b00010, 0b00110, 0b01010, 0b10010,
-                                        0b11111, 0b00010, 0b00010 };
+                                             0b11111, 0b00010, 0b00010 };
           return g;
         }
         case '5': {
           static const std::uint8_t g[7] = { 0b11111, 0b10000, 0b11110, 0b00001,
-                                        0b00001, 0b10001, 0b01110 };
+                                             0b00001, 0b10001, 0b01110 };
           return g;
         }
         case '6': {
           static const std::uint8_t g[7] = { 0b00110, 0b01000, 0b10000, 0b11110,
-                                        0b10001, 0b10001, 0b01110 };
+                                             0b10001, 0b10001, 0b01110 };
           return g;
         }
         case '7': {
           static const std::uint8_t g[7] = { 0b11111, 0b00001, 0b00010, 0b00100,
-                                        0b01000, 0b01000, 0b01000 };
+                                             0b01000, 0b01000, 0b01000 };
           return g;
         }
         case '8': {
           static const std::uint8_t g[7] = { 0b01110, 0b10001, 0b10001, 0b01110,
-                                        0b10001, 0b10001, 0b01110 };
+                                             0b10001, 0b10001, 0b01110 };
           return g;
         }
         case '9': {
           static const std::uint8_t g[7] = { 0b01110, 0b10001, 0b10001, 0b01111,
-                                        0b00001, 0b00010, 0b01100 };
+                                             0b00001, 0b00010, 0b01100 };
           return g;
         }
         case '.': {
           static const std::uint8_t g[7] = { 0b00000, 0b00000, 0b00000, 0b00000,
-                                        0b00000, 0b00110, 0b00110 };
+                                             0b00000, 0b00110, 0b00110 };
           return g;
         }
         case '-': {
           static const std::uint8_t g[7] = { 0b00000, 0b00000, 0b00000, 0b11111,
-                                        0b00000, 0b00000, 0b00000 };
+                                             0b00000, 0b00000, 0b00000 };
           return g;
         }
         case '+': {
           static const std::uint8_t g[7] = { 0b00000, 0b00100, 0b00100, 0b11111,
-                                        0b00100, 0b00100, 0b00000 };
+                                             0b00100, 0b00100, 0b00000 };
           return g;
         }
         case '=': {
           static const std::uint8_t g[7] = { 0b00000, 0b00000, 0b11111, 0b00000,
-                                        0b11111, 0b00000, 0b00000 };
+                                             0b11111, 0b00000, 0b00000 };
           return g;
         }
         case '_': {
           static const std::uint8_t g[7] = { 0b00000, 0b00000, 0b00000, 0b00000,
-                                        0b00000, 0b00000, 0b11111 };
+                                             0b00000, 0b00000, 0b11111 };
           return g;
         }
         case ':': {
           static const std::uint8_t g[7] = { 0b00000, 0b00110, 0b00110, 0b00000,
-                                        0b00110, 0b00110, 0b00000 };
+                                             0b00110, 0b00110, 0b00000 };
           return g;
         }
         case '/': {
           static const std::uint8_t g[7] = { 0b00001, 0b00010, 0b00010, 0b00100,
-                                        0b01000, 0b01000, 0b10000 };
+                                             0b01000, 0b01000, 0b10000 };
           return g;
         }
         case 'A': {
           static const std::uint8_t g[7] = { 0b01110, 0b10001, 0b10001, 0b11111,
-                                        0b10001, 0b10001, 0b10001 };
+                                             0b10001, 0b10001, 0b10001 };
           return g;
         }
         case 'B': {
           static const std::uint8_t g[7] = { 0b11110, 0b10001, 0b10001, 0b11110,
-                                        0b10001, 0b10001, 0b11110 };
+                                             0b10001, 0b10001, 0b11110 };
           return g;
         }
         case 'C': {
           static const std::uint8_t g[7] = { 0b01110, 0b10001, 0b10000, 0b10000,
-                                        0b10000, 0b10001, 0b01110 };
+                                             0b10000, 0b10001, 0b01110 };
           return g;
         }
         case 'D': {
           static const std::uint8_t g[7] = { 0b11100, 0b10010, 0b10001, 0b10001,
-                                        0b10001, 0b10010, 0b11100 };
+                                             0b10001, 0b10010, 0b11100 };
           return g;
         }
         case 'E': {
           static const std::uint8_t g[7] = { 0b11111, 0b10000, 0b10000, 0b11110,
-                                        0b10000, 0b10000, 0b11111 };
+                                             0b10000, 0b10000, 0b11111 };
           return g;
         }
         case 'F': {
           static const std::uint8_t g[7] = { 0b11111, 0b10000, 0b10000, 0b11110,
-                                        0b10000, 0b10000, 0b10000 };
+                                             0b10000, 0b10000, 0b10000 };
           return g;
         }
         case 'G': {
           static const std::uint8_t g[7] = { 0b01110, 0b10001, 0b10000, 0b10111,
-                                        0b10001, 0b10001, 0b01111 };
+                                             0b10001, 0b10001, 0b01111 };
           return g;
         }
         case 'H': {
           static const std::uint8_t g[7] = { 0b10001, 0b10001, 0b10001, 0b11111,
-                                        0b10001, 0b10001, 0b10001 };
+                                             0b10001, 0b10001, 0b10001 };
           return g;
         }
         case 'I': {
           static const std::uint8_t g[7] = { 0b01110, 0b00100, 0b00100, 0b00100,
-                                        0b00100, 0b00100, 0b01110 };
+                                             0b00100, 0b00100, 0b01110 };
           return g;
         }
         case 'J': {
           static const std::uint8_t g[7] = { 0b00111, 0b00010, 0b00010, 0b00010,
-                                        0b10010, 0b10010, 0b01100 };
+                                             0b10010, 0b10010, 0b01100 };
           return g;
         }
         case 'K': {
           static const std::uint8_t g[7] = { 0b10001, 0b10010, 0b10100, 0b11000,
-                                        0b10100, 0b10010, 0b10001 };
+                                             0b10100, 0b10010, 0b10001 };
           return g;
         }
         case 'L': {
           static const std::uint8_t g[7] = { 0b10000, 0b10000, 0b10000, 0b10000,
-                                        0b10000, 0b10000, 0b11111 };
+                                             0b10000, 0b10000, 0b11111 };
           return g;
         }
         case 'M': {
           static const std::uint8_t g[7] = { 0b10001, 0b11011, 0b10101, 0b10101,
-                                        0b10001, 0b10001, 0b10001 };
+                                             0b10001, 0b10001, 0b10001 };
           return g;
         }
         case 'N': {
           static const std::uint8_t g[7] = { 0b10001, 0b11001, 0b10101, 0b10011,
-                                        0b10001, 0b10001, 0b10001 };
+                                             0b10001, 0b10001, 0b10001 };
           return g;
         }
         case 'O': {
           static const std::uint8_t g[7] = { 0b01110, 0b10001, 0b10001, 0b10001,
-                                        0b10001, 0b10001, 0b01110 };
+                                             0b10001, 0b10001, 0b01110 };
           return g;
         }
         case 'P': {
           static const std::uint8_t g[7] = { 0b11110, 0b10001, 0b10001, 0b11110,
-                                        0b10000, 0b10000, 0b10000 };
+                                             0b10000, 0b10000, 0b10000 };
           return g;
         }
         case 'Q': {
           static const std::uint8_t g[7] = { 0b01110, 0b10001, 0b10001, 0b10001,
-                                        0b10101, 0b10010, 0b01101 };
+                                             0b10101, 0b10010, 0b01101 };
           return g;
         }
         case 'R': {
           static const std::uint8_t g[7] = { 0b11110, 0b10001, 0b10001, 0b11110,
-                                        0b10100, 0b10010, 0b10001 };
+                                             0b10100, 0b10010, 0b10001 };
           return g;
         }
         case 'S': {
           static const std::uint8_t g[7] = { 0b01111, 0b10000, 0b10000, 0b01110,
-                                        0b00001, 0b00001, 0b11110 };
+                                             0b00001, 0b00001, 0b11110 };
           return g;
         }
         case 'T': {
           static const std::uint8_t g[7] = { 0b11111, 0b00100, 0b00100, 0b00100,
-                                        0b00100, 0b00100, 0b00100 };
+                                             0b00100, 0b00100, 0b00100 };
           return g;
         }
         case 'U': {
           static const std::uint8_t g[7] = { 0b10001, 0b10001, 0b10001, 0b10001,
-                                        0b10001, 0b10001, 0b01110 };
+                                             0b10001, 0b10001, 0b01110 };
           return g;
         }
         case 'V': {
           static const std::uint8_t g[7] = { 0b10001, 0b10001, 0b10001, 0b10001,
-                                        0b10001, 0b01010, 0b00100 };
+                                             0b10001, 0b01010, 0b00100 };
           return g;
         }
         case 'W': {
           static const std::uint8_t g[7] = { 0b10001, 0b10001, 0b10001, 0b10101,
-                                        0b10101, 0b11011, 0b10001 };
+                                             0b10101, 0b11011, 0b10001 };
           return g;
         }
         case 'X': {
           static const std::uint8_t g[7] = { 0b10001, 0b10001, 0b01010, 0b00100,
-                                        0b01010, 0b10001, 0b10001 };
+                                             0b01010, 0b10001, 0b10001 };
           return g;
         }
         case 'Y': {
           static const std::uint8_t g[7] = { 0b10001, 0b10001, 0b01010, 0b00100,
-                                        0b00100, 0b00100, 0b00100 };
+                                             0b00100, 0b00100, 0b00100 };
           return g;
         }
         case 'Z': {
           static const std::uint8_t g[7] = { 0b11111, 0b00001, 0b00010, 0b00100,
-                                        0b01000, 0b10000, 0b11111 };
+                                             0b01000, 0b10000, 0b11111 };
           return g;
         }
         default: {
@@ -263,10 +263,10 @@ namespace out {
     }
 
     inline void setPx(std::uint8_t* rgba,
-                      int      W,
-                      int      H,
-                      int      x,
-                      int      y,
+                      int           W,
+                      int           H,
+                      int           x,
+                      int           y,
                       std::uint8_t  r,
                       std::uint8_t  g,
                       std::uint8_t  b) {
@@ -281,12 +281,12 @@ namespace out {
     }
 
     inline void drawChar(std::uint8_t* rgba,
-                         int      W,
-                         int      H,
-                         int      x,
-                         int      y,
-                         char     c,
-                         int      s,
+                         int           W,
+                         int           H,
+                         int           x,
+                         int           y,
+                         char          c,
+                         int           s,
                          std::uint8_t  r,
                          std::uint8_t  g,
                          std::uint8_t  b) {
@@ -304,16 +304,16 @@ namespace out {
       }
     }
 
-    inline void drawText(std::uint8_t*           rgba,
+    inline void drawText(std::uint8_t*      rgba,
                          int                W,
                          int                H,
                          int                x,
                          int                y,
                          const std::string& str,
                          int                s,
-                         std::uint8_t            r,
-                         std::uint8_t            g,
-                         std::uint8_t            b) {
+                         std::uint8_t       r,
+                         std::uint8_t       g,
+                         std::uint8_t       b) {
       int cx = x;
       for (const char c : str) {
         drawChar(rgba, W, H, cx, y, c, s, r, g, b);
@@ -368,7 +368,7 @@ namespace out {
    *                 span_top < 0 or the span is empty, the bar is half the canvas
    *                 height, centered on the canvas (the default).
    */
-  inline void drawColorbar(std::uint8_t*                   rgba,
+  inline void drawColorbar(std::uint8_t*              rgba,
                            int                        W,
                            int                        H,
                            const std::string&         colormap,

@@ -17,8 +17,6 @@
 #ifndef GLOBAL_UTILS_FORMATTING_H
 #define GLOBAL_UTILS_FORMATTING_H
 
-#include "arch/traits.h"
-
 #include <algorithm>
 #include <cctype>
 #include <memory>
@@ -66,7 +64,7 @@ namespace fmt {
   }
 
   /**
-   * @brief formats a vector of arbitrary type: [a, b, c, ...]
+   * @brief checks if a class has a to_string() method
    */
   template <class P>
   concept HasToString = requires(const P& params) {
@@ -86,7 +84,7 @@ namespace fmt {
     std::ostringstream oss;
     oss << "[";
     if (!vec.empty()) {
-      if constexpr (traits::is_pair<T>::value) {
+      if constexpr (is_pair<T>::value) {
         if constexpr (HasToString<typename T::first_type> and
                       HasToString<typename T::second_type>) {
           oss << "{" << vec[0].first.to_string() << ", "

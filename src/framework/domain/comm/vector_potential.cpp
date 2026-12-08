@@ -1,27 +1,25 @@
-#include "enums.h"
-#include "global.h"
-
-#include "arch/kokkos_aliases.h"
-#include "traits/metric.h"
-#include "utils/error.h"
-
-#include "framework/domain/domain.h"
-#include "framework/domain/mesh.h"
-#include "framework/domain/metadomain.h"
-#include "framework/specialization_registry.h"
-
-#include <Kokkos_Core.hpp>
-#include <Kokkos_ScatterView.hpp>
-#include <Kokkos_StdAlgorithms.hpp>
-
 #if defined(MPI_ENABLED)
+  #include "enums.h"
+  #include "global.h"
+
+  #include "arch/kokkos_aliases.h"
   #include "arch/mpi_aliases.h"
+  #include "traits/metric.h"
+  #include "utils/error.h"
 
+  #include "framework/domain/domain.h"
+  #include "framework/domain/mesh.h"
+  #include "framework/domain/metadomain.h"
+  #include "framework/specialization_registry.h"
+
+  #include <Kokkos_Core.hpp>
+  #include <Kokkos_ScatterView.hpp>
+  #include <Kokkos_StdAlgorithms.hpp>
   #include <mpi.h>
-#endif // MPI_ENABLED
 
-#include <string>
-#include <vector>
+  #include <string>
+  #include <vector>
+#endif // MPI_ENABLED
 
 namespace ntt {
 

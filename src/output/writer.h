@@ -35,7 +35,10 @@
 
 #include <any>
 #include <cstddef>
+#include <cstdint>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace out {

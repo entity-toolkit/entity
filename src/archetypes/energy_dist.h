@@ -23,6 +23,8 @@
 #include <Kokkos_Core.hpp>
 #include <Kokkos_Random.hpp>
 
+#include <vector>
+
 namespace arch::energy_dist {
   using namespace ntt;
 

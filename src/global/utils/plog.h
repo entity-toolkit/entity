@@ -21,9 +21,13 @@
 #include <plog/Formatters/TxtFormatter.h>
 #include <plog/Init.h>
 #include <plog/Log.h>
+#include <plog/Record.h>
+#include <plog/Severity.h>
+#include <plog/Util.h>
 
 #include <filesystem>
 #include <iomanip>
+#include <ios>
 #include <string>
 
 namespace plog {

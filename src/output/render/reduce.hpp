@@ -34,15 +34,15 @@ namespace render {
    */
   template <Dimension D, std::uint8_t N>
   class RenderMagnitude3_kernel {
-    ndfield_t<D, N> F;
-    const std::uint8_t   c0, c1, c2, co;
+    ndfield_t<D, N>    F;
+    const std::uint8_t c0, c1, c2, co;
 
   public:
     RenderMagnitude3_kernel(const ndfield_t<D, N>& f,
-                            std::uint8_t                a,
-                            std::uint8_t                b,
-                            std::uint8_t                c,
-                            std::uint8_t                o)
+                            std::uint8_t           a,
+                            std::uint8_t           b,
+                            std::uint8_t           c,
+                            std::uint8_t           o)
       : F { f }
       , c0 { a }
       , c1 { b }
@@ -71,8 +71,8 @@ namespace render {
    */
   template <Dimension D, std::uint8_t N>
   class RenderPickComp_kernel {
-    ndfield_t<D, N> F;
-    const std::uint8_t   ci, co;
+    ndfield_t<D, N>    F;
+    const std::uint8_t ci, co;
 
   public:
     RenderPickComp_kernel(const ndfield_t<D, N>& f, std::uint8_t i, std::uint8_t o)
@@ -98,11 +98,13 @@ namespace render {
    */
   template <Dimension D, std::uint8_t N>
   class RenderDivideComp_kernel {
-    ndfield_t<D, N> F;
-    const std::uint8_t   cnum, cden;
+    ndfield_t<D, N>    F;
+    const std::uint8_t cnum, cden;
 
   public:
-    RenderDivideComp_kernel(const ndfield_t<D, N>& f, std::uint8_t num, std::uint8_t den)
+    RenderDivideComp_kernel(const ndfield_t<D, N>& f,
+                            std::uint8_t           num,
+                            std::uint8_t           den)
       : F { f }
       , cnum { num }
       , cden { den } {}
@@ -130,16 +132,16 @@ namespace render {
    */
   template <Dimension D, std::uint8_t N>
   class RenderVmagByRho_kernel {
-    ndfield_t<D, N> F;
-    const std::uint8_t   c0, c1, c2, crho, co;
+    ndfield_t<D, N>    F;
+    const std::uint8_t c0, c1, c2, crho, co;
 
   public:
     RenderVmagByRho_kernel(const ndfield_t<D, N>& f,
-                           std::uint8_t                a,
-                           std::uint8_t                b,
-                           std::uint8_t                c,
-                           std::uint8_t                rho,
-                           std::uint8_t                o)
+                           std::uint8_t           a,
+                           std::uint8_t           b,
+                           std::uint8_t           c,
+                           std::uint8_t           rho,
+                           std::uint8_t           o)
       : F { f }
       , c0 { a }
       , c1 { b }

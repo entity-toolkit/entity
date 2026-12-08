@@ -13,10 +13,19 @@
 #include "enums.h"
 #include "global.h"
 
-#include "arch/mpi_tags.h"
+#include "arch/kokkos_aliases.h"
+#include "traits/metric.h"
+#include "utils/error.h"
+
+#if defined(MPI_ENABLED)
+  #include "arch/mpi_tags.h"
+#endif
 
 #include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
+
+#include <cstddef>
+#include <vector>
 
 namespace arch {
 
@@ -164,11 +173,7 @@ namespace arch {
       if constexpr (D == Dim::_1D) {
         tag(p) = mpi::SendTag(tag(p), i1(p) < 0, i1(p) >= ni1);
       } else if constexpr (D == Dim::_2D) {
-        tag(p) = mpi::SendTag(tag(p),
-                              i1(p) < 0,
-                              i1(p) >= ni1,
-                              i2(p) < 0,
-                              i2(p) >= ni2);
+        tag(p) = mpi::SendTag(tag(p), i1(p) < 0, i1(p) >= ni1, i2(p) < 0, i2(p) >= ni2);
       } else if constexpr (D == Dim::_3D) {
         tag(p) = mpi::SendTag(tag(p),
                               i1(p) < 0,

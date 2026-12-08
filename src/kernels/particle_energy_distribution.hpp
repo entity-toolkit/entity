@@ -23,12 +23,15 @@
 
 #include "framework/containers/particles.h"
 
+#include <cstddef>
+#include <cstdint>
+
 namespace kernel {
   using namespace ntt;
 
   struct EnergyBinning {
-    const real_t e_min, e_max;
-    const bool   log_bins;
+    const real_t      e_min, e_max;
+    const bool        log_bins;
     const std::size_t n_bins;
 
     EnergyBinning(real_t e_min, real_t e_max, bool log_bins, std::size_t n_bins)
@@ -92,9 +95,9 @@ namespace kernel {
       } else if (en >= energy_binning.e_max) {
         return energy_binning.n_bins - 1u;
       } else {
-        return static_cast<std::size_t>(static_cast<real_t>(energy_binning.n_bins) *
-                                   (en - energy_binning.e_min) /
-                                   (energy_binning.e_max - energy_binning.e_min));
+        return static_cast<std::size_t>(
+          static_cast<real_t>(energy_binning.n_bins) * (en - energy_binning.e_min) /
+          (energy_binning.e_max - energy_binning.e_min));
       }
     }
   };
@@ -136,7 +139,7 @@ namespace kernel {
     scatter_nddata_t<DimP1, real_t> dn_scatter;
     const array_t<real_t[Dim]>      nmin_i;
     const array_t<real_t[Dim]>      dncells_i;
-    const array_t<std::size_t[Dim]>      nbins_i;
+    const array_t<std::size_t[Dim]> nbins_i;
 
   public:
     ParticleDistributionSpatial_kernel(
@@ -144,7 +147,7 @@ namespace kernel {
       const scatter_nddata_t<DimP1, real_t>& dn_scatter,
       const array_t<real_t[Dim]>             nmin_i,
       const array_t<real_t[Dim]>             dncells_i,
-      const array_t<std::size_t[Dim]>             nbins_i,
+      const array_t<std::size_t[Dim]>        nbins_i,
       const EnergyBinning&                   energy_binning,
       const M&                               metric)
       : ParticleDistributionBase_kernel<S, M>(particles, energy_binning, metric)
@@ -153,8 +156,10 @@ namespace kernel {
       , dncells_i { dncells_i }
       , nbins_i { nbins_i } {}
 
-    Inline auto SpatialBinIndex(real_t i, real_t nmin, real_t dncells, std::size_t nbins) const
-      -> std::size_t {
+    Inline auto SpatialBinIndex(real_t      i,
+                                real_t      nmin,
+                                real_t      dncells,
+                                std::size_t nbins) const -> std::size_t {
       const auto ni = i + nmin;
       if (ni <= ZERO) {
         return 0u;

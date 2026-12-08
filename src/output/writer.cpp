@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <any>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <filesystem>
 #include <memory>
@@ -200,8 +201,9 @@ namespace out {
     }
   }
 
-  void Writer::defineSpectraOutputs(const std::vector<spidx_t>& specs,
-                                    const std::vector<std::size_t>& num_spatial_bins) {
+  void Writer::defineSpectraOutputs(
+    const std::vector<spidx_t>&     specs,
+    const std::vector<std::size_t>& num_spatial_bins) {
     m_spectra_writers.clear();
     for (const auto& s : specs) {
       m_spectra_writers.emplace_back(s);
@@ -367,7 +369,7 @@ namespace out {
   template <Dimension D, int N>
   void Writer::writeField(const std::vector<std::string>& names,
                           const ndfield_t<D, N>&          fld,
-                          const std::vector<std::size_t>&      addresses) {
+                          const std::vector<std::size_t>& addresses) {
     raise::ErrorIf(addresses.size() > N,
                    "addresses vector size must be less than N",
                    HERE);

@@ -19,6 +19,7 @@
 #include "global.h"
 
 #include <chrono>
+#include <cstddef>
 #include <numeric>
 #include <string>
 #include <string_view>

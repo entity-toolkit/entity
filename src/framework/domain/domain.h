@@ -47,7 +47,9 @@
 #include "global.h"
 
 #include "arch/directions.h"
+#include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
+#include "utils/error.h"
 #include "utils/formatting.h"
 #include "utils/numeric.h"
 #include "utils/reporter.h"
@@ -57,9 +59,13 @@
 #include "framework/containers/species.h"
 #include "framework/domain/mesh.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <iomanip>
+#include <ios>
 #include <map>
 #include <optional>
+#include <ostream>
 #include <string>
 #include <vector>
 

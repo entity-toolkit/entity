@@ -29,6 +29,10 @@
 
 #include "arch/kokkos_aliases.h"
 
+#include <concepts>
+#include <string>
+#include <utility>
+
 namespace traits::pgen {
 
   template <auto... Is>

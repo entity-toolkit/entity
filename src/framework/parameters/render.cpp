@@ -3,6 +3,7 @@
 #include "global.h"
 
 #include "utils/error.h"
+#include "utils/log.h"
 #include "utils/numeric.h"
 
 #include "framework/parameters/parameters.h"

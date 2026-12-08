@@ -16,8 +16,11 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+#include "utils/error.h"
 
 #include <Kokkos_Core.hpp>
+
+#include <cstdint>
 
 namespace kernel::comm {
   using namespace ntt;
@@ -27,7 +30,7 @@ namespace kernel::comm {
     const array_t<int*> shifts_in_x1, shifts_in_x2, shifts_in_x3;
     array_t<npart_t*>   outgoing_indices;
 
-    const npart_t npart, npart_alive, npart_dead;
+    const npart_t      npart, npart_alive, npart_dead;
     const std::uint8_t ntags;
 
     array_t<int*>         i1, i1_prev, i2, i2_prev, i3, i3_prev;
@@ -45,7 +48,7 @@ namespace kernel::comm {
                                 npart_t                  npart,
                                 npart_t                  npart_alive,
                                 npart_t                  npart_dead,
-                                std::uint8_t                  ntags,
+                                std::uint8_t             ntags,
                                 array_t<int*>&           i1,
                                 array_t<int*>&           i1_prev,
                                 array_t<int*>&           i2,

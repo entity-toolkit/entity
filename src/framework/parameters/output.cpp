@@ -153,9 +153,9 @@ namespace ntt {
           toml_data.at("output").contains("spectra") and
           toml_data.at("output").at("spectra").contains("n_bins")) {
         spectra_num_energy_bins = toml::find<std::size_t>(toml_data,
-                                                     "output",
-                                                     "spectra",
-                                                     "n_bins");
+                                                          "output",
+                                                          "spectra",
+                                                          "n_bins");
         raise::Warning(
           "`output.spectra.n_bins` is deprecated and will be removed in 1.6+ "
           "versions, use `output.spectra.num_energy_bins` instead",
@@ -179,7 +179,7 @@ namespace ntt {
                      HERE);
       }
       spectra_num_spatial_bins->erase(
-        spectra_num_spatial_bins->begin() + static_cast<ssize_t>(dim),
+        spectra_num_spatial_bins->begin() + static_cast<std::ptrdiff_t>(dim),
         spectra_num_spatial_bins->end());
 
       /* Stats ---------------------------------------------------------------- */

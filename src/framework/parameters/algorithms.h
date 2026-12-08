@@ -18,6 +18,7 @@
 
 #include <toml11/toml.hpp>
 
+#include <cstddef>
 #include <map>
 #include <optional>
 #include <string>

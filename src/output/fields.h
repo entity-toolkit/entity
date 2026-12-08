@@ -17,6 +17,9 @@
 
 #include "utils/error.h"
 
+#include <cctype>
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -34,7 +37,7 @@ namespace out {
     PrepareOutputFlags interp_flag { PrepareOutput::None };
 
     std::vector<std::vector<std::uint8_t>> comp;
-    std::vector<spidx_t>              species;
+    std::vector<spidx_t>                   species;
 
     OutputField(const SimEngine& S, const std::string&);
 

@@ -32,8 +32,11 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+#include "utils/numeric.h"
 
 #include "output/render/renderer.h"
+
+#include <cstddef>
 
 namespace render {
   using namespace ntt;
@@ -320,7 +323,8 @@ namespace render {
     }
 
     Inline void operator()(cellidx_t lpx, cellidx_t lpy) const {
-      const auto pix = static_cast<std::size_t>(lpy) * static_cast<std::size_t>(bw) +
+      const auto pix = static_cast<std::size_t>(lpy) *
+                         static_cast<std::size_t>(bw) +
                        static_cast<std::size_t>(lpx);
       const int gpx = bx0 + static_cast<int>(lpx);
       const int gpy = by0 + static_cast<int>(lpy);

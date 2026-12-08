@@ -16,9 +16,11 @@
 
 #include <any>
 #include <functional>
+#include <stdexcept>
 #include <string>
 #include <typeindex>
 #include <unordered_map>
+#include <vector>
 
 namespace out {
 

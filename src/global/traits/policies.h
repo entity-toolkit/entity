@@ -34,6 +34,8 @@
 
 #include <Kokkos_Pair.hpp>
 
+#include <concepts>
+#include <type_traits>
 #include <vector>
 
 namespace traits::emission {

@@ -28,6 +28,8 @@
 #include "utils/error.h"
 #include "utils/numeric.h"
 
+#include <cstdint>
+
 namespace kernel {
   using namespace ntt;
 
@@ -47,8 +49,8 @@ namespace kernel {
   public:
     FieldsToPhys_kernel(const ndfield_t<D, N1>&   from,
                         ndfield_t<D, N2>&         to,
-                        list_t<std::uint8_t, 3>        comps_from,
-                        list_t<std::uint8_t, 3>        comps_to,
+                        list_t<std::uint8_t, 3>   comps_from,
+                        list_t<std::uint8_t, 3>   comps_to,
                         const PrepareOutputFlags& flags,
                         const M&                  metric)
       : Ffrom { from }

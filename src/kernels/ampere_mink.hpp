@@ -17,6 +17,9 @@
 #include "utils/error.h"
 #include "utils/numeric.h"
 
+#include <type_traits>
+#include <vector>
+
 namespace kernel::mink {
   using namespace ntt;
 

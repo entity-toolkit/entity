@@ -34,6 +34,7 @@
 
 #include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
+#include "utils/error.h"
 
 #include "framework/containers/species.h"
 #include "framework/domain/domain.h"
@@ -54,6 +55,8 @@
   #include <adios2/cxx/KokkosView.h>
 #endif // OUTPUT_ENABLED
 
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <numeric>

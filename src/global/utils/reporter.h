@@ -29,6 +29,7 @@
 #include "utils/colors.h"
 #include "utils/formatting.h"
 
+#include <cstddef>
 #include <string>
 #include <utility>
 #include <vector>

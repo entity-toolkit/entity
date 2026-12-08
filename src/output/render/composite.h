@@ -187,27 +187,27 @@ namespace out {
     for (int y = 0; y < b.h; ++y) {
       for (int x = 0; x < b.w; ++x) {
         const std::size_t ri = (static_cast<std::size_t>(b.y0 + y - uy0) * r.w +
-                           (b.x0 + x - ux0)) *
-                          4;
+                                (b.x0 + x - ux0)) *
+                               4;
         const std::size_t bi = (static_cast<std::size_t>(y) * b.w + x) * 4;
-        r.rgba[ri + 0]  = b.rgba[bi + 0];
-        r.rgba[ri + 1]  = b.rgba[bi + 1];
-        r.rgba[ri + 2]  = b.rgba[bi + 2];
-        r.rgba[ri + 3]  = b.rgba[bi + 3];
+        r.rgba[ri + 0]       = b.rgba[bi + 0];
+        r.rgba[ri + 1]       = b.rgba[bi + 1];
+        r.rgba[ri + 2]       = b.rgba[bi + 2];
+        r.rgba[ri + 3]       = b.rgba[bi + 3];
       }
     }
     // `front` OVER the (back-filled) result
     for (int y = 0; y < f.h; ++y) {
       for (int x = 0; x < f.w; ++x) {
         const std::size_t ri = (static_cast<std::size_t>(f.y0 + y - uy0) * r.w +
-                           (f.x0 + x - ux0)) *
-                          4;
+                                (f.x0 + x - ux0)) *
+                               4;
         const std::size_t fi  = (static_cast<std::size_t>(y) * f.w + x) * 4;
-        const real_t inv = ONE - f.rgba[fi + 3];
-        r.rgba[ri + 0]   = f.rgba[fi + 0] + inv * r.rgba[ri + 0];
-        r.rgba[ri + 1]   = f.rgba[fi + 1] + inv * r.rgba[ri + 1];
-        r.rgba[ri + 2]   = f.rgba[fi + 2] + inv * r.rgba[ri + 2];
-        r.rgba[ri + 3]   = f.rgba[fi + 3] + inv * r.rgba[ri + 3];
+        const real_t      inv = ONE - f.rgba[fi + 3];
+        r.rgba[ri + 0]        = f.rgba[fi + 0] + inv * r.rgba[ri + 0];
+        r.rgba[ri + 1]        = f.rgba[fi + 1] + inv * r.rgba[ri + 1];
+        r.rgba[ri + 2]        = f.rgba[fi + 2] + inv * r.rgba[ri + 2];
+        r.rgba[ri + 3]        = f.rgba[fi + 3] + inv * r.rgba[ri + 3];
       }
     }
     return r;
@@ -413,8 +413,8 @@ namespace out {
    */
   inline void fragOver(const std::vector<real_t>& depth,
                        const std::vector<real_t>& rgba,
-                       std::uint32_t                   k0,
-                       std::uint32_t                   k1,
+                       std::uint32_t              k0,
+                       std::uint32_t              k1,
                        real_t                     out[4]) {
     (void)depth; // fragments are already ascending in depth
     real_t acc[4] = { ZERO, ZERO, ZERO, ZERO };
@@ -450,25 +450,26 @@ namespace out {
     const int ux1 = std::max(a.x0 + a.w, b.x0 + b.w);
     const int uy1 = std::max(a.y0 + a.h, b.y0 + b.h);
     FragImage r;
-    r.x0            = ux0;
-    r.y0            = uy0;
-    r.w             = ux1 - ux0;
-    r.h             = uy1 - uy0;
+    r.x0                 = ux0;
+    r.y0                 = uy0;
+    r.w                  = ux1 - ux0;
+    r.h                  = uy1 - uy0;
     const std::size_t np = static_cast<std::size_t>(r.w) * r.h;
     r.offs.assign(np + 1, 0u);
 
     // fetch a source image's fragment range at global pixel (gx, gy)
-    auto range = [](const FragImage& s, int gx, int gy, std::uint32_t& k0, std::uint32_t& k1) {
-      const int lx = gx - s.x0, ly = gy - s.y0;
-      if (lx < 0 or ly < 0 or lx >= s.w or ly >= s.h) {
-        k0 = 0;
-        k1 = 0;
-        return;
-      }
-      const std::size_t p = static_cast<std::size_t>(ly) * s.w + lx;
-      k0             = s.offs[p];
-      k1             = s.offs[p + 1];
-    };
+    auto range =
+      [](const FragImage& s, int gx, int gy, std::uint32_t& k0, std::uint32_t& k1) {
+        const int lx = gx - s.x0, ly = gy - s.y0;
+        if (lx < 0 or ly < 0 or lx >= s.w or ly >= s.h) {
+          k0 = 0;
+          k1 = 0;
+          return;
+        }
+        const std::size_t p = static_cast<std::size_t>(ly) * s.w + lx;
+        k0                  = s.offs[p];
+        k1                  = s.offs[p + 1];
+      };
 
     // pass 1: per-pixel surviving-fragment count (merge + occlusion cull)
     for (int gy = uy0; gy < uy1; ++gy) {
@@ -477,13 +478,13 @@ namespace out {
         range(a, gx, gy, ak0, ak1);
         range(b, gx, gy, bk0, bk1);
         std::uint32_t ia = ak0, ib = bk0, cnt = 0;
-        real_t   A = ZERO;
+        real_t        A = ZERO;
         while ((ia < ak1 or ib < bk1) and A < cull_alpha) {
           const bool takeA = (ib >= bk1) or
                              (ia < ak1 and a.depth[ia] <= b.depth[ib]);
-          const real_t al  = takeA ? a.rgba[static_cast<std::size_t>(ia) * 4 + 3]
-                                   : b.rgba[static_cast<std::size_t>(ib) * 4 + 3];
-          A               += (ONE - A) * al;
+          const real_t al = takeA ? a.rgba[static_cast<std::size_t>(ia) * 4 + 3]
+                                  : b.rgba[static_cast<std::size_t>(ib) * 4 + 3];
+          A += (ONE - A) * al;
           ++cnt;
           if (takeA) {
             ++ia;
@@ -491,8 +492,9 @@ namespace out {
             ++ib;
           }
         }
-        const std::size_t pix = static_cast<std::size_t>(gy - uy0) * r.w + (gx - ux0);
-        r.offs[pix + 1]  = cnt;
+        const std::size_t pix = static_cast<std::size_t>(gy - uy0) * r.w +
+                                (gx - ux0);
+        r.offs[pix + 1] = cnt;
       }
     }
     // prefix-sum to offsets
@@ -509,29 +511,30 @@ namespace out {
         std::uint32_t ak0, ak1, bk0, bk1;
         range(a, gx, gy, ak0, ak1);
         range(b, gx, gy, bk0, bk1);
-        const std::size_t   pix = static_cast<std::size_t>(gy - uy0) * r.w + (gx - ux0);
+        const std::size_t pix = static_cast<std::size_t>(gy - uy0) * r.w +
+                                (gx - ux0);
         std::uint32_t       ia = ak0, ib = bk0, o = r.offs[pix];
         const std::uint32_t oend = r.offs[pix + 1];
         while (o < oend) {
           const bool takeA = (ib >= bk1) or
                              (ia < ak1 and a.depth[ia] <= b.depth[ib]);
           if (takeA) {
-            r.depth[o]     = a.depth[ia];
+            r.depth[o]          = a.depth[ia];
             const std::size_t s = static_cast<std::size_t>(ia) * 4;
             const std::size_t d = static_cast<std::size_t>(o) * 4;
-            r.rgba[d + 0]  = a.rgba[s + 0];
-            r.rgba[d + 1]  = a.rgba[s + 1];
-            r.rgba[d + 2]  = a.rgba[s + 2];
-            r.rgba[d + 3]  = a.rgba[s + 3];
+            r.rgba[d + 0]       = a.rgba[s + 0];
+            r.rgba[d + 1]       = a.rgba[s + 1];
+            r.rgba[d + 2]       = a.rgba[s + 2];
+            r.rgba[d + 3]       = a.rgba[s + 3];
             ++ia;
           } else {
-            r.depth[o]     = b.depth[ib];
+            r.depth[o]          = b.depth[ib];
             const std::size_t s = static_cast<std::size_t>(ib) * 4;
             const std::size_t d = static_cast<std::size_t>(o) * 4;
-            r.rgba[d + 0]  = b.rgba[s + 0];
-            r.rgba[d + 1]  = b.rgba[s + 1];
-            r.rgba[d + 2]  = b.rgba[s + 2];
-            r.rgba[d + 3]  = b.rgba[s + 3];
+            r.rgba[d + 0]       = b.rgba[s + 0];
+            r.rgba[d + 1]       = b.rgba[s + 1];
+            r.rgba[d + 2]       = b.rgba[s + 2];
+            r.rgba[d + 3]       = b.rgba[s + 3];
             ++ib;
           }
           ++o;

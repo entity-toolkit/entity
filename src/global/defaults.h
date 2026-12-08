@@ -11,8 +11,10 @@
 
 #include "global.h"
 
+#include <cstddef>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace ntt::defaults {
   constexpr std::string_view input_filename = "input";
@@ -99,7 +101,7 @@ namespace ntt::defaults {
     // BP5 tuning for large-scale parallel filesystems. Values mirror ADIOS2's
     // own built-in defaults; aggregators_per_node == 0 leaves the default of
     // one aggregator per node in place.
-    const int    aggregators_per_node = 0;
+    const int         aggregators_per_node = 0;
     const std::size_t max_shm_size         = 4294967296ull; // 4 GiB
     const std::size_t buffer_chunk_size    = 16777216ull;   // 16 MiB
   } // namespace adios2

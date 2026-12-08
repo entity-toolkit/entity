@@ -33,6 +33,7 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+#include "utils/error.h"
 #include "utils/sorting.h"
 
 #include <Kokkos_Core.hpp>
@@ -61,7 +62,10 @@
   #include <cub/device/device_radix_sort.cuh>
 #endif
 #if defined(HIP_ENABLED) && defined(ROCTHRUST_ENABLED)
+  #include <hip/amd_detail/amd_hip_runtime.h>
+  #include <rocprim/device/device_radix_sort.hpp>
   #include <rocprim/rocprim.hpp>
+  #include <rocprim/types/double_buffer.hpp>
 #endif
 
 #pragma pop_macro("ClassLambda")
@@ -70,6 +74,7 @@
 #pragma pop_macro("Function")
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <numeric>
 

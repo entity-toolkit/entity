@@ -31,6 +31,7 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+#include "utils/numeric.h"
 
 #include "output/render/renderer.h"
 #include "output/render/transfer_fn.h"
@@ -41,6 +42,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <utility>
 #include <vector>
 
 namespace out {
@@ -135,7 +137,7 @@ namespace out {
   inline auto buildSolidLUT(real_t r, real_t g, real_t b, int n_lut)
     -> array_t<real_t* [4]> {
     array_t<real_t* [4]> lut { "fl_solid_lut", static_cast<std::size_t>(n_lut) };
-    auto                 h = Kokkos::create_mirror_view(lut);
+    auto h = Kokkos::create_mirror_view(lut);
     for (int i = 0; i < n_lut; ++i) {
       h(i, 0) = r; // opaque -> premultiplied == straight RGB
       h(i, 1) = g;
@@ -332,7 +334,7 @@ namespace out {
                            const real_t                 lo[3],
                            const real_t                 hi[3],
                            const CoarseField&           cf,
-                           std::size_t&                      n_kept) -> TubeSet {
+                           std::size_t&                 n_kept) -> TubeSet {
     TubeSet ts;
     ts.radius    = radius;
     ts.vmin      = vmin;
@@ -381,9 +383,10 @@ namespace out {
         }
       }
     }
-    n_kept             = kept.size();
-    ts.n_seg           = static_cast<int>(kept.size());
-    const std::size_t ncell = static_cast<std::size_t>(ts.gnc[0]) * ts.gnc[1] * ts.gnc[2];
+    n_kept                  = kept.size();
+    ts.n_seg                = static_cast<int>(kept.size());
+    const std::size_t ncell = static_cast<std::size_t>(ts.gnc[0]) * ts.gnc[1] *
+                              ts.gnc[2];
 
     // 2) CSR bucketing on the coarse grid: count, prefix-sum, scatter. Each
     //    segment is registered in every cell its radius-padded AABB overlaps.
@@ -421,9 +424,9 @@ namespace out {
     for (std::size_t c = 0; c < ncell; ++c) {
       start[c + 1] = start[c] + count[c];
     }
-    const std::size_t     n_insert = static_cast<std::size_t>(start[ncell]);
-    std::vector<int> idx(n_insert, 0);
-    std::vector<int> cursor(start.begin(), start.end()); // running write head
+    const std::size_t n_insert = static_cast<std::size_t>(start[ncell]);
+    std::vector<int>  idx(n_insert, 0);
+    std::vector<int>  cursor(start.begin(), start.end()); // running write head
     for (std::size_t si = 0; si < kept.size(); ++si) {
       int a0, a1, b0, b1, d0, d1;
       cellRange(kept[si], 0, a0, a1);
@@ -445,7 +448,8 @@ namespace out {
       auto seg_h = Kokkos::create_mirror_view(ts.seg);
       for (int s = 0; s < ts.n_seg; ++s) {
         for (int c = 0; c < 8; ++c) {
-          seg_h(s, c) = kept[static_cast<std::size_t>(s)][static_cast<std::size_t>(c)];
+          seg_h(s,
+                c) = kept[static_cast<std::size_t>(s)][static_cast<std::size_t>(c)];
         }
       }
       Kokkos::deep_copy(ts.seg, seg_h);
@@ -598,7 +602,7 @@ namespace out {
     cs.vmax = (vhi > vlo) ? vhi : (vlo + ONE);
     cs.lut  = buildLineLUT(cfg, cs.n_lut); // by |B| or monochrome (cfg.color)
     const std::size_t n = static_cast<std::size_t>(cs.n0) * cs.n1;
-    cs.psi         = array_t<real_t*>("fl_psi", std::max<std::size_t>(n, 1));
+    cs.psi = array_t<real_t*>("fl_psi", std::max<std::size_t>(n, 1));
     if (n > 0) {
       auto h = Kokkos::create_mirror_view(cs.psi);
       for (std::size_t k = 0; k < n; ++k) {
