@@ -15,8 +15,8 @@
  *   - DEBUG
  */
 
-#ifndef GLOBAL_LOG_H
-#define GLOBAL_LOG_H
+#ifndef GLOBAL_UTILS_LOG_H
+#define GLOBAL_UTILS_LOG_H
 
 #include "global.h"
 
@@ -161,4 +161,4 @@ namespace info {
 
 } // namespace info
 
-#endif // GLOBAL_LOG_H
+#endif // GLOBAL_UTILS_LOG_H

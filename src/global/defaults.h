@@ -2,7 +2,7 @@
  * @file defaults.h
  * @brief Default values for the simulation parameters
  * @namespaces:
- *   - ntt::defaults
+ *   - ntt::defaults::
  * @note These values are used when the user does not provide them in the input file
  */
 

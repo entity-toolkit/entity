@@ -1,0 +1,47 @@
+name: Pre-commit checks
+
+# formatting, header descriptions and include guards, input files vs the schema, and the
+# reference input vs its generator -- see scripts/precommit.py
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: precommit-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  precommit:
+    name: scripts/precommit.py
+    runs-on: ubuntu-24.04
+    env:
+      # keep in step with the tools of the nix dev shell (dev/nix): formatting output can
+      # change between clang-format releases
+      CLANG_FORMAT_VERSION: "21.1.*"
+      CMAKE_FORMAT_VERSION: "0.6.13"
+      TOMBI_VERSION: "1.5.*"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12" # generate_template.py needs tomllib (>= 3.11)
+
+      - name: Install clang-format, cmake-format and tombi
+        run: |
+          python -m pip install \
+            "clang-format==${CLANG_FORMAT_VERSION}" \
+            "cmakelang==${CMAKE_FORMAT_VERSION}" \
+            "tombi==${TOMBI_VERSION}"
+          clang-format --version
+          cmake-format --version
+          tombi --version
+
+      - name: Run the checks
+        # --strict: a check whose tool is missing fails instead of being skipped
+        run: python scripts/precommit.py --strict --color always

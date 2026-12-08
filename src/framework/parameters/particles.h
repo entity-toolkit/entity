@@ -34,4 +34,4 @@ namespace ntt {
 
 } // namespace ntt
 
-#endif
+#endif // FRAMEWORK_PARAMETERS_PARTICLES_H

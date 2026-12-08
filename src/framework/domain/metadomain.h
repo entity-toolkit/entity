@@ -6,8 +6,9 @@
  *   - ntt::Metadomain<>
  * @cpp:
  *   - metadomain.cpp
- *   - metadomain_stats.cpp
  *   - metadomain_reshape.cpp
+ *   - metadomain_sort.cpp
+ *   - metadomain_loadbal.cpp
  *   - checkpoint/init.cpp
  *   - checkpoint/write.cpp
  *   - checkpoint/resume.cpp
@@ -19,6 +20,8 @@
  *   - io/write.cpp
  *   - io/fields.cpp
  *   - io/spectra.cpp
+ *   - io/stats.cpp
+ *   - io/render.cpp
  * @namespaces:
  *   - ntt::
  * @macros:

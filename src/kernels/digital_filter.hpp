@@ -397,4 +397,4 @@ namespace kernel {
 #undef FILTER2D_IN_I2
 #undef FILTER2D_IN_I1
 
-#endif // DIGITAL_FILTER_HPP
+#endif // KERNELS_DIGITAL_FILTER_HPP

@@ -26,10 +26,10 @@
  *   - ::GRMetricClass<> - checks if metric is a general-relativistic metric
  *   - ::MetricClass<> - checks if metric is a valid metric
  * @namespaces:
- *   - ::traits::metric::
+ *   - traits::metric::
  */
-#ifndef TRAITS_METRIC_H
-#define TRAITS_METRIC_H
+#ifndef GLOBAL_TRAITS_METRIC_H
+#define GLOBAL_TRAITS_METRIC_H
 
 #include "enums.h"
 #include "global.h"
@@ -201,4 +201,4 @@ concept GRMetricClass =
 template <class M>
 concept MetricClass = SRMetricClass<M> or GRMetricClass<M>;
 
-#endif // TRAITS_METRIC_H
+#endif // GLOBAL_TRAITS_METRIC_H

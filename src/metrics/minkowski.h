@@ -328,4 +328,4 @@ namespace metric {
 
 } // namespace metric
 
-#endif
+#endif // METRICS_MINKOWSKI_H

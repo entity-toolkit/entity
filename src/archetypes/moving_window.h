@@ -7,8 +7,8 @@
  *   - arch::
  */
 
-#ifndef ARCHETYPES_WINDOW_H
-#define ARCHETYPES_WINDOW_H
+#ifndef ARCHETYPES_MOVING_WINDOW_H
+#define ARCHETYPES_MOVING_WINDOW_H
 
 #include "enums.h"
 #include "global.h"
@@ -354,4 +354,4 @@ namespace arch {
   }
 } // namespace arch
 
-#endif // ARCHETYPES_UTILS_H
+#endif // ARCHETYPES_MOVING_WINDOW_H

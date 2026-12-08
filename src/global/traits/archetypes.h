@@ -19,6 +19,8 @@
  *   - FieldSetterClass<>
  *   - SRFieldSetterClass<>
  *   - ConditionalSRFieldSetterClass<>
+ * @namespaces:
+ *   - traits::fieldsetter::
  */
 #ifndef GLOBAL_TRAITS_ARCHETYPES_H
 #define GLOBAL_TRAITS_ARCHETYPES_H

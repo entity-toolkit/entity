@@ -22,8 +22,8 @@
  *   - traits::custom_prtl_update::
  */
 
-#ifndef TRAITS_POLICIES_H
-#define TRAITS_POLICIES_H
+#ifndef GLOBAL_TRAITS_POLICIES_H
+#define GLOBAL_TRAITS_POLICIES_H
 
 #include "global.h"
 
@@ -179,4 +179,4 @@ concept TwoBodyInteractionPolicyClass =
   traits::twobodyinteractions::HasShouldInteract<I> and
   traits::twobodyinteractions::HasInteraction<I>;
 
-#endif // TRAITS_POLICIES_H
+#endif // GLOBAL_TRAITS_POLICIES_H

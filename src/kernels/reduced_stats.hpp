@@ -543,4 +543,4 @@ namespace kernel {
 
 } // namespace kernel
 
-#endif
+#endif // KERNELS_REDUCED_STATS_HPP

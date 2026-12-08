@@ -438,11 +438,6 @@
     # Tiled-deposit work-group (team) size
     #   @type: uint [>= 0]
     #   @default: 0
-    #   @deprecated: removed in 1.6+, use `tiled_deposit_team_size` instead
-    team_policy_team_size   = 0
-    # Tiled-deposit work-group (team) size
-    #   @type: uint [>= 0]
-    #   @default: 0
     #   @note: 0 keeps Kokkos::AUTO (backend occupancy heuristic); a positive
     #          value overrides it, clamped to the backend/scratch maximum at
     #          launch. Only used in `tiled_deposit=ON` builds. Pick a multiple
@@ -759,11 +754,6 @@
     #   @type: bool
     #   @default: true
     log_bins         = true
-    # Number of energy bins for the spectra output
-    #   @type: uint [> 0]
-    #   @default: 200
-    #   @deprecated: removed in 1.6+, use `num_energy_bins` instead
-    n_bins           = 200
     # Number of energy bins for the spectra output
     #   @type: uint [> 0]
     #   @default: 200

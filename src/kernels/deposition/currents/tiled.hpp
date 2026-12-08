@@ -1,15 +1,14 @@
 /**
  * @file kernels/deposition/currents/tiled.hpp
  * @brief Tiled current deposition kernel with per-team SLM scratch.
- *
- * @note Team-policy (one team per spatial tile, accumulates into team SLM scratch with
- *     atomic adds, then flushes to global J). Available when `tiled_deposit=ON`
- *     (`#if defined(TILED_DEPOSIT)`). Stream 2 of the Pattern A plan.
- *
  * @implements
  *   - kernel::DepositCurrentsTiled_kernel<>
  * @namespaces:
  *   - kernel::
+ * @note Team-policy (one team per spatial tile, accumulates into team SLM scratch with
+ *     atomic adds, then flushes to global J). Available when `tiled_deposit=ON`
+ *     (`#if defined(TILED_DEPOSIT)`). Stream 2 of the Pattern A plan.
+ *
  */
 
 #ifndef KERNELS_DEPOSITION_CURRENTS_TILED_HPP

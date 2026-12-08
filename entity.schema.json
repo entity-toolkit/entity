@@ -1025,17 +1025,6 @@
                 "type": "bool"
               }
             },
-            "team_policy_team_size": {
-              "description": "Tiled-deposit work-group (team) size",
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "deprecated": true,
-              "x-entity": {
-                "type": "uint [>= 0]",
-                "deprecated": "removed in 1.6+, use `tiled_deposit_team_size` instead"
-              }
-            },
             "tiled_deposit_team_size": {
               "description": "Tiled-deposit work-group (team) size",
               "type": "integer",
@@ -1778,17 +1767,6 @@
               "default": true,
               "x-entity": {
                 "type": "bool"
-              }
-            },
-            "n_bins": {
-              "description": "Number of energy bins for the spectra output",
-              "type": "integer",
-              "minimum": 1,
-              "default": 200,
-              "deprecated": true,
-              "x-entity": {
-                "type": "uint [> 0]",
-                "deprecated": "removed in 1.6+, use `num_energy_bins` instead"
               }
             },
             "num_energy_bins": {

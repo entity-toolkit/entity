@@ -12,8 +12,8 @@
  * and return a number between 0 and 1 that represents the spatial distribution
  */
 
-#ifndef ARCHETYPES_SPATIAL_DIST_HPP
-#define ARCHETYPES_SPATIAL_DIST_HPP
+#ifndef ARCHETYPES_SPATIAL_DIST_H
+#define ARCHETYPES_SPATIAL_DIST_H
 
 #include "global.h"
 
@@ -126,4 +126,4 @@ namespace arch::spatial_dist {
 
 } // namespace arch::spatial_dist
 
-#endif // ARCHETYPES_SPATIAL_DIST_HPP
+#endif // ARCHETYPES_SPATIAL_DIST_H

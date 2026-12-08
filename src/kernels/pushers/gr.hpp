@@ -907,4 +907,4 @@ namespace kernel::gr {
 #undef from_Xi_to_i_di
 #undef from_Xi_to_i
 
-#endif // KERNELS_PARTICLE_PUSHER_GR_HPP
+#endif // KERNELS_PUSHERS_GR_HPP

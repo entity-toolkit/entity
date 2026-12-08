@@ -12,6 +12,7 @@
  * The behavior of this function is determined with the
  * PrepareOutput:: flags, which can be chained together to
  * perform multiple operations.
+ *
  * @example
  * PrepareOutput::InterpToCellCenterFromEdges | PrepareOutput::ConvertToHat
  * will both interpolate the fields to the cell center and convert them

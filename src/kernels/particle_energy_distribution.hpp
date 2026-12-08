@@ -1,5 +1,5 @@
 /**
- * @file kernels/particle_moments.hpp
+ * @file kernels/particle_energy_distribution.hpp
  * @brief Kernels for computing particle distribution functions
  * @implements
  *   - kernel::EnergyBinning

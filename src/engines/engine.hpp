@@ -10,8 +10,8 @@
  *   - OUTPUT_ENABLED
  */
 
-#ifndef ENGINES_ENGINE_H
-#define ENGINES_ENGINE_H
+#ifndef ENGINES_ENGINE_HPP
+#define ENGINES_ENGINE_HPP
 
 #include "enums.h"
 #include "global.h"
@@ -414,4 +414,4 @@ namespace ntt {
 
 } // namespace ntt
 
-#endif // ENGINES_ENGINE_H
+#endif // ENGINES_ENGINE_HPP

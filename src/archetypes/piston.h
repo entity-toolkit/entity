@@ -169,4 +169,4 @@ namespace arch {
 #undef from_Xi_to_i
 #undef i_di_to_Xi
 
-#endif // ARCHETYPES_UTILS_H
+#endif // ARCHETYPES_PISTON_H

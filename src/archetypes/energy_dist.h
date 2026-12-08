@@ -9,8 +9,8 @@
  *   - arch::energy_dist::
  */
 
-#ifndef ARCHETYPES_ENERGY_DIST_HPP
-#define ARCHETYPES_ENERGY_DIST_HPP
+#ifndef ARCHETYPES_ENERGY_DIST_H
+#define ARCHETYPES_ENERGY_DIST_H
 
 #include "enums.h"
 #include "global.h"
@@ -295,4 +295,4 @@ namespace arch::energy_dist {
 
 } // namespace arch::energy_dist
 
-#endif // ARCHETYPES_ENERGY_DIST_HPP
+#endif // ARCHETYPES_ENERGY_DIST_H

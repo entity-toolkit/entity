@@ -1,3 +1,12 @@
+/**
+ * @file kernels/moments/deposit.hpp
+ * @brief Deposit moments from particle species to buffers
+ * @implements
+ *   - DepositMoment<> -> void
+ * @namespaces:
+ *   - ntt::
+ */
+
 #ifndef KERNELS_MOMENTS_DEPOSIT_HPP
 #define KERNELS_MOMENTS_DEPOSIT_HPP
 

@@ -21,9 +21,12 @@
 #include "global.h"
 
 #include "arch/directions.h"
+#include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
 #include "traits/pgen.h"
+#include "utils/error.h"
 #include "utils/numeric.h"
+#include "utils/param_container.h"
 
 #include "engines/srpic/utils.h"
 #include "framework/domain/domain.h"
@@ -31,6 +34,10 @@
 #include "kernels/fields_bcs.hpp"
 
 #include "engines/engine.hpp"
+
+#include <cstddef>
+#include <utility>
+#include <vector>
 
 namespace ntt {
   namespace srpic {

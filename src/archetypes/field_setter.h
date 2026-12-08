@@ -19,8 +19,8 @@
  * conversion to contravariant basis.
  */
 
-#ifndef ARCHETYPES_FIELD_SETTER_HPP
-#define ARCHETYPES_FIELD_SETTER_HPP
+#ifndef ARCHETYPES_FIELD_SETTER_H
+#define ARCHETYPES_FIELD_SETTER_H
 
 #include "enums.h"
 #include "global.h"
@@ -821,4 +821,4 @@ namespace arch {
 
 } // namespace arch
 
-#endif // ARCHETYPES_FIELD_SETTER_HPP
+#endif // ARCHETYPES_FIELD_SETTER_H

@@ -7,7 +7,7 @@
  *   - dir::map_t
  *   - dir::dirs_t
  * @namespaces:
- *   - dir::Directions
+ *   - dir::
  * @note
  * dir::Directions<D>::all contains all possible directions in D
  * dimensions with increments in each direction

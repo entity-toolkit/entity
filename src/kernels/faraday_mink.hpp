@@ -4,7 +4,7 @@
  * @implements
  *   - kernel::mink::Faraday_kernel<>
  * @namespaces:
- *   - kernel::mink
+ *   - kernel::mink::
  */
 
 #ifndef KERNELS_FARADAY_MINK_HPP

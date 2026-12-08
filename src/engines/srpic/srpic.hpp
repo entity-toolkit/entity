@@ -3,8 +3,6 @@
  * @brief Simulation engine class which specializes on SRPIC
  * @implements
  *   - ntt::SRPICEngine<> : ntt::Engine<>
- * @cpp:
- *   - srpic.cpp
  * @namespaces:
  *   - ntt::
  */

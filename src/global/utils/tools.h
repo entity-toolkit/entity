@@ -13,8 +13,8 @@
  *   - tools::
  */
 
-#ifndef UTILS_TOOLS_H
-#define UTILS_TOOLS_H
+#ifndef GLOBAL_UTILS_TOOLS_H
+#define GLOBAL_UTILS_TOOLS_H
 
 #include "global.h"
 
@@ -352,4 +352,4 @@ namespace tools {
 
 } // namespace tools
 
-#endif // UTILS_TOOLS_H
+#endif // GLOBAL_UTILS_TOOLS_H

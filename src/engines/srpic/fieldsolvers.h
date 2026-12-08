@@ -15,6 +15,7 @@
 #include "enums.h"
 #include "global.h"
 
+#include "traits/metric.h"
 #include "traits/pgen.h"
 #include "utils/log.h"
 #include "utils/numeric.h"
@@ -29,6 +30,8 @@
 #include "kernels/faraday_sr.hpp"
 
 #include "engines/engine.hpp"
+
+#include <vector>
 
 namespace ntt {
   namespace srpic {
