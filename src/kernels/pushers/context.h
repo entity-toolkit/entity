@@ -20,6 +20,7 @@
 #include "enums.h"
 #include "global.h"
 
+#include "utils/error.h"
 #include "utils/numeric.h"
 
 namespace kernel {

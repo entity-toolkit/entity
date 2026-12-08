@@ -22,11 +22,14 @@
 #include <Kokkos_Sort.hpp>
 #include <Kokkos_StdAlgorithms.hpp>
 
-#include <algorithm>
-#include <cstddef>
 #include <string>
 #include <utility>
 #include <vector>
+
+#if defined(TILED_DEPOSIT)
+  #include <algorithm>
+  #include <cstddef>
+#endif
 
 namespace ntt {
 

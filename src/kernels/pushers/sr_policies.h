@@ -19,6 +19,7 @@
 #include "traits/pgen.h"
 #include "traits/policies.h"
 #include "utils/comparators.h"
+#include "utils/error.h"
 #include "utils/param_container.h"
 
 #include "archetypes/emission/compton.h"
