@@ -35,10 +35,10 @@ namespace ntt {
   void ComputeMoments(const SimulationParams& params,
                       const Mesh<M>&          mesh,
                       const std::vector<Particles<M::Dim, M::CoordType>>& prtl_species,
-                      const std::vector<spidx_t>& species,
+                      const std::vector<spidx_t>&      species,
                       const std::vector<std::uint8_t>& components,
-                      ndfield_t<M::Dim, 6>&       buffer,
-                      idx_t                       buff_idx) {
+                      ndfield_t<M::Dim, 6>&            buffer,
+                      idx_t                            buff_idx) {
     std::vector<spidx_t> specs = species;
     if (specs.empty()) {
       // if no species specified, take all massive species
@@ -258,7 +258,7 @@ namespace ntt {
     for (auto& fld : g_writer.fieldWriters()) {
       Kokkos::deep_copy(local_domain->fields.bckp, ZERO);
       std::vector<std::string> names;
-      std::vector<std::size_t>      addresses;
+      std::vector<std::size_t> addresses;
       if (fld.comp.empty() || fld.comp.size() == 1) { // scalar
         names.push_back(fld.name());
         addresses.push_back(0);

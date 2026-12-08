@@ -254,26 +254,26 @@ namespace ntt {
     [[nodiscard]]
     auto memory_footprint() const -> std::size_t {
       std::size_t footprint  = 0;
-      footprint        += sizeof(int) * i1.extent(0);
-      footprint        += sizeof(int) * i2.extent(0);
-      footprint        += sizeof(int) * i3.extent(0);
-      footprint        += sizeof(prtldx_t) * dx1.extent(0);
-      footprint        += sizeof(prtldx_t) * dx2.extent(0);
-      footprint        += sizeof(prtldx_t) * dx3.extent(0);
-      footprint        += sizeof(real_t) * ux1.extent(0);
-      footprint        += sizeof(real_t) * ux2.extent(0);
-      footprint        += sizeof(real_t) * ux3.extent(0);
-      footprint        += sizeof(real_t) * weight.extent(0);
-      footprint        += sizeof(int) * i1_prev.extent(0);
-      footprint        += sizeof(int) * i2_prev.extent(0);
-      footprint        += sizeof(int) * i3_prev.extent(0);
-      footprint        += sizeof(prtldx_t) * dx1_prev.extent(0);
-      footprint        += sizeof(prtldx_t) * dx2_prev.extent(0);
-      footprint        += sizeof(prtldx_t) * dx3_prev.extent(0);
-      footprint        += sizeof(short) * tag.extent(0);
-      footprint        += sizeof(real_t) * pld_r.extent(0) * pld_r.extent(1);
-      footprint        += sizeof(npart_t) * pld_i.extent(0) * pld_i.extent(1);
-      footprint        += sizeof(real_t) * phi.extent(0);
+      footprint             += sizeof(int) * i1.extent(0);
+      footprint             += sizeof(int) * i2.extent(0);
+      footprint             += sizeof(int) * i3.extent(0);
+      footprint             += sizeof(prtldx_t) * dx1.extent(0);
+      footprint             += sizeof(prtldx_t) * dx2.extent(0);
+      footprint             += sizeof(prtldx_t) * dx3.extent(0);
+      footprint             += sizeof(real_t) * ux1.extent(0);
+      footprint             += sizeof(real_t) * ux2.extent(0);
+      footprint             += sizeof(real_t) * ux3.extent(0);
+      footprint             += sizeof(real_t) * weight.extent(0);
+      footprint             += sizeof(int) * i1_prev.extent(0);
+      footprint             += sizeof(int) * i2_prev.extent(0);
+      footprint             += sizeof(int) * i3_prev.extent(0);
+      footprint             += sizeof(prtldx_t) * dx1_prev.extent(0);
+      footprint             += sizeof(prtldx_t) * dx2_prev.extent(0);
+      footprint             += sizeof(prtldx_t) * dx3_prev.extent(0);
+      footprint             += sizeof(short) * tag.extent(0);
+      footprint += sizeof(real_t) * pld_r.extent(0) * pld_r.extent(1);
+      footprint += sizeof(npart_t) * pld_i.extent(0) * pld_i.extent(1);
+      footprint += sizeof(real_t) * phi.extent(0);
       return footprint;
     }
 

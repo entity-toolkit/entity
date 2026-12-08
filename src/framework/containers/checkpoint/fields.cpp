@@ -1,9 +1,10 @@
+#include "framework/containers/fields.h"
+
 #include "enums.h"
 #include "global.h"
 
 #include "utils/log.h"
 
-#include "framework/containers/fields.h"
 #include "output/utils/readers.h"
 #include "output/utils/writers.h"
 

@@ -59,7 +59,7 @@ void testGInverse(const std::vector<ncells_t>&         res,
                   const std::map<std::string, real_t>& params) {
   static_assert(M::Dim == 2, "Dim != 2");
 
-  M                       metric(res, ext, params);
+  M                            metric(res, ext, params);
   tuple_t<std::size_t, M::Dim> res_tup;
   std::size_t                  npts = 1;
   for (auto d = 0; d < M::Dim; ++d) {
@@ -143,7 +143,7 @@ void testGSpatial(const std::vector<ncells_t>&         res,
                   const std::map<std::string, real_t>& params) {
   static_assert(M::Dim == 2, "Dim != 2");
 
-  M                       metric(res, ext, params);
+  M                            metric(res, ext, params);
   tuple_t<std::size_t, M::Dim> res_tup;
   std::size_t                  npts = 1;
   for (auto d = 0; d < M::Dim; ++d) {
@@ -188,7 +188,7 @@ void testG00Analytical(const std::vector<ncells_t>&         res,
                        const std::map<std::string, real_t>& params) {
   static_assert(M::Dim == 2, "Dim != 2");
 
-  M                       metric(res, ext, params);
+  M                            metric(res, ext, params);
   tuple_t<std::size_t, M::Dim> res_tup;
   std::size_t                  npts = 1;
   for (auto d = 0; d < M::Dim; ++d) {
@@ -243,7 +243,7 @@ void testU0(const std::vector<ncells_t>&         res,
             const std::map<std::string, real_t>& params) {
   static_assert(M::Dim == 2, "Dim != 2");
 
-  M                       metric(res, ext, params);
+  M                            metric(res, ext, params);
   tuple_t<std::size_t, M::Dim> res_tup;
   std::size_t                  npts = 1;
   for (auto d = 0; d < M::Dim; ++d) {
@@ -332,7 +332,7 @@ void testTransform4d(const std::vector<ncells_t>&         res,
                      const std::map<std::string, real_t>& params) {
   static_assert(M::Dim == 2, "Dim != 2");
 
-  M                       metric(res, ext, params);
+  M                            metric(res, ext, params);
   tuple_t<std::size_t, M::Dim> res_tup;
   std::size_t                  npts = 1;
   for (auto d = 0; d < M::Dim; ++d) {

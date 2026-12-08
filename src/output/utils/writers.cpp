@@ -62,9 +62,10 @@ namespace out {
 
     auto data_h = Kokkos::create_mirror_view(data);
     Kokkos::deep_copy(data_h, data);
-    auto data_sub = Kokkos::subview(data_h,
-                                    slice,
-                                    std::pair<std::size_t, std::size_t>(0, dim2_size));
+    auto data_sub = Kokkos::subview(
+      data_h,
+      slice,
+      std::pair<std::size_t, std::size_t>(0, dim2_size));
     if (!data_sub.span_is_contiguous()) {
       const Kokkos::View<T**, Kokkos::LayoutLeft, Kokkos::HostSpace>
         data_contig_h { "data_contig_h", local_size, dim2_size };

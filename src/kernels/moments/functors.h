@@ -155,7 +155,7 @@ namespace kernel::moments {
 
   struct Nppc : public MomentFunctorBase {
     static constexpr std::uint8_t N         = 1;
-    static constexpr bool    normalize = false;
+    static constexpr bool         normalize = false;
     using MomentFunctorBase::MomentFunctorBase;
 
     Inline void operator()(prtlidx_t /* p */, list_t<real_t, N>& out) const {
@@ -165,14 +165,15 @@ namespace kernel::moments {
 
   template <SimEngine::type S, MetricClass M, std::uint8_t NC>
   struct StressEnergy : public MomentFunctorBase {
-    M                                                 metric;
+    M                                                           metric;
     Kokkos::Array<Kokkos::pair<std::uint8_t, std::uint8_t>, NC> comps;
-    static constexpr std::uint8_t                          N = NC;
+    static constexpr std::uint8_t                               N = NC;
 
     template <ParticleClass P>
-    StressEnergy(const P& particles,
-                 const M& metric,
-                 const Kokkos::Array<Kokkos::pair<std::uint8_t, std::uint8_t>, NC>& comps)
+    StressEnergy(
+      const P& particles,
+      const M& metric,
+      const Kokkos::Array<Kokkos::pair<std::uint8_t, std::uint8_t>, NC>& comps)
       : MomentFunctorBase { particles }
       , metric { metric }
       , comps { comps } {}

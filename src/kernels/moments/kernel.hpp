@@ -71,7 +71,7 @@ namespace kernel::moments {
   struct DepositOptions {
     real_t                  inv_n0 { ONE };
     bool                    use_weights { false };
-    std::uint8_t                 smoothing_order { 0u };
+    std::uint8_t            smoothing_order { 0u };
     OutputSmoothingTypeFlag smoothing_method { OutputSmoothingType::NONE };
   };
 
@@ -97,7 +97,7 @@ namespace kernel::moments {
   class Deposit_kernel {
     static_assert(MF::N <= N, "Buffer has fewer components than the moment");
 
-    static constexpr auto     D             = M::Dim;
+    static constexpr auto          D             = M::Dim;
     static constexpr std::uint32_t MaxStencil    = 2u * N_GHOSTS + 1u;
     static constexpr std::uint8_t  MaxShapeOrder = 11u;
 
@@ -111,7 +111,7 @@ namespace kernel::moments {
     const real_t                      inv_n0;
     const bool                        use_weights;
     const OutputSmoothingTypeFlag     smoothing_method;
-    const std::uint8_t                     smoothing_order;
+    const std::uint8_t                smoothing_order;
     // the shape function covers the cells [-window, window] around the particle
     const int                         window;
     const int                         ni2;

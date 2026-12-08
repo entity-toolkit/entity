@@ -131,8 +131,9 @@ namespace ntt {
   #define SHAPE_ORDER 0
   inline constexpr std::uint32_t N_GHOSTS = 2;
 #else  // SHAPE_ORDER
-  inline constexpr std::uint32_t N_GHOSTS = static_cast<std::uint32_t>((SHAPE_ORDER + 1) / 2) +
-                                       1;
+  inline constexpr std::uint32_t N_GHOSTS = static_cast<std::uint32_t>(
+                                              (SHAPE_ORDER + 1) / 2) +
+                                            1;
 #endif // SHAPE_ORDER
 
 // Coordinate shift to account for ghost cells

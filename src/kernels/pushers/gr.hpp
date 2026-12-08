@@ -171,7 +171,8 @@ namespace kernel::gr {
     /**
      * @brief EM pusher (Boris) substep.
      * @param alpha_xp lapse function at the particle position.
-     * @param h11_xp h^11(xp) (contravariant); h13_xp, h22_xp, h33_xp = h_13(xp), h_22(xp), h_33(xp) (covariant).
+     * @param h11_xp h^11(xp) (contravariant); h13_xp, h22_xp, h33_xp =
+     * h_13(xp), h_22(xp), h_33(xp) (covariant).
      * @param vp covariant velocity of the particle.
      * @param Dp_hat hatted electric field at the particle position.
      * @param Bp_hat hatted magnetic field at the particle position.
@@ -190,9 +191,9 @@ namespace kernel::gr {
       vec_t<Dim::_3D> B0 { Bp_hat[0], Bp_hat[1], Bp_hat[2] };
       vec_t<Dim::_3D> vp_hat { ZERO }, vp_upd_hat { ZERO };
       // == transform<Idx::D, Idx::T>(xp, vp, vp_upd_hat)
-      const real_t A0 { math::sqrt(h11_xp) };
-      const real_t sqrt_h22_xp { math::sqrt(h22_xp) };
-      const real_t sqrt_h33_xp { math::sqrt(h33_xp) };
+      const real_t    A0 { math::sqrt(h11_xp) };
+      const real_t    sqrt_h22_xp { math::sqrt(h22_xp) };
+      const real_t    sqrt_h33_xp { math::sqrt(h33_xp) };
       vp_upd_hat[0] = vp[0] * A0 - vp[2] * A0 * h13_xp / h33_xp;
       vp_upd_hat[1] = vp[1] / sqrt_h22_xp;
       vp_upd_hat[2] = vp[2] / sqrt_h33_xp;
@@ -325,21 +326,19 @@ namespace kernel::gr {
 
         // find updated velocity
         vp_upd[0] = vp[0] +
-                    ctx.dt * (-alpha_xp * u0 * dr_alpha_xp +
-                              vp_mid[0] * dr_beta1_xp -
-                              (HALF / u0) *
-                                (dr_h11_xp * SQR(vp_mid[0]) +
-                                 dr_h22_xp * SQR(vp_mid[1]) +
-                                 dr_h33_xp * SQR(vp_mid[2]) +
-                                 TWO * dr_h13_xp * vp_mid[0] * vp_mid[2]));
+                    ctx.dt *
+                      (-alpha_xp * u0 * dr_alpha_xp + vp_mid[0] * dr_beta1_xp -
+                       (HALF / u0) * (dr_h11_xp * SQR(vp_mid[0]) +
+                                      dr_h22_xp * SQR(vp_mid[1]) +
+                                      dr_h33_xp * SQR(vp_mid[2]) +
+                                      TWO * dr_h13_xp * vp_mid[0] * vp_mid[2]));
         vp_upd[1] = vp[1] +
-                    ctx.dt * (-alpha_xp * u0 * dt_alpha_xp +
-                              vp_mid[0] * dt_beta1_xp -
-                              (HALF / u0) *
-                                (dt_h11_xp * SQR(vp_mid[0]) +
-                                 dt_h22_xp * SQR(vp_mid[1]) +
-                                 dt_h33_xp * SQR(vp_mid[2]) +
-                                 TWO * dt_h13_xp * vp_mid[0] * vp_mid[2]));
+                    ctx.dt *
+                      (-alpha_xp * u0 * dt_alpha_xp + vp_mid[0] * dt_beta1_xp -
+                       (HALF / u0) * (dt_h11_xp * SQR(vp_mid[0]) +
+                                      dt_h22_xp * SQR(vp_mid[1]) +
+                                      dt_h33_xp * SQR(vp_mid[2]) +
+                                      TWO * dt_h13_xp * vp_mid[0] * vp_mid[2]));
       }
     } else if constexpr (D == Dim::_3D) {
       raise::KernelNotImplementedError(HERE);

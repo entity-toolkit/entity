@@ -65,24 +65,24 @@ namespace out {
         for (int i { 0 }; i < 3; ++i) {
           if (c2 < 0) {
             if (c2 == c1) {
-              comps_ints.push_back(
-                { static_cast<std::uint8_t>(i + 1), static_cast<std::uint8_t>(i + 1) });
+              comps_ints.push_back({ static_cast<std::uint8_t>(i + 1),
+                                     static_cast<std::uint8_t>(i + 1) });
             } else {
               for (int j { i }; j < 3; ++j) {
-                comps_ints.push_back(
-                  { static_cast<std::uint8_t>(i + 1), static_cast<std::uint8_t>(j + 1) });
+                comps_ints.push_back({ static_cast<std::uint8_t>(i + 1),
+                                       static_cast<std::uint8_t>(j + 1) });
               }
             }
           } else {
-            comps_ints.push_back(
-              { static_cast<std::uint8_t>(i + 1), static_cast<std::uint8_t>(c2) });
+            comps_ints.push_back({ static_cast<std::uint8_t>(i + 1),
+                                   static_cast<std::uint8_t>(c2) });
           }
         }
       } else {
         if (c2 < 0) {
           for (int j { 0 }; j < 3; ++j) {
-            comps_ints.push_back(
-              { static_cast<std::uint8_t>(c1), static_cast<std::uint8_t>(j + 1) });
+            comps_ints.push_back({ static_cast<std::uint8_t>(c1),
+                                   static_cast<std::uint8_t>(j + 1) });
           }
         } else {
           comps_ints.push_back(

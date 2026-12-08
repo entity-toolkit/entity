@@ -74,7 +74,7 @@ namespace kernel {
                     (F == FldsID::Nppc) || (F == FldsID::T) || (F == FldsID::V),
                   "Invalid field ID");
 
-    const std::uint8_t           c1, c2;
+    const std::uint8_t      c1, c2;
     scatter_ndfield_t<D, N> Buff;
     const idx_t             buff_idx;
     const ParticleArrays    particles;
@@ -85,8 +85,8 @@ namespace kernel {
     const int               ni2;
     const real_t            inv_n0;
 
-    const std::uint8_t                 order;
-    const std::uint8_t                 window;
+    const std::uint8_t            order;
+    const std::uint8_t            window;
     const OutputSmoothingTypeFlag smoothing;
 
     const real_t contrib;
@@ -94,7 +94,7 @@ namespace kernel {
 
   public:
     ParticleMoments_kernel(
-      const std::vector<std::uint8_t>&            components,
+      const std::vector<std::uint8_t>&       components,
       const scatter_ndfield_t<D, N>&         scatter_buff,
       idx_t                                  buff_idx,
       const Particles<M::Dim, M::CoordType>& particles,
@@ -103,10 +103,11 @@ namespace kernel {
       const boundaries_t<FldsBC>&            boundaries,
       ncells_t                               ni2,
       real_t                                 inv_n0,
-      std::uint8_t                                order = 0u,
+      std::uint8_t                           order = 0u,
       OutputSmoothingTypeFlag smoothing = OutputSmoothingType::SPLINE)
       : c1 { not components.empty() ? components[0] : static_cast<std::uint8_t>(0) }
-      , c2 { (components.size() == 2) ? components[1] : static_cast<std::uint8_t>(0) }
+      , c2 { (components.size() == 2) ? components[1]
+                                      : static_cast<std::uint8_t>(0) }
       , Buff { scatter_buff }
       , buff_idx { buff_idx }
       , particles { static_cast<const ParticleArrays&>(particles) }
@@ -118,7 +119,8 @@ namespace kernel {
       , inv_n0 { inv_n0 }
       , order { order }
       , smoothing { smoothing }
-      , window { static_cast<std::uint8_t>(math::ceil(static_cast<float>(order) / 2.0f)) }
+      , window { static_cast<std::uint8_t>(
+          math::ceil(static_cast<float>(order) / 2.0f)) }
       , contrib { get_contrib<F>(mass, charge) } {
       raise::ErrorIf(buff_idx >= N, "Invalid buffer index", HERE);
       raise::ErrorIf(window > N_GHOSTS, "Window size too large", HERE);
@@ -439,15 +441,15 @@ namespace kernel {
   class NormalizeVectorByRho_kernel {
     const ndfield_t<D, N> Rho;
     ndfield_t<D, N>       Vector;
-    const std::uint8_t         c_rho, c_v1, c_v2, c_v3;
+    const std::uint8_t    c_rho, c_v1, c_v2, c_v3;
 
   public:
     NormalizeVectorByRho_kernel(const ndfield_t<D, N>& rho,
                                 const ndfield_t<D, N>& vector,
-                                std::uint8_t                crho,
-                                std::uint8_t                cv1,
-                                std::uint8_t                cv2,
-                                std::uint8_t                cv3)
+                                std::uint8_t           crho,
+                                std::uint8_t           cv1,
+                                std::uint8_t           cv2,
+                                std::uint8_t           cv3)
       : Rho { rho }
       , Vector { vector }
       , c_rho { crho }
@@ -512,18 +514,18 @@ namespace kernel {
   class Normalize4VelocityByNorm_kernel {
     // Normalizes 4-momentum flux to Eckart frame velocity
     // V^μ = N^μ / sqrt(-N_ν N^ν)
-    const ndfield_t<D, N> Flux;           // momentum flux N^μ
-    ndfield_t<D, N>       Vector;         // Eckart 4-velocity
+    const ndfield_t<D, N> Flux;                // momentum flux N^μ
+    ndfield_t<D, N>       Vector;              // Eckart 4-velocity
     const std::uint8_t c_u0, c_u1, c_u2, c_u3; // 4-velocity component indices
-    const M       metric;
+    const M            metric;
 
   public:
     Normalize4VelocityByNorm_kernel(const ndfield_t<D, N>& flux,
                                     const ndfield_t<D, N>& vector,
-                                    std::uint8_t                cu0,
-                                    std::uint8_t                cu1,
-                                    std::uint8_t                cu2,
-                                    std::uint8_t                cu3,
+                                    std::uint8_t           cu0,
+                                    std::uint8_t           cu1,
+                                    std::uint8_t           cu2,
+                                    std::uint8_t           cu3,
                                     const M&               metric)
       : Flux { flux }
       , Vector { vector }
@@ -672,15 +674,15 @@ namespace kernel {
   class Transform4VelocitySpatialToPhysical_kernel {
     // Transforms spatial components of 4-velocity from coordinate to physical
     // basis u^0 (Gamma/alpha) remains unchanged as it's unitless
-    ndfield_t<D, N> Vector;
-    const std::uint8_t   c_u1, c_u2, c_u3;
-    const M         metric;
+    ndfield_t<D, N>    Vector;
+    const std::uint8_t c_u1, c_u2, c_u3;
+    const M            metric;
 
   public:
     Transform4VelocitySpatialToPhysical_kernel(ndfield_t<D, N>& vector,
-                                               std::uint8_t          cu1,
-                                               std::uint8_t          cu2,
-                                               std::uint8_t          cu3,
+                                               std::uint8_t     cu1,
+                                               std::uint8_t     cu2,
+                                               std::uint8_t     cu3,
                                                const M&         metric)
       : Vector { vector }
       , c_u1 { cu1 }

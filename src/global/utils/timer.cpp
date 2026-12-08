@@ -140,7 +140,7 @@ namespace timer {
                                             "Output",
                                             "Render",
                                             "Checkpoint" };
-    const auto stats = gather(extras, npart, ncells);
+    const auto                     stats = gather(extras, npart, ncells);
     if (stats.empty()) {
       return "";
     }
