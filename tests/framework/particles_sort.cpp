@@ -13,7 +13,9 @@
 auto main(int argc, char* argv[]) -> int {
   ntt::GlobalInitialize(argc, argv);
   try {
-    {
+    // capacity 100: the sort gathers 59 particles from 66 through a separate
+    // scratch; 200: through the unused capacity behind the particles
+    for (const npart_t capacity : { 100u, 200u }) {
       // 2D
       auto grid = ntt::Grid<Dim::_2D> {
         {           10u,             30u },
@@ -24,7 +26,7 @@ auto main(int argc, char* argv[]) -> int {
         "test",
         1.0f,
         1.0f,
-        100u,
+        capacity,
         0u,
         0u,
         ntt::ParticlePusher::BORIS,
@@ -201,7 +203,7 @@ auto main(int argc, char* argv[]) -> int {
                      "wrong number of alive particles after sort",
                      HERE);
     }
-    {
+    for (const npart_t capacity : { 100u, 200u }) {
       // 3D
       auto grid = ntt::Grid<Dim::_3D> {
         {            6u,            7u,            8u },
@@ -212,7 +214,7 @@ auto main(int argc, char* argv[]) -> int {
         "test",
         1.0f,
         1.0f,
-        100u,
+        capacity,
         0u,
         0u,
         ntt::ParticlePusher::BORIS,

@@ -530,9 +530,13 @@ namespace ntt {
     /**
      * @brief The permutation of the particle SoA members in two passes over
      *        the first `n` particles: BACK = false gathers every member
-     *        through `perm` into its scratch, BACK = true copies the scratch
-     *        back into the members (each member keeps its storage). The
-     *        *_prev arrays are not permuted; phi only in 2D non-Cartesian.
+     *        through `perm` into its scratch at [off, off + n), BACK = true
+     *        copies the scratch back into the members (each member keeps its
+     *        storage). The scratch of a member is either a separate buffer
+     *        (off = 0) or the member itself (off = the particle count, so the
+     *        gather writes into the unused capacity behind the particles,
+     *        which the sources [0, off) do not overlap). The *_prev arrays
+     *        are not permuted; phi only in 2D non-Cartesian.
      */
     template <Dimension D, Coord::type C, bool BACK>
     struct PermuteSoA_kernel {
@@ -545,62 +549,64 @@ namespace ntt {
       array_t<npart_t**> spi;
       prtl_perm_t        perm;
       npart_t            npr, npi;
+      npart_t            off { 0u };
 
       Inline void operator()(const npart_t p) const {
+        const npart_t s = off + p;
         if constexpr (BACK) {
           if constexpr (D == Dim::_1D or D == Dim::_2D or D == Dim::_3D) {
-            a.i1(p)  = si[0](p);
-            a.dx1(p) = sdx[0](p);
+            a.i1(p)  = si[0](s);
+            a.dx1(p) = sdx[0](s);
           }
           if constexpr (D == Dim::_2D or D == Dim::_3D) {
-            a.i2(p)  = si[1](p);
-            a.dx2(p) = sdx[1](p);
+            a.i2(p)  = si[1](s);
+            a.dx2(p) = sdx[1](s);
           }
           if constexpr (D == Dim::_3D) {
-            a.i3(p)  = si[2](p);
-            a.dx3(p) = sdx[2](p);
+            a.i3(p)  = si[2](s);
+            a.dx3(p) = sdx[2](s);
           }
-          a.ux1(p)    = su[0](p);
-          a.ux2(p)    = su[1](p);
-          a.ux3(p)    = su[2](p);
-          a.weight(p) = su[3](p);
+          a.ux1(p)    = su[0](s);
+          a.ux2(p)    = su[1](s);
+          a.ux3(p)    = su[2](s);
+          a.weight(p) = su[3](s);
           if constexpr (D == Dim::_2D and C != Coord::Cartesian) {
-            a.phi(p) = su[4](p);
+            a.phi(p) = su[4](s);
           }
-          a.tag(p) = stag(p);
+          a.tag(p) = stag(s);
           for (npart_t l = 0; l < npr; ++l) {
-            a.pld_r(p, l) = spr(p, l);
+            a.pld_r(p, l) = spr(s, l);
           }
           for (npart_t l = 0; l < npi; ++l) {
-            a.pld_i(p, l) = spi(p, l);
+            a.pld_i(p, l) = spi(s, l);
           }
         } else {
           const npart_t q = perm(p);
           if constexpr (D == Dim::_1D or D == Dim::_2D or D == Dim::_3D) {
-            si[0](p)  = a.i1(q);
-            sdx[0](p) = a.dx1(q);
+            si[0](s)  = a.i1(q);
+            sdx[0](s) = a.dx1(q);
           }
           if constexpr (D == Dim::_2D or D == Dim::_3D) {
-            si[1](p)  = a.i2(q);
-            sdx[1](p) = a.dx2(q);
+            si[1](s)  = a.i2(q);
+            sdx[1](s) = a.dx2(q);
           }
           if constexpr (D == Dim::_3D) {
-            si[2](p)  = a.i3(q);
-            sdx[2](p) = a.dx3(q);
+            si[2](s)  = a.i3(q);
+            sdx[2](s) = a.dx3(q);
           }
-          su[0](p) = a.ux1(q);
-          su[1](p) = a.ux2(q);
-          su[2](p) = a.ux3(q);
-          su[3](p) = a.weight(q);
+          su[0](s) = a.ux1(q);
+          su[1](s) = a.ux2(q);
+          su[2](s) = a.ux3(q);
+          su[3](s) = a.weight(q);
           if constexpr (D == Dim::_2D and C != Coord::Cartesian) {
-            su[4](p) = a.phi(q);
+            su[4](s) = a.phi(q);
           }
-          stag(p) = a.tag(q);
+          stag(s) = a.tag(q);
           for (npart_t l = 0; l < npr; ++l) {
-            spr(p, l) = a.pld_r(q, l);
+            spr(s, l) = a.pld_r(q, l);
           }
           for (npart_t l = 0; l < npi; ++l) {
-            spi(p, l) = a.pld_i(q, l);
+            spi(s, l) = a.pld_i(q, l);
           }
         }
       }
@@ -632,41 +638,103 @@ namespace ntt {
     // Permuting prev would therefore reorder data that is overwritten
     // before it is ever observed.
     //
-    // Every permuted member has its own persistent, grow-only scratch
-    // (`reserve_scratch_*` reallocates only when the live count outgrows the
-    // capacity), so one kernel gathers all members and one copies them back,
-    // queued asynchronously on the default (in-order) execution space; the
-    // caller fences once at the end of the sort.
-    const auto npr = static_cast<npart_t>(npld_r());
-    const auto npi = static_cast<npart_t>(npld_i());
-    for (auto d { 0u }; d < static_cast<unsigned>(D); ++d) {
-      reserve_scratch_1d(m_sort_scratch_i[d], "perm_scratch_i", n);
-      reserve_scratch_1d(m_sort_scratch_dx[d], "perm_scratch_dx", n);
+    // One kernel gathers all members into their scratch and one copies them
+    // back, queued asynchronously on the default (in-order) execution space;
+    // the caller fences once at the end of the sort. The perm sources are
+    // [0, npart()). When every permuted member has room for n more values
+    // behind them (npart() + n <= its capacity), the members are their own
+    // scratch: the gather writes into [npart(), npart() + n), which holds no
+    // particles, and no extra device memory is used. Otherwise each member
+    // has its own persistent, grow-only scratch (`reserve_scratch_*`
+    // reallocates only when the live count outgrows the capacity), which the
+    // spare-capacity mode releases again.
+    const auto  npr  = static_cast<npart_t>(npld_r());
+    const auto  npi  = static_cast<npart_t>(npld_i());
+    const auto  nu   = (D == Dim::_2D and C != Coord::Cartesian) ? 5u : 4u;
+    const auto  from = npart();
+    std::size_t cap  = std::min({ i1.extent(0),
+                                  dx1.extent(0),
+                                  ux1.extent(0),
+                                  ux2.extent(0),
+                                  ux3.extent(0),
+                                  weight.extent(0),
+                                  tag.extent(0) });
+    if constexpr (D == Dim::_2D or D == Dim::_3D) {
+      cap = std::min({ cap, i2.extent(0), dx2.extent(0) });
     }
-    const auto nu = (D == Dim::_2D and C != Coord::Cartesian) ? 5u : 4u;
-    for (auto k { 0u }; k < nu; ++k) {
-      reserve_scratch_1d(m_sort_scratch_u[k], "perm_scratch_u", n);
+    if constexpr (D == Dim::_3D) {
+      cap = std::min({ cap, i3.extent(0), dx3.extent(0) });
     }
-    reserve_scratch_1d(m_sort_scratch_tag, "perm_scratch_tag", n);
+    if constexpr (D == Dim::_2D and C != Coord::Cartesian) {
+      cap = std::min(cap, phi.extent(0));
+    }
     if (npr > 0u) {
-      reserve_scratch_2d(m_sort_scratch_pld_r, "perm_scratch_pld_r", n, npr);
+      cap = std::min(cap, pld_r.extent(0));
     }
     if (npi > 0u) {
-      reserve_scratch_2d(m_sort_scratch_pld_i, "perm_scratch_pld_i", n, npi);
+      cap = std::min(cap, pld_i.extent(0));
+    }
+    const bool in_place = static_cast<std::size_t>(from) + n <= cap;
+
+    if (in_place) {
+      for (auto d { 0u }; d < 3u; ++d) {
+        m_sort_scratch_i[d]  = array_t<int*> {};
+        m_sort_scratch_dx[d] = array_t<prtldx_t*> {};
+      }
+      for (auto k { 0u }; k < 5u; ++k) {
+        m_sort_scratch_u[k] = array_t<real_t*> {};
+      }
+      m_sort_scratch_tag   = array_t<short*> {};
+      m_sort_scratch_pld_r = array_t<real_t**> {};
+      m_sort_scratch_pld_i = array_t<npart_t**> {};
+    } else {
+      for (auto d { 0u }; d < static_cast<unsigned>(D); ++d) {
+        reserve_scratch_1d(m_sort_scratch_i[d], "perm_scratch_i", n);
+        reserve_scratch_1d(m_sort_scratch_dx[d], "perm_scratch_dx", n);
+      }
+      for (auto k { 0u }; k < nu; ++k) {
+        reserve_scratch_1d(m_sort_scratch_u[k], "perm_scratch_u", n);
+      }
+      reserve_scratch_1d(m_sort_scratch_tag, "perm_scratch_tag", n);
+      if (npr > 0u) {
+        reserve_scratch_2d(m_sort_scratch_pld_r, "perm_scratch_pld_r", n, npr);
+      }
+      if (npi > 0u) {
+        reserve_scratch_2d(m_sort_scratch_pld_i, "perm_scratch_pld_i", n, npi);
+      }
     }
 
     const auto fill = [&](auto& k) {
       k.a = *this;
-      for (auto d { 0u }; d < 3u; ++d) {
-        k.si[d]  = m_sort_scratch_i[d];
-        k.sdx[d] = m_sort_scratch_dx[d];
+      if (in_place) {
+        k.si[0]  = i1;
+        k.si[1]  = i2;
+        k.si[2]  = i3;
+        k.sdx[0] = dx1;
+        k.sdx[1] = dx2;
+        k.sdx[2] = dx3;
+        k.su[0]  = ux1;
+        k.su[1]  = ux2;
+        k.su[2]  = ux3;
+        k.su[3]  = weight;
+        k.su[4]  = phi;
+        k.stag   = tag;
+        k.spr    = pld_r;
+        k.spi    = pld_i;
+        k.off    = from;
+      } else {
+        for (auto d { 0u }; d < 3u; ++d) {
+          k.si[d]  = m_sort_scratch_i[d];
+          k.sdx[d] = m_sort_scratch_dx[d];
+        }
+        for (auto u { 0u }; u < 5u; ++u) {
+          k.su[u] = m_sort_scratch_u[u];
+        }
+        k.stag = m_sort_scratch_tag;
+        k.spr  = m_sort_scratch_pld_r;
+        k.spi  = m_sort_scratch_pld_i;
+        k.off  = 0u;
       }
-      for (auto u { 0u }; u < 5u; ++u) {
-        k.su[u] = m_sort_scratch_u[u];
-      }
-      k.stag = m_sort_scratch_tag;
-      k.spr  = m_sort_scratch_pld_r;
-      k.spi  = m_sort_scratch_pld_i;
       k.perm = perm;
       k.npr  = npr;
       k.npi  = npi;
