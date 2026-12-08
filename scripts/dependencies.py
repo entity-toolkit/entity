@@ -379,7 +379,28 @@ def build_script(
         "",
     ]
     if p.modules:
+        # shell functions are not inherited by this (non-interactive) bash, so
+        # `module` usually has to be re-created here: preferably straight from
+        # the command the parent shell uses (exported by Environment Modules /
+        # Lmod), otherwise from the usual system init files
         lines += [
+            "if ! type module >/dev/null 2>&1; then",
+            '  if [ -n "${MODULES_CMD:-}" ] && [ -f "$MODULES_CMD" ]; then',
+            '    module() { eval "$(tclsh "$MODULES_CMD" bash "$@")"; }',
+            '  elif [ -n "${LMOD_CMD:-}" ] && [ -x "$LMOD_CMD" ]; then',
+            '    module() { eval "$("$LMOD_CMD" bash "$@")"; }',
+            "  else",
+            "    for init in \\",
+            '      "${MODULESHOME:+$MODULESHOME/init/bash}" \\',
+            '      "${LMOD_PKG:+$LMOD_PKG/init/bash}" \\',
+            "      /etc/profile.d/modules.sh /etc/profile.d/lmod.sh \\",
+            "      /usr/share/Modules/init/bash /usr/share/lmod/lmod/init/bash; do",
+            '      if [ -n "$init" ] && [ -f "$init" ]; then',
+            '        . "$init" && break',
+            "      fi",
+            "    done",
+            "  fi",
+            "fi",
             "if ! type module >/dev/null 2>&1; then",
             "  echo 'error: the module command is not available in this shell' >&2",
             "  exit 1",
