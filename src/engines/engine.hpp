@@ -132,6 +132,7 @@ namespace ntt {
       parameters.set("time", static_cast<simtime_t>(time));
       parameters.set("tiled_deposit_team_size",
                      static_cast<std::size_t>(tiled_deposit_team_size));
+      parameters.set("use_weights", m_params.get<bool>("particles.use_weights"));
       return parameters;
     }
   };

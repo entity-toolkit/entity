@@ -68,11 +68,11 @@ namespace ntt {
                                 const M&                    local_metric,
                                 const ndfield_t<M::Dim, 3>& cur,
                                 real_t                      dt,
-                                int                         team_size_req) {
+                                int                         team_size_req,
+                                bool                        use_weights) {
       static_assert(O <= 11u, "Shape order must be <= 11");
-      constexpr unsigned short T = static_cast<unsigned short>(
-        TILED_DEPOSIT_TILE_SIZE);
-      const auto& layout = species.tile_layout();
+      constexpr unsigned short T      = TiledDepositTileSize<M::Dim>();
+      const auto&              layout = species.tile_layout();
       raise::ErrorIf(layout.ntiles_total == 0u,
                      "CallDepositKernelTiled: tile_layout has 0 tiles — call "
                      "SortSpatially before CurrentsDeposit",
@@ -82,47 +82,26 @@ namespace ntt {
                      "with ntiles_total",
                      HERE);
 
-      auto deposit_kernel =
+      // bound on a single write, used by the fixed-point tile scratch only
+      const real_t write_bound = kernel::TiledDepositFixedPoint
+                                   ? kernel::CurrentsWriteBound(species,
+                                                                species.npart(),
+                                                                species.charge(),
+                                                                dt,
+                                                                use_weights)
+                                   : ZERO;
+      auto         deposit_kernel =
         kernel::DepositCurrentsTiled_kernel<SimEngine::SRPIC, M, O, T> {
-          cur, species, local_metric,   (real_t)(species.charge()),
-          dt,  layout,  species.npart()
+          cur, species, local_metric,    (real_t)(species.charge()),
+          dt,  layout,  species.npart(), write_bound
         };
 
-      const auto scratch = Kokkos::PerTeam(
-        decltype(deposit_kernel)::scratch_bytes());
-
-      // Team (work-group) size. The default (team_size_req == 0) leaves
-      // Kokkos::AUTO, which sizes the team from the backend occupancy
-      // heuristic. A positive `algorithms.deposit.tiled_deposit_team_size`
-      // overrides it, clamped to the scratch/backend-feasible maximum so an
-      // over-large request cannot abort the launch (Kokkos errors when
-      // team_size > team_size_max). No portable subgroup rounding is applied;
-      // pick a multiple of the device subgroup width (printed per arch by
-      // ideal_tile_size.py) for the best occupancy.
-      Kokkos::TeamPolicy<> policy(static_cast<int>(layout.ntiles_total),
-                                  Kokkos::AUTO);
-      policy.set_scratch_size(0, scratch);
-      if (team_size_req > 0) {
-        const int ts_max = policy.team_size_max(deposit_kernel,
-                                                Kokkos::ParallelForTag {});
-        int       ts     = team_size_req;
-        if (ts > ts_max) {
-          raise::Warning(
-            fmt::format(
-              "algorithms.deposit.tiled_deposit_team_size = %d exceeds "
-              "the tiled-deposit maximum %d on this backend; clamping "
-              "to %d",
-              team_size_req,
-              ts_max,
-              ts_max),
-            HERE);
-          ts = ts_max;
-        }
-        policy = Kokkos::TeamPolicy<>(static_cast<int>(layout.ntiles_total), ts);
-        policy.set_scratch_size(0, scratch);
-        logger::Checkpoint(fmt::format("Tiled deposit: explicit team size %d", ts),
-                           HERE);
-      }
+      // Policy boilerplate (scratch sizing, optional explicit team size with
+      // clamping) is shared by all tiled scatters — see MakeTiledPolicy in
+      // kernels/tiled_scatter.hpp.
+      const auto policy = kernel::MakeTiledPolicy(deposit_kernel,
+                                                  layout.ntiles_total,
+                                                  team_size_req);
       Kokkos::parallel_for("CurrentsDepositTiled", policy, deposit_kernel);
 
       // Particles appended since the last sort (injection / MPI receive on a
@@ -164,6 +143,10 @@ namespace ntt {
       const auto team_size_req = static_cast<int>(
         engine_params.get<std::size_t>("tiled_deposit_team_size",
                                        std::optional<std::size_t> { 0u }));
+      // particles without weights carry weight 1 (bound of the fixed-point
+      // tile scratch, see kernel::CurrentsWriteBound)
+      const auto use_weights = engine_params.get<bool>("use_weights",
+                                                       std::optional<bool> { true });
 
       // Tiled deposit. Correctness no longer depends on the SoA being in a
       // "sorted" state at deposit time — the tiled kernel handles a stale
@@ -215,7 +198,8 @@ namespace ntt {
                                                  domain.mesh.metric,
                                                  domain.fields.cur,
                                                  dt,
-                                                 team_size_req);
+                                                 team_size_req,
+                                                 use_weights);
         }
       }
 #else

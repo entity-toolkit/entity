@@ -127,7 +127,18 @@ set(default_tiled_deposit_tile_size
     8
     CACHE INTERNAL "Default tile edge length in cells for tiled_deposit")
 
+set(default_tiled_deposit_tile_size_3d
+    0
+    CACHE INTERNAL
+          "Default 3D tile edge length for tiled_deposit (0: the common one)")
+
 set(default_tiled_deposit_drift
     1
     CACHE INTERNAL
           "Default tiled-deposit scratch halo drift (cells between sorts)")
+
+set(default_tiled_deposit_fixed_point
+    OFF
+    CACHE INTERNAL
+          "Default flag for the fixed-point tile scratch of the tiled current deposit")
+set_property(CACHE default_tiled_deposit_fixed_point PROPERTY TYPE BOOL)

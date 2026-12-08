@@ -31,7 +31,7 @@
 #include "framework/domain/grid.h"
 
 #if defined(MPI_ENABLED)
-  #include "arch/directions.h"
+  #include "arch/mpi_tags.h"
 #endif
 
 #include <Kokkos_Core.hpp>
@@ -40,10 +40,31 @@
   #include <adios2.h>
 #endif
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
 namespace ntt {
+
+#if defined(MPI_ENABLED)
+  /**
+   * @brief Particle exchange plan of a domain, shared by its species: the
+   *        communicated neighbor directions, in the order of
+   *        dir::Directions<D>::all, and the cell-index shift of a particle
+   *        leaving with each tag (indexed by tag, per axis).
+   */
+  struct PrtlCommPlan {
+    struct Direction {
+      short tag { 0 };        // tag of the particles leaving in this direction
+      int   send_rank { -1 }; // rank of the neighbor in this direction
+      int   recv_rank { -1 }; // rank of the neighbor in the opposite direction
+      bool  local { false };  // periodic self-wrap: wrapped in place, not sent
+    };
+
+    std::vector<Direction>               dirs;
+    Kokkos::Array<int, mpi::MaxPrtlTags> shift1 {}, shift2 {}, shift3 {};
+  };
+#endif
 
   struct ParticleArrays {
     spidx_t sp;
@@ -116,14 +137,40 @@ namespace ntt {
     // double-buffer dispatch keeps using fresh transients (it may hand back
     // a different buffer). The per-type gather scratch is reused on every
     // vendor backend.
-    array_t<ncells_t*> m_sort_keys {};
-    prtl_perm_t        m_sort_perm {};
-    array_t<int*>      m_sort_scratch_int {};
-    array_t<prtldx_t*> m_sort_scratch_prtldx {};
-    array_t<real_t*>   m_sort_scratch_real {};
-    array_t<short*>    m_sort_scratch_tag {};
-    array_t<real_t**>  m_sort_scratch_pld_r {};
-    array_t<npart_t**> m_sort_scratch_pld_i {};
+    array_t<ncells_t*>      m_sort_keys {};
+    // the tile keys in the narrowest unsigned type holding the bin count
+    // (SYCL/oneDPL: its radix sort makes one pass per 4 key bits)
+    array_t<std::uint8_t*>  m_sort_keys8 {};
+    array_t<std::uint16_t*> m_sort_keys16 {};
+    prtl_perm_t             m_sort_perm {};
+    // gather scratch of the permutation, one per permuted member: i1..i3,
+    // dx1..dx3, (ux1, ux2, ux3, weight, phi), tag and the payloads
+    array_t<int*>           m_sort_scratch_i[3] {};
+    array_t<prtldx_t*>      m_sort_scratch_dx[3] {};
+    array_t<real_t*>        m_sort_scratch_u[5] {};
+    array_t<short*>         m_sort_scratch_tag {};
+    array_t<real_t**>       m_sort_scratch_pld_r {};
+    array_t<npart_t**>      m_sort_scratch_pld_i {};
+#endif
+
+#if defined(MPI_ENABLED)
+    // persistent, grow-only buffers of the particle exchange (Communicate):
+    // per-tag counts and cursors, the slots of the non-alive particles, and
+    // the send and receive buffers per type
+    array_t<npart_t*>  m_comm_counts {};
+    array_t<npart_t*>  m_comm_cursor {};
+    array_t<npart_t*>  m_comm_holes {};
+    // per-tag tables read by the kernels over all particles: [local | shift1 |
+    // shift2 | shift3] (mpi::MaxPrtlTags entries each, uploaded only when they
+    // change) and the first hole slot of every tag (uploaded every exchange)
+    array_t<int*>      m_comm_tables {};
+    std::vector<int>   m_comm_tables_uploaded {};
+    array_t<npart_t*>  m_comm_start {};
+    array_t<int*>      m_comm_send_int {}, m_comm_recv_int {};
+    array_t<real_t*>   m_comm_send_real {}, m_comm_recv_real {};
+    array_t<prtldx_t*> m_comm_send_prtldx {}, m_comm_recv_prtldx {};
+    array_t<real_t*>   m_comm_send_pld_r {}, m_comm_recv_pld_r {};
+    array_t<npart_t*>  m_comm_send_pld_i {}, m_comm_recv_pld_i {};
 #endif
 
   public:
@@ -236,16 +283,17 @@ namespace ntt {
 
 #if defined(TILED_DEPOSIT)
     // Build m_tile_layout.tile_offsets / npart_partitioned from the
-    // already-sorted tile-index keys. A separate member function (not a
-    // lambda local to SortSpatially) so the inner device kernel is not an
-    // extended __device__ lambda nested inside another lambda — which
-    // nvcc forbids. Lets the vendor path run the offsets pass and then
-    // release the keys before the SoA gather allocates its buffers.
+    // already-sorted tile-index keys (of any unsigned key type), on the
+    // device; only the alive count is copied to the host. A separate member
+    // function (not a lambda local to SortSpatially) so the inner device
+    // kernel is not an extended __device__ lambda nested inside another
+    // lambda — which nvcc forbids.
     // NOTE: must be public — nvcc forbids an extended __host__ __device__
     // lambda inside a member function with private/protected access.
-    void compute_tile_offsets(const array_t<ncells_t*>& tile_indices,
-                              ncells_t                  total_tiles,
-                              npart_t                   npart_local);
+    template <typename K>
+    void compute_tile_offsets(const array_t<K*>& tile_indices,
+                              ncells_t           total_tiles,
+                              npart_t            npart_local);
 #endif
 
     [[nodiscard]]
@@ -273,22 +321,6 @@ namespace ntt {
       footprint += sizeof(real_t) * phi.extent(0);
       return footprint;
     }
-
-    /**
-     * @brief Count the number of particles with a specific tag.
-     * @return The vector of counts for each tag + offsets
-     * @note For instance, given the counts: 0 -> n0, 1 -> n1, 2 -> n2, 3 -> n3,
-     * ... it returns:
-     * ... [n0, n1, n2, n3, ...] of size ntags
-     * ... [n2, n2 + n3, n2 + n3 + n4, ...]  of size ntags - 3
-     * ... so in buffer array:
-     * ... tag=2 particles are offset by 0
-     * ... tag=3 particles are offset by n2
-     * ... tag=4 particles are offset by n2 + n3
-     * ... etc.
-     */
-    auto NpartsPerTagAndOffsets() const
-      -> std::pair<std::vector<npart_t>, array_t<npart_t*>>;
 
     /* setters -------------------------------------------------------------- */
     /**
@@ -341,17 +373,14 @@ namespace ntt {
   private:
     /**
      * @brief Apply a particle-index permutation (built by oneDPL/Thrust
-     *        sort_by_key) to the SoA member arrays. Members are gathered
-     *        through `perm` into a reusable `n`-sized scratch buffer
-     *        (one per member type, shared across members of that type)
-     *        and copied back in place, so the large persistent member
-     *        arrays keep their storage/address and the gather makes a
-     *        handful of transient allocations instead of one maxnpart
-     *        buffer per member. The *_prev arrays are intentionally not
-     *        permuted (overwritten by the next push before any read).
-     *        Only compiled when a vendor sort backend is enabled; the
-     *        BinSort path applies the permutation in place via
-     *        `sorter.sort(view)` instead.
+     *        sort_by_key) to the SoA member arrays. One kernel gathers every
+     *        member through `perm` into its persistent, grow-only `n`-sized
+     *        scratch buffer, a second copies them all back in place, so the
+     *        large persistent member arrays keep their storage/address. The
+     *        *_prev arrays are intentionally not permuted (overwritten by
+     *        the next push before any read). Only compiled when a vendor
+     *        sort backend is enabled; the BinSort path applies the
+     *        permutation in place via `sorter.sort(view)` instead.
      * @param perm Permutation: sorted position -> pre-sort slot index.
      * @param n Number of leading (alive) particles to gather. Pass
      *        `npart_partitioned` so only the alive set is moved into
@@ -383,19 +412,14 @@ namespace ntt {
 #if defined(MPI_ENABLED)
     /**
      * @brief Communicate particles across neighboring meshblocks
-     * @param dirs_to_comm The directions requiring communication
-     * @param shifts_in_x1 The coordinate shifts in x1 direction per each communicated particle
-     * @param shifts_in_x2 The coordinate shifts in x2 direction per each communicated particle
-     * @param shifts_in_x3 The coordinate shifts in x3 direction per each communicated particle
-     * @param send_ranks The map of ranks per each send direction
-     * @param recv_ranks The map of ranks per each recv direction
+     * @param plan The communicated directions, their partner ranks and the
+     *        cell-index shifts per tag
+     * @note Particles leaving through a periodic self-wrap are wrapped in
+     *       place. The others are exchanged with all directions in flight at
+     *       once: one count message and one message per buffer type and
+     *       direction, one fence before the data messages.
      */
-    void Communicate(const dir::dirs_t<D>&,
-                     const array_t<int*>&,
-                     const array_t<int*>&,
-                     const array_t<int*>&,
-                     const dir::map_t<D, int>&,
-                     const dir::map_t<D, int>&);
+    void Communicate(const PrtlCommPlan& plan);
 #endif
 
 #if defined(OUTPUT_ENABLED)

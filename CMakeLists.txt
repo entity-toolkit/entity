@@ -81,11 +81,18 @@ set(tiled_deposit_tile_size
     ${default_tiled_deposit_tile_size}
     CACHE STRING "tiled deposit tile edge length in cells")
 set(tiled_deposit_tile_sizes
-    "4;6;8;10;12;14;16"
+    "4;6;8;10;12;14;16;18;20;24"
     CACHE STRING "tiled deposit tile-size choices")
+set(tiled_deposit_tile_size_3d
+    ${default_tiled_deposit_tile_size_3d}
+    CACHE STRING
+          "tiled deposit tile edge length in cells in 3D (0: tiled_deposit_tile_size)")
 set(tiled_deposit_drift
     ${default_tiled_deposit_drift}
     CACHE STRING "tiled deposit scratch halo drift in cells")
+set(tiled_deposit_fixed_point
+    ${default_tiled_deposit_fixed_point}
+    CACHE BOOL "Accumulate the tile scratch of the tiled current deposit in fixed point (native integer atomics)")
 set(vendor_sort
     ${default_vendor_sort}
     CACHE BOOL "Use the vendor sort_by_key")

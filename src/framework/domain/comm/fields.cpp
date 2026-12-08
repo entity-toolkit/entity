@@ -23,6 +23,7 @@
 
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace ntt {
 
@@ -97,6 +98,43 @@ namespace ntt {
     if (comm_j) {
       comp_range_cur = cell_range_t(cur::jx1, cur::jx3 + 1);
     }
+#if defined(MPI_ENABLED)
+    // all fields of the call in one message per direction, all directions in
+    // flight at once (the field order fixes the message layout)
+    std::vector<comm::HaloField> flds;
+    if (comm_em) {
+      flds.push_back(comm::MakeHaloField<M::Dim, 6>(domain.fields.em,
+                                                    domain.fields.em,
+                                                    comp_range_fld));
+    }
+    if constexpr (S == SimEngine::GRPIC) {
+      if (comm_aux) {
+        flds.push_back(comm::MakeHaloField<M::Dim, 6>(domain.fields.aux,
+                                                      domain.fields.aux,
+                                                      comp_range_fld));
+      }
+      if (comm_em0) {
+        flds.push_back(comm::MakeHaloField<M::Dim, 6>(domain.fields.em0,
+                                                      domain.fields.em0,
+                                                      comp_range_fld));
+      }
+      if (comm_j) {
+        flds.push_back(comm::MakeHaloField<M::Dim, 3>(domain.fields.cur0,
+                                                      domain.fields.cur0,
+                                                      comp_range_cur));
+      }
+    } else {
+      if (comm_j) {
+        flds.push_back(comm::MakeHaloField<M::Dim, 3>(domain.fields.cur,
+                                                      domain.fields.cur,
+                                                      comp_range_cur));
+      }
+    }
+    g_halo.Exchange(static_cast<int>(tags),
+                    HaloDirections(this, domain, g_mpi_rank, false),
+                    flds,
+                    false);
+#else
     // traverse in all directions and send/recv the fields
     for (auto& direction : dir::Directions<M::Dim>::all) {
       const auto [send_params,
@@ -189,6 +227,7 @@ namespace ntt {
         }
       }
     }
+#endif
   }
 
   template <SimEngine::type S, MetricClass M>
