@@ -1,11 +1,29 @@
-#ifndef KERNELS_MOMENTS_FUNCTORS_HPP
-#define KERNELS_MOMENTS_FUNCTORS_HPP
+/**
+ * @file kernels/moments/functors.h
+ * @brief Functors that compute the contribution of a single particle to a moment
+ * @implements
+ *   - kernel::moments::ParticleClass (concept)
+ *   - kernel::moments::MomentFunctorBase
+ *   - kernel::moments::Rho
+ *   - kernel::moments::Charge
+ *   - kernel::moments::Number
+ *   - kernel::moments::Nppc
+ *   - kernel::moments::StressEnergy
+ *   - kernel::moments::MassFlux
+ *
+ * @namespaces:
+ *   - kernel::moments::
+ */
+
+#ifndef KERNELS_MOMENTS_FUNCTORS_H
+#define KERNELS_MOMENTS_FUNCTORS_H
 
 #include "enums.h"
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
+#include "utils/error.h"
 #include "utils/numeric.h"
 
 #include "framework/containers/particles.h"
@@ -208,4 +226,4 @@ namespace kernel::moments {
 
 } // namespace kernel::moments
 
-#endif // KERNELS_MOMENTS_FUNCTORS_HPP
+#endif // KERNELS_MOMENTS_FUNCTORS_H

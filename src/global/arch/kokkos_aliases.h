@@ -11,6 +11,8 @@
  *   - random_number_pool_t, random_generator_t
  *   - Random function
  *   - prtl_perm_t, TileLayout<>
+ *   - subview_from_components
+ *   - n_components
  * @cpp:
  *   - arch/kokkos_aliases.cpp
  * @namespaces:
@@ -26,6 +28,9 @@
 #include <Kokkos_Random.hpp>
 #include <Kokkos_ScatterView.hpp>
 #include <Kokkos_Sort.hpp>
+
+#include <cstddef>
+#include <utility>
 
 #define ClassLambda KOKKOS_CLASS_LAMBDA
 #define Lambda      KOKKOS_LAMBDA
@@ -415,5 +420,16 @@ template <>
 Inline auto Random<double>(random_generator_t& gen) -> double {
   return gen.drand();
 }
+
+template <class Field, class C>
+auto subview_from_components(const Field& field, C c) {
+  return [&]<size_t... Is>(std::index_sequence<Is...>) {
+    return Kokkos::subview(field, ((void)Is, Kokkos::ALL)..., c);
+  }(std::make_index_sequence<Field::rank() - 1> {});
+}
+
+template <class Field>
+inline constexpr auto n_components = static_cast<unsigned short>(
+  Field::static_extent(Field::rank() - 1));
 
 #endif // GLOBAL_ARCH_KOKKOS_ALIASES_H
