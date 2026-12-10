@@ -6,12 +6,12 @@
 #include "utils/error.h"
 #include "utils/log.h"
 #include "utils/numeric.h"
+#include "utils/param_container.h"
 
 #include "framework/containers/particles.h"
 #include "framework/domain/domain.h"
 #include "framework/domain/mesh.h"
 #include "framework/domain/metadomain.h"
-#include "framework/parameters/parameters.h"
 #include "framework/specialization_registry.h"
 #include "kernels/reduced_stats.hpp"
 
@@ -26,9 +26,9 @@
 namespace ntt {
 
   template <SimEngine::type S, MetricClass M, StatsID::type P>
-  auto ComputeMoments(const SimulationParams& params,
-                      const Mesh<M>&          mesh,
-                      const M&                global_metric,
+  auto ComputeMoments(const prm::Parameters& params,
+                      const Mesh<M>&         mesh,
+                      const M&               global_metric,
                       const std::vector<Particles<M::Dim, M::CoordType>>& prtl_species,
                       const std::vector<spidx_t>&      species,
                       const std::vector<std::uint8_t>& components) -> real_t {
@@ -140,7 +140,7 @@ namespace ntt {
   }
 
   template <SimEngine::type S, MetricClass M>
-  auto Metadomain<S, M>::WriteStats(const SimulationParams&      params,
+  auto Metadomain<S, M>::WriteStats(const prm::Parameters&       params,
                                     timestep_t                   current_step,
                                     timestep_t                   finished_step,
                                     simtime_t                    current_time,
@@ -238,7 +238,7 @@ namespace ntt {
 
   // NOLINTBEGIN(bugprone-macro-parentheses)
 #define METADOMAIN_STATS(S, M, D)                                              \
-  template auto Metadomain<S, M<D>>::WriteStats(const SimulationParams&,       \
+  template auto Metadomain<S, M<D>>::WriteStats(const prm::Parameters&,        \
                                                 timestep_t,                    \
                                                 timestep_t,                    \
                                                 simtime_t,                     \

@@ -6,8 +6,8 @@
 #include "utils/formatting.h"
 #include "utils/log.h"
 #include "utils/numeric.h"
+#include "utils/param_container.h"
 
-#include "framework/parameters/parameters.h"
 #include "output/render/axes.h"
 #include "output/render/colorbar.h"
 #include "output/render/composite.h"
@@ -16,6 +16,7 @@
 
 #if defined(MPI_ENABLED)
   #include "arch/mpi_aliases.h"
+  #include "utils/error.h"
 
   #include <mpi.h>
 #endif
@@ -25,7 +26,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <exception>
 #include <filesystem>
+#include <numeric>
 #include <string>
 #include <utility>
 #include <vector>
@@ -60,8 +63,8 @@ namespace out {
 
   } // namespace
 
-  void Renderer::init(const ntt::SimulationParams& params,
-                      const boundaries_t<real_t>&  global_extent) {
+  void Renderer::init(const prm::Parameters&      params,
+                      const boundaries_t<real_t>& global_extent) {
     m_enabled = false;
 
     if (not params.get<bool>("render.enable")) {
@@ -145,7 +148,7 @@ namespace out {
         const real_t fov = params.get<real_t>("render.dome.fov");
         m_dome.theta_max = HALF * fov * static_cast<real_t>(constant::PI) /
                            static_cast<real_t>(180);
-        const auto proj = params.get<std::string>("render.dome.projection");
+        const auto proj  = params.get<std::string>("render.dome.projection");
         if (proj == "gnomonic") {
           m_dome.law = DomeMap::Gnomonic;
         } else if (proj == "stereographic") {
@@ -218,7 +221,7 @@ namespace out {
     for (std::size_t d = 0; d < m_region.size() and d < 3; ++d) {
       center[d] = static_cast<real_t>(0.5) *
                   (m_region[d].first + m_region[d].second);
-      size[d] = m_region[d].second - m_region[d].first;
+      size[d]   = m_region[d].second - m_region[d].first;
     }
     const real_t diag = std::sqrt(
       size[0] * size[0] + size[1] * size[1] + size[2] * size[2]);
@@ -299,8 +302,8 @@ namespace out {
       m_camera_dev.right[d]   = right[d];
       m_camera_dev.up[d]      = up_cam[d];
     }
-    m_camera_dev.aspect = static_cast<real_t>(m_width) /
-                          static_cast<real_t>(m_height);
+    m_camera_dev.aspect       = static_cast<real_t>(m_width) /
+                                static_cast<real_t>(m_height);
     m_camera_dev.tan_half_fov = std::tan(static_cast<real_t>(0.5) * fov *
                                          static_cast<real_t>(constant::PI) /
                                          static_cast<real_t>(180.0));
@@ -363,7 +366,7 @@ namespace out {
       }
       m_cam_moving = (m_cam_vel[0] != ZERO) or (m_cam_vel[1] != ZERO) or
                      (m_cam_vel[2] != ZERO);
-      m_cam_t0 = params.get<simtime_t>("render.moving_view.start_time");
+      m_cam_t0     = params.get<simtime_t>("render.moving_view.start_time");
       if (m_cam_moving and not m_has_region and global_extent.size() == 2) {
         raise::Warning("render.moving_view.velocity set without "
                        "render.extent.x{1,2}: the 2D window will pan off the "
@@ -464,9 +467,9 @@ namespace out {
                             simtime_t                  time) const {
     const std::size_t npix = static_cast<std::size_t>(m_width) *
                              static_cast<std::size_t>(m_height);
-    const std::size_t n   = npix * 4;
+    const std::size_t n    = npix * 4;
     // ensure <name>/renders/ exists
-    const auto        dir = m_root / path_t("renders");
+    const auto        dir  = m_root / path_t("renders");
     try {
       if (not std::filesystem::exists(m_root)) {
         std::filesystem::create_directory(m_root);
@@ -534,10 +537,10 @@ namespace out {
           ty = pad;
         }
         // contrasting text color (white on a dark background, black on light)
-        const real_t lum = static_cast<real_t>(0.299) * m_background[0] +
-                           static_cast<real_t>(0.587) * m_background[1] +
-                           static_cast<real_t>(0.114) * m_background[2];
-        const std::uint8_t tc = (lum < HALF) ? 255 : 0;
+        const real_t       lum = static_cast<real_t>(0.299) * m_background[0] +
+                                 static_cast<real_t>(0.587) * m_background[1] +
+                                 static_cast<real_t>(0.114) * m_background[2];
+        const std::uint8_t tc  = (lum < HALF) ? 255 : 0;
         cbar_hidden::drawText(buf, cw, ch, tx, ty, str, s, tc, tc, tc);
       };
 
@@ -693,7 +696,7 @@ namespace out {
                                    simtime_t       time) const {
     const std::size_t npix = static_cast<std::size_t>(m_width) *
                              static_cast<std::size_t>(m_height);
-    const std::size_t n = npix * 4;
+    const std::size_t n    = npix * 4;
 
     // expand a sparse sub-image into a full transparent frame (premultiplied)
     auto subToFull = [&](const SubImage& s) -> std::vector<real_t> {
@@ -838,14 +841,11 @@ namespace out {
                                        const Scene& scene,
                                        timestep_t   step,
                                        simtime_t    time) const {
-    // fully-opaque cull is exact: mergeFrag only drops provably-occluded
-    // fragments, so the result is independent of the tree's grouping.
-    const real_t cull = ONE;
 
     // collapse a merged fragment image into a full premultiplied float frame
     auto fragToFull = [&](const FragImage& f) -> std::vector<real_t> {
-      const std::size_t npix = static_cast<std::size_t>(m_width) *
-                               static_cast<std::size_t>(m_height);
+      const std::size_t   npix = static_cast<std::size_t>(m_width) *
+                                 static_cast<std::size_t>(m_height);
       std::vector<real_t> full(npix * 4, ZERO);
       for (int y = 0; y < f.h; ++y) {
         for (int x = 0; x < f.w; ++x) {
@@ -974,6 +974,9 @@ namespace out {
       }
       return s;
     };
+    // fully-opaque cull is exact: mergeFrag only drops provably-occluded
+    // fragments, so the result is independent of the tree's grouping.
+    const real_t cull = ONE;
 
     // Order-INDEPENDENT binary tree reduction: mergeFrag (depth-sorted merge +
     // occlusion cull) is associative + commutative, so no global order is needed

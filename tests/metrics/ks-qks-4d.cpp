@@ -2,15 +2,20 @@
 
 #include "arch/kokkos_aliases.h"
 #include "utils/comparators.h"
+#include "utils/numeric.h"
 
 #include "metrics/kerr_schild.h"
 #include "metrics/kerr_schild_0.h"
 #include "metrics/qkerr_schild.h"
 
+#include <cstddef>
+#include <exception>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 void errorIf(bool condition, const std::string& message) {
   if (condition) {
@@ -75,7 +80,7 @@ void testGInverse(const std::vector<ncells_t>&         res,
       unravel<M::Dim>(n, idx, res_tup);
       coord_t<M::Dim> x { ZERO };
       for (auto d { 0u }; d < M::Dim; ++d) {
-        x[d] = (real_t)(idx[d]) + HALF;
+        x[d] = static_cast<real_t>(idx[d]) + HALF;
       }
 
       const auto g00 = metric.template g<0, 0>(x);
@@ -159,7 +164,7 @@ void testGSpatial(const std::vector<ncells_t>&         res,
       unravel<M::Dim>(n, idx, res_tup);
       coord_t<M::Dim> x_Code { ZERO };
       for (auto d { 0u }; d < M::Dim; ++d) {
-        x_Code[d] = (real_t)(idx[d]) + HALF;
+        x_Code[d] = static_cast<real_t>(idx[d]) + HALF;
       }
 
       // g_{ij} == h_{ij} for spatial components
@@ -207,7 +212,7 @@ void testG00Analytical(const std::vector<ncells_t>&         res,
       coord_t<M::Dim> x_Code { ZERO };
       coord_t<M::Dim> x_Phys { ZERO };
       for (auto d { 0u }; d < M::Dim; ++d) {
-        x_Code[d] = (real_t)(idx[d]) + HALF;
+        x_Code[d] = static_cast<real_t>(idx[d]) + HALF;
       }
 
       metric.template convert<Crd::Cd, Crd::Ph>(x_Code, x_Phys);
@@ -259,7 +264,7 @@ void testU0(const std::vector<ncells_t>&         res,
       unravel<M::Dim>(n, idx, res_tup);
       coord_t<M::Dim> x { ZERO };
       for (auto d { 0u }; d < M::Dim; ++d) {
-        x[d] = (real_t)(idx[d]) + HALF;
+        x[d] = static_cast<real_t>(idx[d]) + HALF;
       }
 
       const real_t norm = ONE;
@@ -281,7 +286,9 @@ void testU0(const std::vector<ncells_t>&         res,
 
       // Test with non-zero spatial velocity
       {
-        vec_t<Dim::_3D> u_i { (real_t)0.1, (real_t)0.05, (real_t)0.02 };
+        vec_t<Dim::_3D> u_i { static_cast<real_t>(0.1),
+                              static_cast<real_t>(0.05),
+                              static_cast<real_t>(0.02) };
         const auto      u0 = metric.u_0(x, u_i, norm);
 
         const auto g00 = metric.template g<0, 0>(x);
@@ -304,7 +311,7 @@ void testU0(const std::vector<ncells_t>&         res,
 
       // Test with norm = 0 (null vector)
       {
-        vec_t<Dim::_3D> u_i { (real_t)0.3, ZERO, ZERO };
+        vec_t<Dim::_3D> u_i { static_cast<real_t>(0.3), ZERO, ZERO };
         const auto      u0 = metric.u_0(x, u_i, ZERO);
 
         const auto g00 = metric.template g<0, 0>(x);
@@ -348,12 +355,15 @@ void testTransform4d(const std::vector<ncells_t>&         res,
       unravel<M::Dim>(n, idx, res_tup);
       coord_t<M::Dim> x { ZERO };
       for (auto d { 0u }; d < M::Dim; ++d) {
-        x[d] = (real_t)(idx[d]) + HALF;
+        x[d] = static_cast<real_t>(idx[d]) + HALF;
       }
 
       // D -> U -> D roundtrip
       {
-        vec_t<Dim::_4D> v_cov { (real_t)-1.5, (real_t)0.3, (real_t)0.1, (real_t)0.2 };
+        vec_t<Dim::_4D> v_cov { static_cast<real_t>(-1.5),
+                                static_cast<real_t>(0.3),
+                                static_cast<real_t>(0.1),
+                                static_cast<real_t>(0.2) };
         vec_t<Dim::_4D> v_cntrv { ZERO };
         vec_t<Dim::_4D> v_cov_back { ZERO };
 
@@ -367,7 +377,10 @@ void testTransform4d(const std::vector<ncells_t>&         res,
 
       // U -> D -> U roundtrip
       {
-        vec_t<Dim::_4D> v_cntrv { (real_t)1.0, (real_t)0.5, (real_t)-0.2, (real_t)0.1 };
+        vec_t<Dim::_4D> v_cntrv { static_cast<real_t>(1.0),
+                                  static_cast<real_t>(0.5),
+                                  static_cast<real_t>(-0.2),
+                                  static_cast<real_t>(0.1) };
         vec_t<Dim::_4D> v_cov { ZERO };
         vec_t<Dim::_4D> v_cntrv_back { ZERO };
 
@@ -381,7 +394,10 @@ void testTransform4d(const std::vector<ncells_t>&         res,
 
       // Verify transform_4d<D,U> is consistent with direct g^{mu nu} multiplication
       {
-        vec_t<Dim::_4D> v_cov { (real_t)-2.0, (real_t)0.7, (real_t)0.3, (real_t)0.4 };
+        vec_t<Dim::_4D> v_cov { static_cast<real_t>(-2.0),
+                                static_cast<real_t>(0.7),
+                                static_cast<real_t>(0.3),
+                                static_cast<real_t>(0.4) };
         vec_t<Dim::_4D> v_cntrv_tr { ZERO };
         metric.template transform_4d<Idx::D, Idx::U>(x, v_cov, v_cntrv_tr);
 

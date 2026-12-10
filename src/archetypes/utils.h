@@ -19,12 +19,12 @@
 #include "traits/metric.h"
 #include "utils/error.h"
 #include "utils/numeric.h"
+#include "utils/param_container.h"
 
 #include "archetypes/energy_dist.h"
 #include "archetypes/field_setter.h"
 #include "archetypes/particle_injector.h"
 #include "framework/domain/domain.h"
-#include "framework/parameters/parameters.h"
 #include "kernels/particle_moments.hpp"
 
 #include <cstdint>
@@ -50,7 +50,7 @@ namespace arch {
    */
   template <SimEngine::type S, MetricClass M>
   inline void InjectUniformMaxwellians(
-    const SimulationParams&            params,
+    const prm::Parameters&            params,
     Domain<S, M>&                      domain,
     real_t    tot_number_density,
     const std::pair<real_t, real_t>&   temperatures,
@@ -100,7 +100,7 @@ namespace arch {
    */
   template <SimEngine::type S, MetricClass M>
   inline void InjectUniformMaxwellian(
-    const SimulationParams&            params,
+    const prm::Parameters&            params,
     Domain<S, M>&                      domain,
     real_t   tot_number_density,
     real_t   temperature,
@@ -139,7 +139,7 @@ namespace arch {
    */
   template <SimEngine::type S, MetricClass M, FldsID::type F, int N>
   inline void ComputeMomentWithSpecies(
-    const SimulationParams&          params,
+    const prm::Parameters&           params,
     Domain<S, M>&                    domain,
     const std::vector<spidx_t>&      species,
     ndfield_t<M::Dim, N>&            buffer,

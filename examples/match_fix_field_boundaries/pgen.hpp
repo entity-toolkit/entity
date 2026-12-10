@@ -4,9 +4,14 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
 #include "traits/pgen.h"
+#include "utils/numeric.h"
 
 #include "framework/domain/metadomain.h"
+#include "framework/parameters/parameters.h"
+
+#include <utility>
 
 namespace user {
   using namespace ntt;

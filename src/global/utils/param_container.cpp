@@ -11,7 +11,7 @@
   #include <adios2/cxx/KokkosView.h>
 
   #include <any>
-  #include <cstddef>
+  #include <concepts>
   #include <cstdint>
   #include <exception>
   #include <functional>
@@ -24,138 +24,92 @@
   #include <vector>
 
 namespace prm {
-  template <typename T, typename = void>
-  struct has_to_string : std::false_type {};
 
+  // satisfied by the enum classes in enums.h (Coord, FldsBC, PrtlBC, ...)
   template <typename T>
-  struct has_to_string<T, std::void_t<decltype(std::declval<T>().to_string())>>
-    : std::true_type {};
+  concept HasToString = requires(const T& t) {
+    { t.to_string() } -> std::convertible_to<std::string>;
+  };
 
+  // converts a parameter value to the type it is stored as in an ADIOS2 attribute
   template <typename T>
-  auto write(adios2::IO& io, const std::string& name, T var) ->
-    typename std::enable_if<has_to_string<T>::value, void>::type {
-    io.DefineAttribute(name, std::string(var.to_string()));
-  }
-
-  template <typename T>
-  auto write(adios2::IO& io, const std::string& name, const T& var)
-    -> decltype(void(T()), void()) {
-    io.DefineAttribute(name, var);
-  }
-
-  void write(adios2::IO& io, const std::string& name, bool var) {
-    io.DefineAttribute(name, var ? 1 : 0);
-  }
-
-  void write(adios2::IO& io, const std::string& name, Dimension var) {
-    io.DefineAttribute(name, (unsigned short)var);
-  }
-
-  template <typename T>
-  auto write_pair(adios2::IO& io, const std::string& name, std::pair<T, T> var)
-    -> typename std::enable_if<has_to_string<T>::value, void>::type {
-    std::vector<std::string> var_str;
-    var_str.push_back(var.first.to_string());
-    var_str.push_back(var.second.to_string());
-    io.DefineAttribute(name, var_str.data(), var_str.size());
-  }
-
-  template <typename T>
-  auto write_pair(adios2::IO& io, const std::string& name, const std::pair<T, T>& var)
-    -> decltype(void(T()), void()) {
-    std::vector<T> var_vec;
-    var_vec.push_back(var.first);
-    var_vec.push_back(var.second);
-    io.DefineAttribute(name, var_vec.data(), var_vec.size());
-  }
-
-  template <typename T>
-  auto write_vec(adios2::IO& io, const std::string& name, const std::vector<T>& var)
-    -> typename std::enable_if<has_to_string<T>::value, void>::type {
-    std::vector<std::string> var_str(var.size());
-    for (std::size_t i = 0; i < var.size(); ++i) {
-      var_str[i] = var[i].to_string();
+  auto to_attr(const T& var) {
+    if constexpr (HasToString<T>) {
+      return std::string(var.to_string());
+    } else if constexpr (std::is_same_v<T, bool>) {
+      return var ? 1 : 0;
+    } else if constexpr (std::is_same_v<T, Dimension>) {
+      return static_cast<unsigned short>(var);
+    } else {
+      return var;
     }
-    io.DefineAttribute(name, var_str.data(), var_str.size());
   }
 
   template <typename T>
-  auto write_vec(adios2::IO& io, const std::string& name, std::vector<T> var)
-    -> decltype(void(T()), void()) {
-    io.DefineAttribute(name, var.data(), var.size());
+  using attr_t = decltype(to_attr(std::declval<const T&>()));
+
+  template <typename T>
+  void write(adios2::IO& io, const std::string& name, const T& var) {
+    io.DefineAttribute(name, to_attr(var));
   }
 
   template <typename T>
-  auto write_vec_pair(adios2::IO&                         io,
+  void write_pair(adios2::IO&            io,
+                  const std::string&     name,
+                  const std::pair<T, T>& var) {
+    const std::vector<attr_t<T>> vec { to_attr(var.first), to_attr(var.second) };
+    io.DefineAttribute(name, vec.data(), vec.size());
+  }
+
+  template <typename T>
+  void write_vec(adios2::IO& io, const std::string& name, const std::vector<T>& var) {
+    if constexpr (std::is_same_v<attr_t<T>, T>) {
+      io.DefineAttribute(name, var.data(), var.size());
+    } else {
+      std::vector<attr_t<T>> vec;
+      vec.reserve(var.size());
+      for (const auto& v : var) {
+        vec.push_back(to_attr(v));
+      }
+      io.DefineAttribute(name, vec.data(), vec.size());
+    }
+  }
+
+  // flattened as [first0, second0, first1, second1, ...]
+  template <typename T>
+  void write_vec_pair(adios2::IO&                         io,
                       const std::string&                  name,
-                      const std::vector<std::pair<T, T>>& var) ->
-    typename std::enable_if<has_to_string<T>::value, void>::type {
-    std::vector<std::string> var_str;
-    for (const auto& v : var) {
-      var_str.push_back(v.first.to_string());
-      var_str.push_back(v.second.to_string());
+                      const std::vector<std::pair<T, T>>& var) {
+    std::vector<attr_t<T>> vec;
+    vec.reserve(var.size() * 2);
+    for (const auto& [first, second] : var) {
+      vec.push_back(to_attr(first));
+      vec.push_back(to_attr(second));
     }
-    io.DefineAttribute(name, var_str.data(), var_str.size());
+    io.DefineAttribute(name, vec.data(), vec.size());
   }
 
+  // flattened row by row
   template <typename T>
-  auto write_vec_pair(adios2::IO&                         io,
-                      const std::string&                  name,
-                      const std::vector<std::pair<T, T>>& var)
-    -> decltype(void(T()), void()) {
-    std::vector<T> var_vec(var.size() * 2);
-    for (std::size_t i = 0; i < var.size(); ++i) {
-      var_vec[i * 2]     = var[i].first;
-      var_vec[i * 2 + 1] = var[i].second;
-    }
-    io.DefineAttribute(name, var_vec.data(), var_vec.size());
-  }
-
-  template <typename T>
-  auto write_vec_vec(adios2::IO&                        io,
+  void write_vec_vec(adios2::IO&                        io,
                      const std::string&                 name,
-                     const std::vector<std::vector<T>>& var) ->
-    typename std::enable_if<has_to_string<T>::value, void>::type {
-    std::vector<std::string> var_str;
-    for (const auto& vec : var) {
-      for (const auto& v : vec) {
-        var_str.push_back(v.to_string());
+                     const std::vector<std::vector<T>>& var) {
+    std::vector<attr_t<T>> vec;
+    for (const auto& row : var) {
+      for (const auto& v : row) {
+        vec.push_back(to_attr(v));
       }
     }
-    io.DefineAttribute(name, var_str.data(), var_str.size());
+    io.DefineAttribute(name, vec.data(), vec.size());
   }
 
+  // one attribute per key: `<name>_<key>`
   template <typename T>
-  auto write_vec_vec(adios2::IO&                        io,
-                     const std::string&                 name,
-                     const std::vector<std::vector<T>>& var)
-    -> decltype(void(T()), void()) {
-    std::vector<T> var_vec;
-    for (const auto& vec : var) {
-      for (const auto& v : vec) {
-        var_vec.push_back(v);
-      }
-    }
-    io.DefineAttribute(name, var_vec.data(), var_vec.size());
-  }
-
-  template <typename T>
-  auto write_dict(adios2::IO&                     io,
+  void write_dict(adios2::IO&                     io,
                   const std::string&              name,
-                  const std::map<std::string, T>& var) ->
-    typename std::enable_if<has_to_string<T>::value, void>::type {
+                  const std::map<std::string, T>& var) {
     for (const auto& [key, v] : var) {
-      io.DefineAttribute(name + "_" + key, v.to_string());
-    }
-  }
-
-  template <typename T>
-  auto write_dict(adios2::IO&                     io,
-                  const std::string&              name,
-                  const std::map<std::string, T>& var)
-    -> decltype(void(T()), void()) {
-    for (const auto& [key, v] : var) {
-      io.DefineAttribute((name + "_").append(key), v);
+      io.DefineAttribute((name + "_").append(key), to_attr(v));
     }
   }
 

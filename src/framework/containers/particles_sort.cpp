@@ -27,7 +27,6 @@
 #include <vector>
 
 #if defined(TILED_DEPOSIT)
-  #include <algorithm>
   #include <cstddef>
 #endif
 
@@ -248,25 +247,23 @@ namespace ntt {
     // particles) are filled by a reverse pass on a small host mirror
     // (`total_tiles ≈ 176K` at production scale → ~700 KB).
     array_t<npart_t*> tile_offsets { "tile_offsets", total_tiles + 1u };
-    Kokkos::deep_copy(tile_offsets, static_cast<npart_t>(npart_local));
+    Kokkos::deep_copy(tile_offsets, npart_local);
 
-    const auto total_tiles_v = total_tiles;
-    auto       ti_v          = tile_indices;
     Kokkos::parallel_for(
       "DetectTileBoundaries",
       CreateParticleRangePolicy<Dim::_1D>({ 0u }, { npart_local }),
       Lambda(prtlidx_t p) {
-        const auto t_curr   = ti_v(p);
-        const bool boundary = (p == 0u) || (ti_v(p - 1u) != t_curr);
+        const auto t_curr   = tile_indices(p);
+        const bool boundary = (p == 0u) || (tile_indices(p - 1u) != t_curr);
         if (!boundary) {
           return;
         }
-        if (t_curr < total_tiles_v) {
+        if (t_curr < total_tiles) {
           tile_offsets(t_curr) = p;
         } else {
           // First dead particle — also marks the alive_count boundary
           // stored at index total_tiles.
-          Kokkos::atomic_min(&tile_offsets(total_tiles_v), p);
+          Kokkos::atomic_min(&tile_offsets(total_tiles), p);
         }
       });
 
@@ -500,8 +497,8 @@ namespace ntt {
     using sorter_op_t = Kokkos::BinOp1D<decltype(cell_indices)>;
     using sorter_t    = Kokkos::BinSort<decltype(cell_indices), sorter_op_t>;
     auto bin_op       = sorter_op_t { static_cast<int>(total_cells + 1u),
-                                0u,
-                                total_cells + 1u };
+                                      0u,
+                                      total_cells + 1u };
     auto sorter       = sorter_t { cell_indices, bin_op, false };
     sorter.create_permute_vector();
     if constexpr (D == Dim::_1D or D == Dim::_2D or D == Dim::_3D) {
@@ -567,13 +564,10 @@ namespace ntt {
       if (n == 0u) {
         return;
       }
-      auto perm_v = perm;
-      auto arr_v  = arr;
-      auto buf_v  = scratch;
       Kokkos::parallel_for(
         "Permute1D",
         n,
-        KOKKOS_LAMBDA(const npart_t p) { buf_v(p) = arr_v(perm_v(p)); });
+        Lambda(const npart_t p) { scratch(p) = arr(perm(p)); });
       Kokkos::fence("permute_1d_into: gather");
       Kokkos::deep_copy(
         Kokkos::subview(arr, std::make_pair(static_cast<npart_t>(0), n)),
@@ -591,14 +585,11 @@ namespace ntt {
       if (n == 0u or ncols == 0u) {
         return;
       }
-      auto perm_v = perm;
-      auto arr_v  = arr;
-      auto buf_v  = scratch;
       Kokkos::parallel_for(
         "Permute2D",
         CreateParticleRangePolicy<Dim::_2D>({ 0u, 0u }, { n, ncols }),
-        KOKKOS_LAMBDA(const npart_t p, const npart_t l) {
-          buf_v(p, l) = arr_v(perm_v(p), l);
+        Lambda(const npart_t p, const npart_t l) {
+          scratch(p, l) = arr(perm(p), l);
         });
       Kokkos::fence("permute_2d_into: gather");
       Kokkos::deep_copy(

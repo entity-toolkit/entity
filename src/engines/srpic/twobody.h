@@ -23,7 +23,6 @@
 #include "framework/containers/particles.h"
 #include "framework/domain/domain.h"
 #include "framework/parameters/extra.h"
-#include "framework/parameters/parameters.h"
 #include "kernels/twobody_interactions.hpp"
 
 #include <vector>
@@ -33,7 +32,7 @@ namespace ntt::srpic {
   template <CartesianMetricClass M>
   void TwoBodyInteractions(Domain<SimEngine::SRPIC, M>& domain,
                            const prm::Parameters&       engine_params,
-                           const SimulationParams&      params) {
+                           const prm::Parameters&       params) {
     logger::Checkpoint("Launching TwoBodyInteractions routines", HERE);
     const auto dt   = engine_params.get<real_t>("dt");
     const auto step = engine_params.get<timestep_t>("step");
@@ -51,7 +50,7 @@ namespace ntt::srpic {
           prm::Parameters compton_params;
           compton_params.set("compton_scattering.nominal_probability_density",
                              nominal_thomson_probability_density);
-          auto launch = [&]<bool R1, bool R2>() {
+          auto launch = [&]<bool R1, bool R2> {
             auto policy = arch::qed::ComptonScattering<M::Dim, R1, R2>(
               compton_params,
               domain.random_pool());

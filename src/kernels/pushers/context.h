@@ -138,10 +138,10 @@ namespace kernel {
       PusherBoundaries(const boundaries_t<PrtlBC>& boundaries) {
         if constexpr ((D == Dim::_1D) || (D == Dim::_2D) || (D == Dim::_3D)) {
           raise::ErrorIf(boundaries.empty(), "boundaries defined incorrectly", HERE);
-          is_absorb_i1min = (boundaries[0].first == PrtlBC::ATMOSPHERE) ||
-                            (boundaries[0].first == PrtlBC::ABSORB);
-          is_absorb_i1max = (boundaries[0].second == PrtlBC::ATMOSPHERE) ||
-                            (boundaries[0].second == PrtlBC::ABSORB);
+          is_absorb_i1min   = (boundaries[0].first == PrtlBC::ATMOSPHERE) ||
+                              (boundaries[0].first == PrtlBC::ABSORB);
+          is_absorb_i1max   = (boundaries[0].second == PrtlBC::ATMOSPHERE) ||
+                              (boundaries[0].second == PrtlBC::ABSORB);
           is_periodic_i1min = (boundaries[0].first == PrtlBC::PERIODIC);
           is_periodic_i1max = (boundaries[0].second == PrtlBC::PERIODIC);
           is_reflect_i1min  = (boundaries[0].first == PrtlBC::REFLECT);
@@ -151,10 +151,10 @@ namespace kernel {
           raise::ErrorIf(boundaries.size() < 2,
                          "boundaries defined incorrectly",
                          HERE);
-          is_absorb_i2min = (boundaries[1].first == PrtlBC::ATMOSPHERE) ||
-                            (boundaries[1].first == PrtlBC::ABSORB);
-          is_absorb_i2max = (boundaries[1].second == PrtlBC::ATMOSPHERE) ||
-                            (boundaries[1].second == PrtlBC::ABSORB);
+          is_absorb_i2min   = (boundaries[1].first == PrtlBC::ATMOSPHERE) ||
+                              (boundaries[1].first == PrtlBC::ABSORB);
+          is_absorb_i2max   = (boundaries[1].second == PrtlBC::ATMOSPHERE) ||
+                              (boundaries[1].second == PrtlBC::ABSORB);
           is_periodic_i2min = (boundaries[1].first == PrtlBC::PERIODIC);
           is_periodic_i2max = (boundaries[1].second == PrtlBC::PERIODIC);
           is_reflect_i2min  = (boundaries[1].first == PrtlBC::REFLECT);
@@ -166,10 +166,10 @@ namespace kernel {
           raise::ErrorIf(boundaries.size() < 3,
                          "boundaries defined incorrectly",
                          HERE);
-          is_absorb_i3min = (boundaries[2].first == PrtlBC::ATMOSPHERE) ||
-                            (boundaries[2].first == PrtlBC::ABSORB);
-          is_absorb_i3max = (boundaries[2].second == PrtlBC::ATMOSPHERE) ||
-                            (boundaries[2].second == PrtlBC::ABSORB);
+          is_absorb_i3min   = (boundaries[2].first == PrtlBC::ATMOSPHERE) ||
+                              (boundaries[2].first == PrtlBC::ABSORB);
+          is_absorb_i3max   = (boundaries[2].second == PrtlBC::ATMOSPHERE) ||
+                              (boundaries[2].second == PrtlBC::ABSORB);
           is_periodic_i3min = (boundaries[2].first == PrtlBC::PERIODIC);
           is_periodic_i3max = (boundaries[2].second == PrtlBC::PERIODIC);
           is_reflect_i3min  = (boundaries[2].first == PrtlBC::REFLECT);

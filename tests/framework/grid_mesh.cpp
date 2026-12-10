@@ -2,6 +2,7 @@
 
 #include "utils/comparators.h"
 #include "utils/error.h"
+#include "utils/numeric.h"
 
 #include "metrics/minkowski.h"
 
@@ -9,6 +10,8 @@
 
 #include <Kokkos_Core.hpp>
 
+#include <cmath>
+#include <exception>
 #include <iostream>
 #include <vector>
 
@@ -46,8 +49,8 @@ auto main(int argc, char* argv[]) -> int {
     const real_t                cell_size = static_cast<real_t>(250.0 / 512.0);
     const std::vector<ncells_t> local_res { 82, 82 };
     const boundaries_t<real_t>  local_ext {
-       { ZERO, 82 * cell_size },
-       { ZERO, 82 * cell_size }
+      { ZERO, 82 * cell_size },
+      { ZERO, 82 * cell_size }
     };
     auto local_mesh = Mesh<Minkowski<Dim::_2D>>(local_res, local_ext, {});
     for (const bool lower_ghosts : { false, true }) {

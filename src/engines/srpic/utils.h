@@ -18,10 +18,10 @@
 #include "traits/metric.h"
 #include "utils/error.h"
 #include "utils/numeric.h"
+#include "utils/param_container.h"
 
 #include "framework/domain/domain.h"
 #include "framework/domain/grid.h"
-#include "framework/parameters/parameters.h"
 
 #include <tuple>
 
@@ -49,13 +49,13 @@ namespace ntt::srpic {
   auto GetAtmosphereExtent(const dir::direction_t<M::Dim>& direction,
                            const M&                        global_metric,
                            const Grid<M::Dim>&             global_grid,
-                           const SimulationParams&         params)
+                           const prm::Parameters&          params)
     -> std::tuple<short, in, real_t, real_t> {
-    const auto sign     = direction.get_sign();
-    const auto dim      = direction.get_dim();
-    const auto min_buff = params.template get<unsigned short>(
-                            "algorithms.current_filters") +
-                          2;
+    const auto sign          = direction.get_sign();
+    const auto dim           = direction.get_dim();
+    const auto min_buff      = params.template get<unsigned short>(
+                                 "algorithms.current_filters") +
+                               2;
     const auto buffer_ncells = min_buff > 5 ? min_buff : 5;
     if (M::CoordType != Coord::Cartesian and (dim != in::x1 or sign > 0)) {
       raise::Error("For non-cartesian coordinates atmosphere BCs is "

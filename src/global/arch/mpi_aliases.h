@@ -19,7 +19,9 @@
 #if defined(MPI_ENABLED)
   #include <mpi.h>
 
+  #include <cstddef>
   #include <cstdint>
+  #include <type_traits>
 #endif
 
 #if !defined(MPI_ENABLED)

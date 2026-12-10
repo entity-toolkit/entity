@@ -27,6 +27,8 @@
 
 #include <Kokkos_Core.hpp>
 
+#include <cstddef>
+
 namespace kernel {
   using namespace ntt;
 
@@ -134,7 +136,7 @@ namespace kernel {
     // (Esirkepov reaches max+O; O=0 zigzag reaches max+1).
     static constexpr int FOOTPRINT_REACH = (O == 0u) ? 1 : static_cast<int>(O);
 #if defined(TILED_DEPOSIT_DRIFT)
-    static constexpr int DRIFT = static_cast<int>(TILED_DEPOSIT_DRIFT);
+    static constexpr int DRIFT = TILED_DEPOSIT_DRIFT;
 #else
     static constexpr int DRIFT = 1;
 #endif
@@ -143,7 +145,7 @@ namespace kernel {
 
     using exec_space  = Kokkos::DefaultExecutionSpace;
     using team_policy = Kokkos::TeamPolicy<exec_space>;
-    using member_t    = typename team_policy::member_type;
+    using member_t    = team_policy::member_type;
 
     ndfield_t<D, 3> J;
     ParticleArrays  prtls;

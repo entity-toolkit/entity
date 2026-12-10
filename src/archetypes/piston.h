@@ -146,8 +146,8 @@ namespace arch {
                                   piston_v) *
                                   dt_to_piston;
 
-    i_w_coll += static_cast<int>(dx_w_coll >= ONE) -
-                static_cast<int>(dx_w_coll < ZERO);
+    i_w_coll  += static_cast<int>(dx_w_coll >= ONE) -
+                 static_cast<int>(dx_w_coll < ZERO);
     dx_w_coll -= static_cast<prtldx_t>(dx_w_coll >= ONE);
     dx_w_coll += static_cast<prtldx_t>(dx_w_coll < ZERO);
 
@@ -157,8 +157,8 @@ namespace arch {
              remaining_dt_inv_energy +
            dx_w_coll;
 
-    particles.i1(p) += static_cast<int>(particles.dx1(p) >= ONE) -
-                       static_cast<int>(particles.dx1(p) < ZERO);
+    particles.i1(p)  += static_cast<int>(particles.dx1(p) >= ONE) -
+                        static_cast<int>(particles.dx1(p) < ZERO);
     particles.dx1(p) -= static_cast<prtldx_t>(particles.dx1(p) >= ONE);
     particles.dx1(p) += static_cast<prtldx_t>(particles.dx1(p) < ZERO);
   }

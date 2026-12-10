@@ -77,7 +77,7 @@ namespace kernel {
         const real_t    u_0_cov { metric.u_0(
           x_Code,
           { particles.ux1(p), particles.ux2(p), particles.ux3(p) },
-          (is_massive) ? ONE : ZERO) };
+          is_massive ? ONE : ZERO) };
         vec_t<Dim::_4D> u_cntrv_4d { ZERO };
         metric.template transform_4d<Idx::D, Idx::U>(
           x_Code,

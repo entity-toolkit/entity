@@ -25,13 +25,15 @@
 
 #include "utils/error.h"
 
-#include <initializer_list>
+#include <array>
+#include <cstddef>
 #include <iomanip>
 #include <ios>
 #include <map>
 #include <ostream>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace dir {
@@ -40,14 +42,15 @@ namespace dir {
   struct Directions {};
 
   template <Dimension D>
-  struct direction_t : public std::vector<short> {
-    direction_t() : std::vector<short>(D, 0) {}
+  struct direction_t : public std::array<short, D> {
+    // all zeros
+    constexpr direction_t() : std::array<short, D> {} {}
 
-    direction_t(std::initializer_list<short> list) : std::vector<short>(list) {
-      raise::ErrorIf(list.size() != D,
-                     "Wrong number of elements in direction_t initializer list",
-                     HERE);
-    }
+    // direction_t<D> { -1, 0, 1 }: exactly D integers
+    template <typename... Ts>
+      requires(sizeof...(Ts) == D and (std::is_integral_v<Ts> and ...))
+    constexpr direction_t(Ts... vals)
+      : std::array<short, D> { static_cast<short>(vals)... } {}
 
     auto hash() const -> short;
 
@@ -134,6 +137,9 @@ namespace dir {
   template <Dimension D>
   using dirs_t = std::vector<direction_t<D>>;
 
+  template <Dimension D, std::size_t N>
+  using dirs_array_t = std::array<direction_t<D>, N>;
+
   template <Dimension D>
   inline auto operator<<(std::ostream& os, const direction_t<D>& dir)
     -> std::ostream& {
@@ -173,89 +179,56 @@ namespace dir {
 
   template <>
   struct Directions<Dim::_1D> {
-    inline static const dirs_t<Dim::_1D> all    = { { -1 }, { 1 } };
-    inline static const dirs_t<Dim::_1D> orth   = { { -1 }, { 1 } };
-    inline static const dirs_t<Dim::_1D> unique = { { 1 } };
+    static constexpr dirs_array_t<Dim::_1D, 2> all {
+      { { -1 }, { 1 } }
+    };
+    static constexpr dirs_array_t<Dim::_1D, 2> orth {
+      { { -1 }, { 1 } }
+    };
+    static constexpr dirs_array_t<Dim::_1D, 1> unique { { { 1 } } };
   };
 
   template <>
   struct Directions<Dim::_2D> {
-    inline static const dirs_t<Dim::_2D> all = {
-      { -1, -1 },
-      { -1,  0 },
-      { -1,  1 },
-      {  0, -1 },
-      {  0,  1 },
-      {  1, -1 },
-      {  1,  0 },
-      {  1,  1 }
+    static constexpr dirs_array_t<Dim::_2D, 8> all {
+      { { -1, -1 }, { -1, 0 }, { -1, 1 }, { 0, -1 }, { 0, 1 }, { 1, -1 }, { 1, 0 }, { 1, 1 } }
     };
-    inline static const dirs_t<Dim::_2D> orth = {
-      { -1,  0 },
-      {  0, -1 },
-      {  0,  1 },
-      {  1,  0 }
+    static constexpr dirs_array_t<Dim::_2D, 4> orth {
+      { { -1, 0 }, { 0, -1 }, { 0, 1 }, { 1, 0 } }
     };
-    inline static const dirs_t<Dim::_2D> unique = {
-      {  0, 1 },
-      {  1, 1 },
-      {  1, 0 },
-      { -1, 1 }
+    static constexpr dirs_array_t<Dim::_2D, 4> unique {
+      { { 0, 1 }, { 1, 1 }, { 1, 0 }, { -1, 1 } }
     };
   };
 
   template <>
   struct Directions<Dim::_3D> {
-    inline static const dirs_t<Dim::_3D> all = {
-      { -1, -1, -1 },
-      { -1, -1,  0 },
-      { -1, -1,  1 },
-      { -1,  0, -1 },
-      { -1,  0,  0 },
-      { -1,  0,  1 },
-      { -1,  1, -1 },
-      { -1,  1,  0 },
-      { -1,  1,  1 },
-      {  0, -1, -1 },
-      {  0, -1,  0 },
-      {  0, -1,  1 },
-      {  0,  0, -1 },
-      {  0,  0,  1 },
-      {  0,  1, -1 },
-      {  0,  1,  0 },
-      {  0,  1,  1 },
-      {  1, -1, -1 },
-      {  1, -1,  0 },
-      {  1, -1,  1 },
-      {  1,  0, -1 },
-      {  1,  0,  0 },
-      {  1,  0,  1 },
-      {  1,  1, -1 },
-      {  1,  1,  0 },
-      {  1,  1,  1 }
+    static constexpr dirs_array_t<Dim::_3D, 26> all {
+      { { -1, -1, -1 }, { -1, -1, 0 }, { -1, -1, 1 }, { -1, 0, -1 },
+       { -1, 0, 0 },   { -1, 0, 1 },  { -1, 1, -1 }, { -1, 1, 0 },
+       { -1, 1, 1 },   { 0, -1, -1 }, { 0, -1, 0 },  { 0, -1, 1 },
+       { 0, 0, -1 },   { 0, 0, 1 },   { 0, 1, -1 },  { 0, 1, 0 },
+       { 0, 1, 1 },    { 1, -1, -1 }, { 1, -1, 0 },  { 1, -1, 1 },
+       { 1, 0, -1 },   { 1, 0, 0 },   { 1, 0, 1 },   { 1, 1, -1 },
+       { 1, 1, 0 },    { 1, 1, 1 } }
     };
-    inline static const dirs_t<Dim::_3D> orth = {
-      { -1,  0,  0 },
-      {  0, -1,  0 },
-      {  0,  0, -1 },
-      {  0,  0,  1 },
-      {  0,  1,  0 },
-      {  1,  0,  0 }
+    static constexpr dirs_array_t<Dim::_3D, 6> orth {
+      { { -1, 0, 0 }, { 0, -1, 0 }, { 0, 0, -1 }, { 0, 0, 1 }, { 0, 1, 0 }, { 1, 0, 0 } }
     };
-    inline static const dirs_t<Dim::_3D> unique = {
-      {  0,  0,  1 },
-      {  0,  1,  0 },
-      {  1,  0,  0 },
-      {  1,  1,  0 },
-      { -1,  1,  0 },
-      {  0,  1,  1 },
-      {  0, -1,  1 },
-      {  1,  0,  1 },
-      { -1,  0,  1 },
-      {  1,  1,  1 },
-      { -1,  1,  1 },
-      {  1, -1,  1 },
-      {  1,  1, -1 }
+    static constexpr dirs_array_t<Dim::_3D, 13> unique {
+      { { 0, 0, 1 },
+       { 0, 1, 0 },
+       { 1, 0, 0 },
+       { 1, 1, 0 },
+       { -1, 1, 0 },
+       { 0, 1, 1 },
+       { 0, -1, 1 },
+       { 1, 0, 1 },
+       { -1, 0, 1 },
+       { 1, 1, 1 },
+       { -1, 1, 1 },
+       { 1, -1, 1 },
+       { 1, 1, -1 } }
     };
   };
 

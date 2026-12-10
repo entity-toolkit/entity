@@ -1,9 +1,13 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
+#include "utils/numeric.h"
+
 #include "metrics/qspherical.h"
 #include "metrics/spherical.h"
 
+#include "framework/containers/particles.h"
 #include "kernels/deposition/currents/global.hpp"
 
 #include <Kokkos_Core.hpp>
@@ -11,6 +15,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <exception>
 #include <iostream>
 #include <map>
 #include <stdexcept>
@@ -107,9 +113,9 @@ namespace {
                                          guard,
                                          static_cast<real_t>(constant::PI) - guard);
     // Independent physical expectation: shapes sum to unity and u_phi=0.2.
-    const real_t expected   = -1.5 * 0.2 /
-                            (std::sqrt(1.05) * r * std::sin(safe_theta));
-    const real_t tol = sizeof(real_t) == sizeof(double) ? 2e-8 : 0.03;
+    const real_t expected = static_cast<real_t>(-1.5 * 0.2 / std::sqrt(1.05)) /
+                            (r * std::sin(safe_theta));
+    const real_t tol      = sizeof(real_t) == sizeof(double) ? 2e-8 : 0.03;
     require(std::abs(sums[2] / expected - 1) < tol,
             label + ": J_phi sum differs from bounded physical expectation; got " +
               std::to_string(sums[2]) + ", expected " + std::to_string(expected));
@@ -158,7 +164,7 @@ namespace {
         const real_t   theta = southern ? pi - angle : angle;
         const real_t   x     = m.template convert<2, Crd::Ph, Crd::Cd>(theta);
         const int      j     = static_cast<int>(x);
-        const prtldx_t dy    = static_cast<prtldx_t>(x - j);
+        const prtldx_t dy = static_cast<prtldx_t>(x - static_cast<real_t>(j));
         checkPosition<O>(m, j, dy, prefix + " near-axis/off-axis");
       }
     }

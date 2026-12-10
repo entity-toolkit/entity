@@ -16,7 +16,7 @@ namespace out {
     if (in.find('_') < in.size()) {
       auto species_str = fmt::splitString(in.substr(in.find('_') + 1), "_");
       for (const auto& specie : species_str) {
-        species.push_back((spidx_t)(std::stoi(specie)));
+        species.push_back(static_cast<spidx_t>(std::stoi(specie)));
       }
     }
     return species;

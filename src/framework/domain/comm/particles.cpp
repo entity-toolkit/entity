@@ -18,7 +18,6 @@
 
   #include <string>
   #include <utility>
-  #include <vector>
 #endif
 
 #include <Kokkos_Core.hpp>

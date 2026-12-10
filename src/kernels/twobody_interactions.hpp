@@ -338,7 +338,7 @@ namespace kernel::mink {
           [&](prtlidx_t i, real_t& lsum) {
             const auto sp1 = static_cast<spidx_t>(combined_idx1(o1 + i) >> 56);
             const auto p1  = static_cast<npart_t>(combined_idx1(o1 + i) &
-                                                 ((1ull << 56) - 1));
+                                                  ((1ull << 56) - 1));
 
             lsum += (interaction_policy.species[sp1 - 1].tag(p1) ==
                      ParticleTag::alive)
@@ -356,7 +356,7 @@ namespace kernel::mink {
           [&](prtlidx_t i, real_t& lsum) {
             const auto sp2 = static_cast<spidx_t>(combined_idx2(o2 + i) >> 56);
             const auto p2  = static_cast<npart_t>(combined_idx2(o2 + i) &
-                                                 ((1ull << 56) - 1));
+                                                  ((1ull << 56) - 1));
 
             lsum += (interaction_policy.species[sp2 - 1].tag(p2) ==
                      ParticleTag::alive)
@@ -433,9 +433,9 @@ namespace kernel::mink {
         const auto sp1 = static_cast<spidx_t>(interaction_pairs(idx, 0) >> 56);
         const auto sp2 = static_cast<spidx_t>(interaction_pairs(idx, 1) >> 56);
         const auto p1  = static_cast<npart_t>(interaction_pairs(idx, 0) &
-                                             ((1ull << 56) - 1));
+                                              ((1ull << 56) - 1));
         const auto p2  = static_cast<npart_t>(interaction_pairs(idx, 1) &
-                                             ((1ull << 56) - 1));
+                                              ((1ull << 56) - 1));
         interaction_policy(sp1, p1, sp2, p2);
       });
   }

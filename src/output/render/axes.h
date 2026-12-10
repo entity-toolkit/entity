@@ -279,7 +279,7 @@ namespace out {
       }
       std::string s;
       if (n < 0) {
-        s += "-";
+        s += '-';
         n  = -n;
       }
       if (n != 1) {
@@ -287,7 +287,7 @@ namespace out {
       }
       s += "PI";
       if (d != 1) {
-        s += "/" + std::to_string(d);
+        s += '/' + std::to_string(d);
       }
       return s;
     }
@@ -341,7 +341,12 @@ namespace out {
       const real_t g0 = static_cast<real_t>(
         std::ceil(static_cast<double>(lo / step)) * step);
       const real_t eps = static_cast<real_t>(1e-6) * step;
-      for (real_t v = g0; v <= hi + static_cast<real_t>(0.5) * step; v += step) {
+      const double nticks = std::floor(static_cast<double>((hi - g0) / step) + 0.5) +
+                            1.0;
+      const auto imax = nticks > 0.0 ? static_cast<std::size_t>(nticks)
+                                     : std::size_t { 0 };
+      for (auto i { 0u }; i < imax; ++i) {
+        const auto v = g0 + static_cast<real_t>(i) * step;
         if (v >= lo - eps and v <= hi + eps) {
           out.push_back((std::fabs(static_cast<double>(v)) < eps) ? ZERO : v);
         }
@@ -627,16 +632,16 @@ namespace out {
              static_cast<real_t>(py0) + dyp * static_cast<real_t>(tl))),
            0,
            c);
-      const std::string lab   = fmtPi(tk.n, tk.d);
+      const std::string lab = fmtPi(tk.n, tk.d);
       // push the (horizontal) label box fully clear of the arc/tick at any
       // angle: offset its center by its own support along the outward direction
-      const real_t      inset = HALF * (static_cast<real_t>(textW(lab, s)) *
-                                     static_cast<real_t>(
-                                       std::fabs(static_cast<double>(dxp))) +
-                                   static_cast<real_t>(ch) *
-                                     static_cast<real_t>(
-                                       std::fabs(static_cast<double>(dyp))));
-      const real_t      lo    = static_cast<real_t>(tl + gap) + inset;
+      const real_t inset    = HALF * (static_cast<real_t>(textW(lab, s)) *
+                                        static_cast<real_t>(
+                                          std::fabs(static_cast<double>(dxp))) +
+                                      static_cast<real_t>(ch) *
+                                        static_cast<real_t>(
+                                          std::fabs(static_cast<double>(dyp))));
+      const real_t lo       = static_cast<real_t>(tl + gap) + inset;
       text(rgba,
            CW,
            CH,
@@ -712,12 +717,11 @@ namespace out {
       p[2] = (m & 4) ? ext[2].second : ext[2].first;
     };
     real_t cx[8], cy[8];
-    bool   ok[8];
     for (int m = 0; m < 8; ++m) {
       real_t p[3];
       corner(m, p);
       real_t a, b;
-      ok[m] = projectToScreen(cam, W, H, p, a, b);
+      projectToScreen(cam, W, H, p, a, b);
       cx[m] = a + static_cast<real_t>(x0);
       cy[m] = b;
     }
@@ -733,7 +737,6 @@ namespace out {
       ccy = b;
     }
 
-    (void)ok;
     // The wireframe "spine" is drawn in the ray-march (depth-occluded), so here
     // we only annotate. For each axis, pick one *silhouette* edge: its two
     // adjacent faces point opposite ways relative to the camera (one toward it,
@@ -798,8 +801,8 @@ namespace out {
       // readable text baseline aligned with the edge direction
       real_t adx = ex, ady = ey;
       readableDir(adx, ady);
-      const real_t numOff = static_cast<real_t>(tl) +
-                            static_cast<real_t>(5 * s); // number center
+      const real_t numOff  = static_cast<real_t>(tl) +
+                             static_cast<real_t>(5 * s); // number center
       const real_t nameOff = static_cast<real_t>(tl) +
                              static_cast<real_t>(14 * s); // axis-name center
       // ticks + numeric labels (numbers rotated along the edge for x & y; the

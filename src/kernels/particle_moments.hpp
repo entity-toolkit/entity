@@ -26,6 +26,7 @@
 #include "framework/containers/particles.h"
 #include "kernels/particle_shapes.hpp"
 
+#include <concepts>
 #include <cstdint>
 #include <vector>
 
@@ -202,7 +203,7 @@ namespace kernel {
         }
         u0 = (mass == ZERO)
                ? (NORM(u_Phys[0], u_Phys[1], u_Phys[2]))
-               : (math::sqrt(ONE + NORM_SQR(u_Phys[0], u_Phys[1], u_Phys[2])));
+               : math::sqrt(ONE + NORM_SQR(u_Phys[0], u_Phys[1], u_Phys[2]));
       } else if constexpr (S == SimEngine::GRPIC) {
         // stress-energy tensor for GR is computed in contravariant basis
         static_assert(D != Dim::_1D, "GRPIC 1D");

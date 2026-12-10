@@ -400,10 +400,10 @@ namespace out {
     const int bar_y = aligned ? span_top : ((H - bar_h) / 2);
 
     // contrasting monochrome for text / frame / ticks
-    const real_t lum = static_cast<real_t>(0.299) * bg[0] +
-                       static_cast<real_t>(0.587) * bg[1] +
-                       static_cast<real_t>(0.114) * bg[2];
-    const std::uint8_t tc = (lum < HALF) ? 255 : 0;
+    const real_t       lum = static_cast<real_t>(0.299) * bg[0] +
+                             static_cast<real_t>(0.587) * bg[1] +
+                             static_cast<real_t>(0.114) * bg[2];
+    const std::uint8_t tc  = (lum < HALF) ? 255 : 0;
 
     // gradient strip (top = vmax, bottom = vmin)
     for (int j = 0; j < bar_h; ++j) {

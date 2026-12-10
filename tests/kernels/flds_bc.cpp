@@ -4,6 +4,7 @@
 #include "arch/kokkos_aliases.h"
 #include "utils/comparators.h"
 #include "utils/error.h"
+#include "utils/numeric.h"
 
 #include "metrics/minkowski.h"
 
@@ -11,9 +12,11 @@
 
 #include <Kokkos_Core.hpp>
 
+#include <exception>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 using namespace ntt;
 using namespace kernel::bc;
@@ -89,8 +92,8 @@ void testFldsBCs(const std::vector<ncells_t>& res) {
       { res[0] + 2 * N_GHOSTS, res[1] + N_GHOSTS, res[2] + N_GHOSTS });
   }
 
-  const auto           xg_edge = (real_t)(sx[0].second);
-  const auto           dx_abs  = (real_t)(res[0] / 10.0);
+  const auto           xg_edge = static_cast<real_t>(sx[0].second);
+  const auto           dx_abs  = static_cast<real_t>(res[0] / 10.0);
   boundaries_t<FldsBC> flds_bc {
     { FldsBC::PERIODIC, FldsBC::PERIODIC },
     { FldsBC::PERIODIC, FldsBC::PERIODIC },

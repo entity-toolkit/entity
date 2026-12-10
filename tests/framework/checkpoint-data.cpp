@@ -12,12 +12,14 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/mpi_aliases.h"
 #include "utils/comparators.h"
 #include "utils/error.h"
 #include "utils/formatting.h"
 
 #include "metrics/minkowski.h"
 
+#include "framework/containers/species.h"
 #include "framework/domain/metadomain.h"
 #include "framework/parameters/parameters.h"
 
@@ -29,15 +31,17 @@
   #include <mpi.h>
 #endif
 
+#include <exception>
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace ntt;
 using namespace metric;
 
-const std::string CHECKPOINT_DIR = "test_checkpoint_data";
+constexpr std::string_view CHECKPOINT_DIR = "test_checkpoint_data";
 
 void cleanup() {
   std::filesystem::remove_all(CHECKPOINT_DIR);
@@ -51,7 +55,7 @@ auto main(int argc, char* argv[]) -> int {
 
     const std::vector<ncells_t> res { 64 };
     const boundaries_t<real_t>  init_extent {
-       { static_cast<real_t>(0.0), static_cast<real_t>(10.0) }
+      { static_cast<real_t>(0.0), static_cast<real_t>(10.0) }
     };
     const boundaries_t<FldsBC> fldsbc {
       { FldsBC::PERIODIC, FldsBC::PERIODIC }
@@ -89,7 +93,7 @@ auto main(int argc, char* argv[]) -> int {
     raise::ErrorIf(mpi_size != 2, "this test requires exactly 2 MPI ranks", HERE);
     // asymmetric split: 40+24=64; exercises redecomposeFromCheckpoint
     const std::vector<ncells_t> saved_ncells_per_dom { 40, 24 };
-    const real_t                x_split = init_extent[0].second *
+    const real_t x_split = init_extent[0].second *
                            static_cast<real_t>(saved_ncells_per_dom[0]) /
                            static_cast<real_t>(64);
 #endif

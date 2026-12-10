@@ -96,15 +96,15 @@ namespace out {
         if (id() == FldsID::T) {
           tmp += m_name.substr(1, 2);
         } else if (id() == FldsID::A) {
-          tmp += "3";
+          tmp += '3';
         } else if (is_field() || id() == FldsID::V) {
-          tmp += "i";
+          tmp += 'i';
         }
         if (not species.empty()) {
-          tmp += "_";
+          tmp += '_';
           for (auto& s : species) {
             tmp += std::to_string(s);
-            tmp += "_";
+            tmp += '_';
           }
           tmp.pop_back();
         }
@@ -138,10 +138,10 @@ namespace out {
         tmp += std::to_string(c);
       }
       if (not species.empty()) {
-        tmp += "_";
+        tmp += '_';
         for (auto& s : species) {
           tmp += std::to_string(s);
-          tmp += "_";
+          tmp += '_';
         }
         tmp.pop_back();
       }

@@ -1,7 +1,12 @@
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
 #include "traits/pgen.h"
 #include "utils/numeric.h"
+
+#include <cstdint>
+#include <string>
+#include <utility>
 
 using namespace ntt;
 

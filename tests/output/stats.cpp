@@ -1,11 +1,15 @@
 #include "output/stats.h"
 
 #include "enums.h"
+#include "global.h"
 
 #include "utils/error.h"
 
+#include <cstdint>
+#include <exception>
 #include <iostream>
 #include <string>
+#include <vector>
 
 auto main() -> int {
   using namespace stats;
@@ -16,7 +20,7 @@ auto main() -> int {
       raise::ErrorIf(not e.is_vector(), "E^2 should be a vector quantity", HERE);
       raise::ErrorIf(e.is_moment(), "E^2 should not be a moment", HERE);
       raise::ErrorIf(e.id() != StatsID::E2, "E^2 should have ID StatsID::E2", HERE);
-      raise::ErrorIf(e.species.size() != 0, "E^2 should have no species", HERE);
+      raise::ErrorIf(!e.species.empty(), "E^2 should have no species", HERE);
       raise::ErrorIf(e.comp.size() != 3, "E^2 should have 3 components", HERE);
       raise::ErrorIf(e.name() != "Ei^2", "E^2 should have name `Ei^2`", HERE);
     }
@@ -26,7 +30,7 @@ auto main() -> int {
       raise::ErrorIf(not e.is_vector(), "ExB should be a vector quantity", HERE);
       raise::ErrorIf(e.is_moment(), "ExB should not be a moment", HERE);
       raise::ErrorIf(e.id() != StatsID::ExB, "ExB should have ID StatsID::ExB", HERE);
-      raise::ErrorIf(e.species.size() != 0, "ExB should have no species", HERE);
+      raise::ErrorIf(!e.species.empty(), "ExB should have no species", HERE);
       raise::ErrorIf(e.comp.size() != 3, "ExB should have 3 components", HERE);
       raise::ErrorIf(e.name() != "ExBi", "ExB should have name `ExBi`", HERE);
     }
@@ -38,8 +42,8 @@ auto main() -> int {
       raise::ErrorIf(e.id() != StatsID::JdotE,
                      "J.E should have ID StatsID::JdotE",
                      HERE);
-      raise::ErrorIf(e.species.size() != 0, "J.E should have no species", HERE);
-      raise::ErrorIf(e.comp.size() != 0, "J.E should have no components", HERE);
+      raise::ErrorIf(!e.species.empty(), "J.E should have no species", HERE);
+      raise::ErrorIf(!e.comp.empty(), "J.E should have no components", HERE);
       raise::ErrorIf(e.name() != "J.E", "J.E should have name `J.E`", HERE);
     }
 
@@ -50,7 +54,7 @@ auto main() -> int {
                      "Rho should have ID StatsID::Rho",
                      HERE);
       raise::ErrorIf(rho.name() != "Rho_1_3", "Rho should have name `Rho_1_3`", HERE);
-      raise::ErrorIf(rho.comp.size() != 0, "Rho should have 0 components", HERE);
+      raise::ErrorIf(!rho.comp.empty(), "Rho should have 0 components", HERE);
       raise::ErrorIf(not(rho.species == std::vector<spidx_t> { 1, 3 }),
                      "Rho should have species 1 and 3",
                      HERE);

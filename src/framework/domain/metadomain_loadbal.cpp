@@ -21,7 +21,6 @@
 
   #include <algorithm>
   #include <cmath>
-  #include <cstddef>
   #include <limits>
   #include <utility>
   #include <vector>
@@ -280,15 +279,15 @@ namespace ntt {
       std::vector<int> bnd_shift(N + 1, 0);
       const int        cap = static_cast<int>(max_shift_cells);
       for (auto k { 1u }; k < N; ++k) {
-        const auto l_load      = load_per_pos[d][k - 1];
-        const auto r_load      = load_per_pos[d][k];
-        const auto l_density   = (ncells_per_pos[d][k - 1] > 0)
-                                   ? l_load /
+        const auto l_load = load_per_pos[d][k - 1];
+        const auto r_load = load_per_pos[d][k];
+        const auto l_density = (ncells_per_pos[d][k - 1] > 0)
+                                 ? l_load /
                                      static_cast<double>(ncells_per_pos[d][k - 1])
-                                   : 0.0;
+                                 : 0.0;
         const auto r_density   = (ncells_per_pos[d][k] > 0)
                                    ? r_load /
-                                     static_cast<double>(ncells_per_pos[d][k])
+                                       static_cast<double>(ncells_per_pos[d][k])
                                    : 0.0;
         const auto avg_density = std::max(0.5 * (l_density + r_density), 1.0);
         // Move boundary towards the lighter side. Halve the gradient so that

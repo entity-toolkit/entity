@@ -12,12 +12,15 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/mpi_aliases.h"
 #include "utils/comparators.h"
 #include "utils/error.h"
 #include "utils/formatting.h"
+#include "utils/numeric.h"
 
 #include "metrics/minkowski.h"
 
+#include "framework/containers/species.h"
 #include "framework/domain/metadomain.h"
 #include "framework/parameters/parameters.h"
 
@@ -30,15 +33,18 @@
 #endif
 
 #include <cstddef>
+#include <exception>
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace ntt;
 using namespace metric;
 
-const std::string SIMNAME = "test_spectra";
+constexpr std::string_view SIMNAME = "test_spectra";
 
 namespace {
   constexpr ncells_t    NX1 = 16, NX2 = 12;
@@ -54,16 +60,18 @@ namespace {
   };
 
   // dx = 0.5 in both directions, so no particle sits on a bin edge
-  const std::vector<TestPrtl> PRTLS {
-    {  0,  0,   1.5, 1.0,  true, 0, 0, 0 },
-    {  2,  3,   1.5, 2.0,  true, 0, 0, 0 }, // accumulates with the previous one
-    {  6,  1,   2.5, 1.0,  true, 1, 0, 1 },
-    {  9,  7,   3.5, 1.0,  true, 2, 1, 2 },
-    { 15, 11,   4.5, 1.0,  true, 3, 2, 3 },
-    {  5,  9,   1.5, 3.0,  true, 1, 2, 0 },
-    { 13,  5, 100.0, 1.0,  true, 3, 1, 3 }, // above e_max -> last energy bin
-    { 11, 11,   2.5, 5.0, false, 0, 0, 0 }, // dead -> not counted
-  };
+  auto PRTLS() -> std::vector<TestPrtl> {
+    return {
+      {  0,  0,   1.5, 1.0,  true, 0, 0, 0 },
+      {  2,  3,   1.5, 2.0,  true, 0, 0, 0 }, // accumulates with the previous one
+      {  6,  1,   2.5, 1.0,  true, 1, 0, 1 },
+      {  9,  7,   3.5, 1.0,  true, 2, 1, 2 },
+      { 15, 11,   4.5, 1.0,  true, 3, 2, 3 },
+      {  5,  9,   1.5, 3.0,  true, 1, 2, 0 },
+      { 13,  5, 100.0, 1.0,  true, 3, 1, 3 }, // above e_max -> last energy bin
+      { 11, 11,   2.5, 5.0, false, 0, 0, 0 }, // dead -> not counted
+    };
+  }
 
   void cleanup() {
     std::filesystem::remove_all(SIMNAME);
@@ -98,8 +106,8 @@ auto main(int argc, char* argv[]) -> int {
 
     const std::vector<ncells_t> res { NX1, NX2 };
     const boundaries_t<real_t>  extent {
-       { static_cast<real_t>(0.0), static_cast<real_t>(NX1) },
-       { static_cast<real_t>(0.0), static_cast<real_t>(NX2) }
+      { static_cast<real_t>(0.0), static_cast<real_t>(NX1) },
+      { static_cast<real_t>(0.0), static_cast<real_t>(NX2) }
     };
     const boundaries_t<FldsBC> fldsbc {
       { FldsBC::PERIODIC, FldsBC::PERIODIC },
@@ -146,6 +154,8 @@ auto main(int argc, char* argv[]) -> int {
     const auto off   = local->offset_ncells();
     const auto nloc  = local->mesh.n_active();
 
+    const auto& prtls = ::PRTLS();
+
     // place the particles that fall into this subdomain
     {
       auto& sp = local->species[0];
@@ -159,7 +169,7 @@ auto main(int argc, char* argv[]) -> int {
       auto tag_h = Kokkos::create_mirror_view(sp.tag);
 
       npart_t np { 0 };
-      for (const auto& p : PRTLS) {
+      for (const auto& p : prtls) {
         if (p.gi1 < off[0] or p.gi1 >= off[0] + nloc[0] or p.gi2 < off[1] or
             p.gi2 >= off[1] + nloc[1]) {
           continue;
@@ -185,8 +195,8 @@ auto main(int argc, char* argv[]) -> int {
     }
 
     SimulationParams params;
-    params.set("simulation.name", SIMNAME);
-    params.set("output.format", std::string { "BPFile" });
+    params.set("simulation.name", std::string(SIMNAME));
+    params.set("output.format", std::string("BPFile"));
     params.set("output.debug.ghosts", false);
     params.set("output.fields.quantities", std::vector<std::string> {});
     params.set("output.fields.custom", std::vector<std::string> {});
@@ -239,7 +249,7 @@ auto main(int argc, char* argv[]) -> int {
           HERE);
 
         std::vector<real_t> expected(NB1 * NB2 * NBE, ZERO);
-        for (const auto& p : PRTLS) {
+        for (const auto& p : prtls) {
           if (p.alive) {
             expected[(p.b1 * NB2 + p.b2) * NBE + p.be] += p.weight;
           }

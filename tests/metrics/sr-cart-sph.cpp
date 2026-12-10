@@ -2,11 +2,14 @@
 
 #include "arch/kokkos_aliases.h"
 #include "utils/comparators.h"
+#include "utils/numeric.h"
 
 #include "metrics/minkowski.h"
 #include "metrics/qspherical.h"
 #include "metrics/spherical.h"
 
+#include <cstddef>
+#include <exception>
 #include <iostream>
 #include <limits>
 #include <map>
@@ -52,8 +55,8 @@ void testMetric(const std::vector<ncells_t>&         res,
                 const boundaries_t<real_t>&          ext,
                 const real_t                         acc    = ONE,
                 const std::map<std::string, real_t>& params = {}) {
-  errorIf(res.size() != (std::size_t)(M::Dim), "res.size() != M.dim");
-  errorIf(ext.size() != (std::size_t)(M::Dim), "ext.size() != M.dim");
+  errorIf(res.size() != static_cast<std::size_t>(M::Dim), "res.size() != M.dim");
+  errorIf(ext.size() != static_cast<std::size_t>(M::Dim), "ext.size() != M.dim");
   for (const auto& e : ext) {
     errorIf(e.first >= e.second, "e.first >= e.second");
   }
@@ -82,7 +85,7 @@ void testMetric(const std::vector<ncells_t>&         res,
       coord_t<M::PrtlDim> x_Cart { ZERO };
 
       for (auto d { 0u }; d < M::Dim; ++d) {
-        x_Code_1[d] = (real_t)(idx[d]) + HALF;
+        x_Code_1[d] = static_cast<real_t>(idx[d]) + HALF;
       }
       metric.template convert_xyz<Crd::Cd, Crd::XYZ>(x_Code_1, x_Cart);
       metric.template convert_xyz<Crd::XYZ, Crd::Cd>(x_Cart, x_Code_2);
@@ -139,8 +142,8 @@ auto main(int argc, char* argv[]) -> int {
       { 0.0, constant::PI }
     };
     const auto params = std::map<std::string, real_t> {
-      { "r0",         -ONE },
-      {  "h", (real_t)0.25 }
+      { "r0",                      -ONE },
+      {  "h", static_cast<real_t>(0.25) }
     };
 
     testMetric<Minkowski<Dim::_1D>>({ 128 }, ext1dcart);

@@ -27,9 +27,8 @@
 
 #include "arch/kokkos_aliases.h"
 #include "utils/numeric.h"
+#include "utils/param_container.h"
 #include "utils/tools.h"
-
-#include "framework/parameters/parameters.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -261,8 +260,8 @@ namespace out {
      * @param params simulation parameters (see ntt::params::Render)
      * @param global_extent global physical box, for default camera framing
      */
-    void init(const ntt::SimulationParams& params,
-              const boundaries_t<real_t>&  global_extent);
+    void init(const prm::Parameters&      params,
+              const boundaries_t<real_t>& global_extent);
 
     [[nodiscard]]
     auto shouldRender(timestep_t step, simtime_t time) -> bool {

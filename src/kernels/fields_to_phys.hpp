@@ -129,9 +129,9 @@ namespace kernel {
         vec_t<Dim::_3D> f_int { ZERO }, f_fin { ZERO };
         auto            cell_center = false;
         if (flags & PrepareOutput::InterpToCellCenterFromEdges) {
-          f_int[0]    = INV_2 * (Ffrom(i1, i2, cf1) + Ffrom(i1, i2 + 1, cf1));
-          f_int[1]    = INV_2 * (Ffrom(i1, i2, cf2) + Ffrom(i1 + 1, i2, cf2));
-          f_int[2]    = INV_4 * (Ffrom(i1, i2, cf3) + Ffrom(i1 + 1, i2, cf3) +
+          f_int[0] = INV_2 * (Ffrom(i1, i2, cf1) + Ffrom(i1, i2 + 1, cf1));
+          f_int[1] = INV_2 * (Ffrom(i1, i2, cf2) + Ffrom(i1 + 1, i2, cf2));
+          f_int[2] = INV_4 * (Ffrom(i1, i2, cf3) + Ffrom(i1 + 1, i2, cf3) +
                               Ffrom(i1, i2 + 1, cf3) + Ffrom(i1 + 1, i2 + 1, cf3));
           cell_center = true;
         } else if (flags & PrepareOutput::InterpToCellCenterFromFaces) {

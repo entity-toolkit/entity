@@ -347,9 +347,9 @@ namespace metric {
                            (in == Idx::D && out == Idx::PD)) {
         // phys cntrv -> cntrv || cov -> phys cov
         if constexpr (i == 1) {
-          return v_in * dchi_inv / (math::exp(xi[0] * dchi + chi_min));
+          return v_in * dchi_inv / math::exp(xi[0] * dchi + chi_min);
         } else if constexpr (i == 2) {
-          return v_in * deta_inv / (dtheta_deta(xi[1] * deta + eta_min));
+          return v_in * deta_inv / dtheta_deta(xi[1] * deta + eta_min);
         } else if constexpr (D == Dim::_2D) {
           return v_in;
         } else {

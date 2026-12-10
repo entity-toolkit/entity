@@ -481,10 +481,10 @@ namespace out {
     ts.cell_start = array_t<int*>("fl_cell_start_empty", 1);
     ts.seg_idx    = array_t<int*>("fl_seg_idx_empty", 1);
     ts.lut        = buildLUT("inferno",
-                      2,
+                             2,
                              {
-                        { ZERO, ONE },
-                        {  ONE, ONE }
+                               { ZERO, ONE },
+                               {  ONE, ONE }
     });
     return ts;
   }
@@ -620,10 +620,10 @@ namespace out {
     cs.enabled = false;
     cs.psi     = array_t<real_t*>("fl_psi_empty", 1);
     cs.lut     = buildLUT("inferno",
-                      2,
+                          2,
                           {
-                        { ZERO, ONE },
-                        {  ONE, ONE }
+                            { ZERO, ONE },
+                            {  ONE, ONE }
     });
     return cs;
   }
@@ -716,10 +716,10 @@ namespace out {
       return lines;
     }
     const real_t rmin = cf.origin[0], thmin = cf.origin[1];
-    const real_t rmax  = rmin + static_cast<real_t>(cf.n[0]) * cf.dx[0];
-    const real_t thmax = thmin + static_cast<real_t>(cf.n[1]) * cf.dx[1];
-    const real_t h     = std::max(cfg.step_frac, static_cast<real_t>(1e-3)) *
-                     cf.dx[0]; // step ~ a coarse dr (a length)
+    const real_t rmax    = rmin + static_cast<real_t>(cf.n[0]) * cf.dx[0];
+    const real_t thmax   = thmin + static_cast<real_t>(cf.n[1]) * cf.dx[1];
+    const real_t h       = std::max(cfg.step_frac, static_cast<real_t>(1e-3)) *
+                           cf.dx[0]; // step ~ a coarse dr (a length)
     const real_t max_len = cfg.max_len_frac * rmax * static_cast<real_t>(2);
     const real_t eps     = static_cast<real_t>(1e-20);
 

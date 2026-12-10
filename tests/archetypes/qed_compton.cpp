@@ -2,6 +2,10 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+#include "utils/error.h"
+#include "utils/formatting.h"
+#include "utils/numeric.h"
+#include "utils/param_container.h"
 
 #include "archetypes/qed/compton.h"
 #include "framework/containers/particles.h"
@@ -10,6 +14,8 @@
 #include <Kokkos_Core.hpp>
 
 #include <array>
+#include <cmath>
+#include <exception>
 #include <iostream>
 #include <vector>
 
@@ -29,7 +35,7 @@ void fill_random(array_t<int*>&        i1,
   Kokkos::parallel_for(
     "FillRandom",
     npart,
-    KOKKOS_LAMBDA(const npart_t p) {
+    Lambda(const npart_t p) {
       auto gen = rpool.get_state();
       i1(p)    = static_cast<int>(gen.urand() % static_cast<unsigned int>(nx1));
       i2(p)    = static_cast<int>(gen.urand() % static_cast<unsigned int>(nx2));
@@ -229,7 +235,7 @@ auto main(int argc, char* argv[]) -> int {
       const auto fin_energy = fin_energies[0] + fin_energies[1] + fin_energies[2];
       const auto init_energy = init_energies[0] + init_energies[1] +
                                init_energies[2];
-      const auto fin_mom_x1 = fin_moms_x1[0] + fin_moms_x1[1] + fin_moms_x1[2];
+      const auto fin_mom_x1  = fin_moms_x1[0] + fin_moms_x1[1] + fin_moms_x1[2];
       const auto init_mom_x1 = init_moms_x1[0] + init_moms_x1[1] + init_moms_x1[2];
       const auto fin_mom_x2 = fin_moms_x2[0] + fin_moms_x2[1] + fin_moms_x2[2];
       const auto init_mom_x2 = init_moms_x2[0] + init_moms_x2[1] + init_moms_x2[2];

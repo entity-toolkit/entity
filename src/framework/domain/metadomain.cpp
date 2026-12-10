@@ -369,8 +369,8 @@ namespace ntt {
 
   template <SimEngine::type S, MetricClass M>
   void Metadomain<S, M>::metricCompatibilityCheck() const {
-    const auto epsilon = std::numeric_limits<real_t>::epsilon() *
-                         static_cast<real_t>(100.0);
+    const auto epsilon             = std::numeric_limits<real_t>::epsilon() *
+                                     static_cast<real_t>(100.0);
     const auto dx_min              = g_mesh.metric.dxMin();
     auto       dx_min_from_domains = std::numeric_limits<real_t>::infinity();
     for (unsigned int idx { 0 }; idx < g_ndomains; ++idx) {

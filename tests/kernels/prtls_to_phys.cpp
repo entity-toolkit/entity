@@ -8,15 +8,12 @@
 #include "utils/error.h"
 #include "utils/numeric.h"
 
-#include "metrics/kerr_schild.h"
-#include "metrics/kerr_schild_0.h"
-#include "metrics/minkowski.h"
-#include "metrics/qkerr_schild.h"
 #include "metrics/qspherical.h"
 #include "metrics/spherical.h"
 
 #include <Kokkos_Core.hpp>
 
+#include <exception>
 #include <iostream>
 #include <map>
 #include <string>
@@ -168,15 +165,21 @@ void testPrtl2PhysSR(const std::vector<ncells_t>&         res,
     nprtl,
     Lambda(prtlidx_t p) {
       // init "random" values
-      i1(p)     = p % 10;
-      i2(p)     = (p + nprtl) % 10;
-      dx1(p)    = (prtldx_t)(p) / (prtldx_t)(2 * nprtl);
-      dx2(p)    = (prtldx_t)(1.0) - (prtldx_t)(p) / (prtldx_t)(2 * nprtl);
-      phi(p)    = constant::TWO_PI * (real_t)(p) / (real_t)(nprtl);
-      ux1(p)    = ((real_t)(p) - (real_t)(nprtl) / 2) / (real_t)(2 * nprtl);
-      ux2(p)    = ((real_t)(p) - (real_t)(nprtl) / 4) / (real_t)(9 * nprtl);
-      ux3(p)    = ((real_t)(p) - (real_t)(nprtl) / 2) / (real_t)(5 * nprtl);
-      weight(p) = (real_t)(25) + (real_t)(p) / (real_t)(nprtl);
+      i1(p)     = static_cast<int>(p % 10);
+      i2(p)     = static_cast<int>((p + nprtl) % 10);
+      dx1(p)    = static_cast<prtldx_t>(p) / static_cast<prtldx_t>(2 * nprtl);
+      dx2(p)    = static_cast<prtldx_t>(1.0) -
+                  static_cast<prtldx_t>(p) / static_cast<prtldx_t>(2 * nprtl);
+      phi(p)    = static_cast<real_t>(constant::TWO_PI * p) /
+                  static_cast<real_t>(nprtl);
+      ux1(p)    = (static_cast<real_t>(p) - static_cast<real_t>(nprtl) / 2) /
+                  static_cast<real_t>(2 * nprtl);
+      ux2(p)    = (static_cast<real_t>(p) - static_cast<real_t>(nprtl) / 4) /
+                  static_cast<real_t>(9 * nprtl);
+      ux3(p)    = (static_cast<real_t>(p) - static_cast<real_t>(nprtl) / 2) /
+                  static_cast<real_t>(5 * nprtl);
+      weight(p) = static_cast<real_t>(25) +
+                  static_cast<real_t>(p) / static_cast<real_t>(nprtl);
       pld_i(p, pldi::spcCtr) = p;
       if (p % stride == 0) {
         out_indices(p / stride) = p;

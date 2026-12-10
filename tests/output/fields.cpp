@@ -1,11 +1,15 @@
 #include "output/fields.h"
 
 #include "enums.h"
+#include "global.h"
 
 #include "utils/error.h"
 
+#include <cstdint>
+#include <exception>
 #include <iostream>
 #include <string>
+#include <vector>
 
 auto main() -> int {
   using namespace out;
@@ -17,7 +21,7 @@ auto main() -> int {
       raise::ErrorIf(not e.is_efield(), "E should be a field", HERE);
       raise::ErrorIf(e.is_moment(), "E should not be a moment", HERE);
       raise::ErrorIf(e.id() != FldsID::E, "E should have ID FldsID::E", HERE);
-      raise::ErrorIf(e.species.size() != 0, "E should have no species", HERE);
+      raise::ErrorIf(!e.species.empty(), "E should have no species", HERE);
       raise::ErrorIf(e.comp.size() != 3, "E should have 3 components", HERE);
       raise::ErrorIf(e.name() != "fEi", "E should have name `Ei`", HERE);
       raise::ErrorIf(e.name(0) != "fE1", "E should have name `E1`", HERE);
@@ -37,7 +41,7 @@ auto main() -> int {
       raise::ErrorIf(rho.is_field(), "Rho should not be a field", HERE);
       raise::ErrorIf(rho.id() != FldsID::Rho, "Rho should have ID FldsID::Rho", HERE);
       raise::ErrorIf(rho.name() != "fRho_1_3", "Rho should have name `Rho_1_3`", HERE);
-      raise::ErrorIf(rho.comp.size() != 0, "Rho should have 0 components", HERE);
+      raise::ErrorIf(!rho.comp.empty(), "Rho should have 0 components", HERE);
       raise::ErrorIf(rho.prepare_flag != PrepareOutput::None,
                      "Rho should not have any prepare flags",
                      HERE);
@@ -58,8 +62,8 @@ auto main() -> int {
                      "divE should have ID FldsID::divE",
                      HERE);
       raise::ErrorIf(dive.name() != "fDivE", "divE should have name `fDivE`", HERE);
-      raise::ErrorIf(dive.comp.size() != 0, "divE should have 0 components", HERE);
-      raise::ErrorIf(dive.species.size() != 0, "divE should have no species", HERE);
+      raise::ErrorIf(!dive.comp.empty(), "divE should have 0 components", HERE);
+      raise::ErrorIf(!dive.species.empty(), "divE should have no species", HERE);
       raise::ErrorIf(dive.prepare_flag != PrepareOutput::None,
                      "divE should not have any prepare flags",
                      HERE);

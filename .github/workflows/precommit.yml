@@ -20,7 +20,7 @@ jobs:
     env:
       # keep in step with the tools of the nix dev shell (dev/nix): formatting output can
       # change between clang-format releases
-      CLANG_FORMAT_VERSION: "21.1.*"
+      CLANG_FORMAT_VERSION: "23.1.*"
       CMAKE_FORMAT_VERSION: "0.6.13"
       TOMBI_VERSION: "1.5.*"
     steps:

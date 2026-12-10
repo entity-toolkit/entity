@@ -5,9 +5,9 @@
 #include "traits/metric.h"
 #include "utils/error.h"
 #include "utils/formatting.h"
+#include "utils/param_container.h"
 
 #include "framework/domain/metadomain.h"
-#include "framework/parameters/parameters.h"
 #include "framework/specialization_registry.h"
 #include "output/checkpoint.h"
 
@@ -22,8 +22,8 @@
 namespace ntt {
 
   template <SimEngine::type S, MetricClass M>
-  void Metadomain<S, M>::InitCheckpointWriter(adios2::ADIOS*          ptr_adios,
-                                              const SimulationParams& params) {
+  void Metadomain<S, M>::InitCheckpointWriter(adios2::ADIOS*         ptr_adios,
+                                              const prm::Parameters& params) {
     raise::ErrorIf(ptr_adios == nullptr, "adios == nullptr", HERE);
     raise::ErrorIf(
       l_subdomain_indices().size() != 1,
@@ -96,9 +96,8 @@ namespace ntt {
 
   // NOLINTBEGIN(bugprone-macro-parentheses)
 #define METADOMAIN_CHECKPOINTS(S, M, D)                                        \
-  template void Metadomain<S, M<D>>::InitCheckpointWriter(                     \
-    adios2::ADIOS*,                                                            \
-    const SimulationParams&);
+  template void Metadomain<S, M<D>>::InitCheckpointWriter(adios2::ADIOS*,      \
+                                                          const prm::Parameters&);
 
   NTT_FOREACH_SPECIALIZATION(METADOMAIN_CHECKPOINTS)
 #undef METADOMAIN_CHECKPOINTS

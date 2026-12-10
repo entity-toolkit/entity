@@ -1,4 +1,4 @@
-#if defined(MPI_ENABLED)
+#if defined(MPI_ENABLED) && defined(OUTPUT_ENABLED)
   #include "enums.h"
   #include "global.h"
 
@@ -18,12 +18,10 @@
   #include <mpi.h>
 
   #include <string>
+  #include <utility>
   #include <vector>
-#endif // MPI_ENABLED
 
 namespace ntt {
-
-#if defined(MPI_ENABLED) && defined(OUTPUT_ENABLED)
   template <SimEngine::type S, MetricClass M>
   void ExtractVectorPotential(ndfield_t<M::Dim, 6>& buffer,
                               array_t<real_t*>&     aphi_r,
@@ -119,7 +117,8 @@ namespace ntt {
   NTT_FOREACH_SPECIALIZATION(COMMVECTORPOTENTIAL)
 
   #undef COMMVECTORPOTENTIAL
-#endif
   // NOLINTEND(bugprone-macro-parentheses)
 
 } // namespace ntt
+
+#endif

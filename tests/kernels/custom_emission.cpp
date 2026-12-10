@@ -1,6 +1,9 @@
+#include "enums.h"
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+#include "utils/error.h"
+#include "utils/numeric.h"
 
 #include "metrics/minkowski.h"
 
@@ -8,10 +11,12 @@
 #include "kernels/injectors.hpp"
 #include "kernels/pushers/context.h"
 #include "kernels/pushers/sr.hpp"
+#include "kernels/pushers/sr_policies.h"
 
 #include <Kokkos_Core.hpp>
 #include <Kokkos_Pair.hpp>
 
+#include <exception>
 #include <iostream>
 #include <vector>
 

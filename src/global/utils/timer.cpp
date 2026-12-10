@@ -89,7 +89,7 @@ namespace timer {
 
       const auto per_npart  = all_nparts[max_idx] > 0
                                 ? max_time /
-                                   static_cast<duration_t>(all_nparts[max_idx])
+                                    static_cast<duration_t>(all_nparts[max_idx])
                                 : 0.0;
       const auto per_ncells = all_ncells[max_idx] > 0
                                 ? max_time /

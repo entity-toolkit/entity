@@ -4,12 +4,12 @@
 #include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
 #include "utils/error.h"
+#include "utils/param_container.h"
 
 #include "framework/containers/particles.h"
 #include "framework/domain/domain.h"
 #include "framework/domain/mesh.h"
 #include "framework/domain/metadomain.h"
-#include "framework/parameters/parameters.h"
 #include "framework/specialization_registry.h"
 #include "kernels/particle_energy_distribution.hpp"
 
@@ -82,10 +82,10 @@ namespace ntt {
   }
 
   template <SimEngine::type S, MetricClass M>
-  void Metadomain<S, M>::WriteSpectra(const SimulationParams& params,
-                                      Domain<S, M>*           local_domain,
-                                      timestep_t              current_step,
-                                      simtime_t               current_time) {
+  void Metadomain<S, M>::WriteSpectra(const prm::Parameters& params,
+                                      Domain<S, M>*          local_domain,
+                                      timestep_t             current_step,
+                                      simtime_t              current_time) {
     constexpr auto dim = static_cast<std::size_t>(M::Dim);
     g_writer.beginWriting(WriteMode::Spectra, current_step, current_time);
     const auto log_bins = params.template get<bool>("output.spectra.log_bins");
@@ -190,7 +190,7 @@ namespace ntt {
         array_t<real_t*> xi { "xi", num_spatial_bins[d] + 1 };
         // # of cells per spatial bin in direction `d` (fractional)
         const auto       dncells = static_cast<real_t>(n_active[d]) /
-                             static_cast<real_t>(num_spatial_bins[d]);
+                                   static_cast<real_t>(num_spatial_bins[d]);
         if (d == 0) {
           GenerateSpatialBins<1>(xi, metric, dncells, num_spatial_bins[d]);
         } else if (d == 1) {
@@ -212,7 +212,7 @@ namespace ntt {
 
   // NOLINTBEGIN(bugprone-macro-parentheses)
 #define METADOMAIN_OUTPUT(S, M, D)                                             \
-  template void Metadomain<S, M<D>>::WriteSpectra(const SimulationParams&,     \
+  template void Metadomain<S, M<D>>::WriteSpectra(const prm::Parameters&,      \
                                                   Domain<S, M<D>>*,            \
                                                   timestep_t,                  \
                                                   simtime_t);

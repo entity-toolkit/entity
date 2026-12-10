@@ -24,7 +24,6 @@
 #include "engines/srpic/utils.h"
 #include "framework/domain/domain.h"
 #include "framework/domain/grid.h"
-#include "framework/parameters/parameters.h"
 #include "kernels/pushers/context.h"
 #include "kernels/pushers/sr.hpp"
 #include "kernels/pushers/sr_policies.h"
@@ -40,7 +39,7 @@ namespace ntt::srpic {
                     const Grid<M::Dim>&          global_grid,
                     const M&                     global_metric,
                     const prm::Parameters&       engine_params,
-                    const SimulationParams&      params,
+                    const prm::Parameters&       params,
                     const PG&                    pgen) {
     const auto dt   = engine_params.get<real_t>("dt");
     const auto time = engine_params.get<simtime_t>("time");

@@ -5,12 +5,12 @@
 #include "traits/metric.h"
 #include "utils/error.h"
 #include "utils/numeric.h"
+#include "utils/param_container.h"
 
 #include "framework/containers/particles.h"
 #include "framework/domain/domain.h"
 #include "framework/domain/mesh.h"
 #include "framework/domain/metadomain.h"
-#include "framework/parameters/parameters.h"
 #include "framework/specialization_registry.h"
 #include "kernels/divergences.hpp"
 #include "kernels/fields_to_phys.hpp"
@@ -32,8 +32,8 @@
 namespace ntt {
 
   template <SimEngine::type S, MetricClass M, FldsID::type F>
-  void ComputeMoments(const SimulationParams& params,
-                      const Mesh<M>&          mesh,
+  void ComputeMoments(const prm::Parameters& params,
+                      const Mesh<M>&         mesh,
                       const std::vector<Particles<M::Dim, M::CoordType>>& prtl_species,
                       const std::vector<spidx_t>&      species,
                       const std::vector<std::uint8_t>& components,
@@ -97,7 +97,7 @@ namespace ntt {
         Lambda(cellidx_t i1, cellidx_t i2) {
           const real_t   i1_ { COORD(i1) };
           const ncells_t k_min = 0;
-          const ncells_t k_max = (i2 - (N_GHOSTS));
+          const ncells_t k_max = i2 - N_GHOSTS;
           real_t         A3    = ZERO;
           for (auto k { k_min }; k <= k_max; ++k) {
             const real_t k_ = static_cast<real_t>(k);
@@ -173,12 +173,12 @@ namespace ntt {
   }
 
   template <SimEngine::type S, MetricClass M>
-  void Metadomain<S, M>::WriteFields(const SimulationParams& params,
-                                     Domain<S, M>*           local_domain,
-                                     timestep_t              current_step,
-                                     timestep_t              finished_step,
-                                     simtime_t               current_time,
-                                     simtime_t               finished_time,
+  void Metadomain<S, M>::WriteFields(const prm::Parameters& params,
+                                     Domain<S, M>*          local_domain,
+                                     timestep_t             current_step,
+                                     timestep_t             finished_step,
+                                     simtime_t              current_time,
+                                     simtime_t              finished_time,
                                      const custom_field_output_t& CustomFieldOutput) {
     g_writer.beginWriting(WriteMode::Fields, current_step, current_time);
     const auto incl_ghosts = params.template get<bool>("output.debug.ghosts");
@@ -570,7 +570,7 @@ namespace ntt {
 
   // NOLINTBEGIN(bugprone-macro-parentheses)
 #define METADOMAIN_OUTPUT(S, M, D)                                             \
-  template void Metadomain<S, M<D>>::WriteFields(const SimulationParams&,      \
+  template void Metadomain<S, M<D>>::WriteFields(const prm::Parameters&,       \
                                                  Domain<S, M<D>>*,             \
                                                  timestep_t,                   \
                                                  timestep_t,                   \

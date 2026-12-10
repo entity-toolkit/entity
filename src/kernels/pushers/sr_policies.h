@@ -24,7 +24,6 @@
 
 #include "archetypes/emission/compton.h"
 #include "archetypes/emission/synchrotron.h"
-#include "framework/parameters/parameters.h"
 #include "kernels/pushers/context.h"
 
 namespace kernel::sr {
@@ -160,13 +159,13 @@ namespace kernel::sr {
   }
 
   template <MetricClass M, class DOM, class PGen, class F>
-  void MakePusherPolicy(const PGen&                  pgen,
-                        DOM&                         domain,
-                        const ntt::SimulationParams& params,
-                        const PusherContext&         pusher_ctx,
-                        ntt::EmissionTypeFlag        emission_type,
-                        bool                         atm,
-                        F&&                          callback) {
+  void MakePusherPolicy(const PGen&            pgen,
+                        DOM&                   domain,
+                        const prm::Parameters& params,
+                        const PusherContext&   pusher_ctx,
+                        ntt::EmissionTypeFlag  emission_type,
+                        bool                   atm,
+                        F&&                    callback) {
     constexpr bool has_emission = ::traits::pgen::HasEmissionPolicy<PGen, DOM>;
     constexpr bool has_cpu = ::traits::pgen::HasCustomPrtlUpdate<PGen, DOM>;
     constexpr bool has_extfields = ::traits::pgen::HasExternalFields<PGen, DOM>;

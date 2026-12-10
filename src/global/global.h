@@ -141,29 +141,29 @@ namespace ntt {
   (static_cast<real_t>(static_cast<int>((I)) - static_cast<int>(N_GHOSTS)))
 
   enum em : std::uint8_t {
-    ex1 = 0,
-    ex2 = 1,
-    ex3 = 2,
-    dx1 = 0,
-    dx2 = 1,
-    dx3 = 2,
-    bx1 = 3,
-    bx2 = 4,
-    bx3 = 5,
-    hx1 = 3,
-    hx2 = 4,
-    hx3 = 5
+    ex1 = 0u,
+    ex2 = 1u,
+    ex3 = 2u,
+    dx1 = 0u,
+    dx2 = 1u,
+    dx3 = 2u,
+    bx1 = 3u,
+    bx2 = 4u,
+    bx3 = 5u,
+    hx1 = 3u,
+    hx2 = 4u,
+    hx3 = 5u
   };
 
   enum cur : std::uint8_t {
-    jx1 = 0,
-    jx2 = 1,
-    jx3 = 2
+    jx1 = 0u,
+    jx2 = 1u,
+    jx3 = 2u
   };
 
   enum pldi : std::uint8_t {
-    spcCtr = 0,
-    domIdx = 1
+    spcCtr = 0u,
+    domIdx = 1u
   };
 
   enum ParticleTag : short { // NOLINT
@@ -180,10 +180,10 @@ namespace ntt {
 /* global scope enums & aliases --------------------------------------------- */
 
 enum Dimension : std::uint8_t {
-  _1D = 1,
-  _2D = 2,
-  _3D = 3,
-  _4D = 4
+  _1D = 1u,
+  _2D = 2u,
+  _3D = 3u,
+  _4D = 4u
 };
 
 enum class CellLayer : std::uint8_t {
@@ -213,9 +213,9 @@ enum class Crd : std::uint8_t {
 };
 
 enum class in : std::uint8_t {
-  x1 = 0,
-  x2 = 1,
-  x3 = 2,
+  x1 = 0u,
+  x2 = 1u,
+  x3 = 2u,
 };
 
 enum class bc_in : int8_t {
@@ -234,12 +234,12 @@ using box_region_t = CellLayer[D];
 
 namespace PrepareOutput {
   enum PrepareOutputFlags_ : std::uint8_t {
-    None                        = 0,
-    InterpToCellCenterFromEdges = 1 << 0,
-    InterpToCellCenterFromFaces = 1 << 1,
-    ConvertToHat                = 1 << 2,
-    ConvertToPhysCntrv          = 1 << 3,
-    ConvertToPhysCov            = 1 << 4,
+    None                        = 0u,
+    InterpToCellCenterFromEdges = 1u << 0u,
+    InterpToCellCenterFromFaces = 1u << 1u,
+    ConvertToHat                = 1u << 2u,
+    ConvertToPhysCntrv          = 1u << 3u,
+    ConvertToPhysCov            = 1u << 4u,
   };
 } // namespace PrepareOutput
 
@@ -247,16 +247,16 @@ using PrepareOutputFlags = std::uint8_t;
 
 namespace Timer {
   enum TimerFlags_ : std::uint8_t {
-    None              = 0,
-    PrintTotal        = 1 << 0,
-    PrintTitle        = 1 << 1,
-    AutoConvert       = 1 << 2,
-    PrintOutput       = 1 << 3,
-    PrintParticleSort = 1 << 4,
-    PrintCheckpoint   = 1 << 5,
-    PrintNormed       = 1 << 6,
-    PrintRender       = 1 << 7,
-    Default           = PrintNormed | PrintTotal | PrintTitle | AutoConvert,
+    None              = 0u,
+    PrintTotal        = 1u << 0u,
+    PrintTitle        = 1u << 1u,
+    AutoConvert       = 1u << 2u,
+    PrintOutput       = 1u << 3u,
+    PrintParticleSort = 1u << 4u,
+    PrintCheckpoint   = 1u << 5u,
+    PrintNormed       = 1u << 6u,
+    PrintRender       = 1u << 7u,
+    Default = 0u | PrintNormed | PrintTotal | PrintTitle | AutoConvert,
   };
 } // namespace Timer
 
@@ -264,12 +264,12 @@ using TimerFlags = std::uint8_t;
 
 namespace Diag {
   enum DiagFlags_ : std::uint8_t {
-    None     = 0,
-    Progress = 1 << 0,
-    Timers   = 1 << 1,
-    Species  = 1 << 2,
-    Colorful = 1 << 3,
-    Default  = Progress | Timers | Species | Colorful,
+    None     = 0u,
+    Progress = 1u << 0u,
+    Timers   = 1u << 1u,
+    Species  = 1u << 2u,
+    Colorful = 1u << 3u,
+    Default  = 0u | Progress | Timers | Species | Colorful,
   };
 
 } // namespace Diag
@@ -278,16 +278,16 @@ using DiagFlags = std::uint8_t;
 
 namespace Comm {
   enum CommTags_ : std::uint16_t {
-    None = 0,
-    E    = 1 << 0,
-    B    = 1 << 1,
-    J    = 1 << 2,
-    D    = 1 << 3,
-    D0   = 1 << 4,
-    B0   = 1 << 5,
-    H    = 1 << 6,
-    Bckp = 1 << 7,
-    Buff = 1 << 8,
+    None = 0u,
+    E    = 1u << 0u,
+    B    = 1u << 1u,
+    J    = 1u << 2u,
+    D    = 1u << 3u,
+    D0   = 1u << 4u,
+    B0   = 1u << 5u,
+    H    = 1u << 6u,
+    Bckp = 1u << 7u,
+    Buff = 1u << 8u,
   };
 } // namespace Comm
 
@@ -295,11 +295,11 @@ using CommTags = std::uint16_t;
 
 namespace WriteMode {
   enum WriteModeTags_ : std::uint8_t {
-    None      = 0,
-    Fields    = 1 << 0,
-    Particles = 1 << 1,
-    Spectra   = 1 << 2,
-    Stats     = 1 << 3,
+    None      = 0u,
+    Fields    = 1u << 0u,
+    Particles = 1u << 1u,
+    Spectra   = 1u << 2u,
+    Stats     = 1u << 3u,
   };
 } // namespace WriteMode
 
@@ -307,27 +307,27 @@ using WriteModeTags = std::uint8_t;
 
 namespace BC {
   enum BCTags_ : std::uint16_t {
-    None = 0,
-    Ex1  = 1 << 0,
-    Ex2  = 1 << 1,
-    Ex3  = 1 << 2,
-    Bx1  = 1 << 3,
-    Bx2  = 1 << 4,
-    Bx3  = 1 << 5,
-    Dx1  = 1 << 0,
-    Dx2  = 1 << 1,
-    Dx3  = 1 << 2,
-    Hx1  = 1 << 3,
-    Hx2  = 1 << 4,
-    Hx3  = 1 << 5,
-    Jx1  = 1 << 6,
-    Jx2  = 1 << 7,
-    Jx3  = 1 << 8,
-    B    = Bx1 | Bx2 | Bx3,
-    E    = Ex1 | Ex2 | Ex3,
-    D    = Dx1 | Dx2 | Dx3,
-    H    = Hx1 | Hx2 | Hx3,
-    J    = Jx1 | Jx2 | Jx3,
+    None = 0u,
+    Ex1  = 1u << 0u,
+    Ex2  = 1u << 1u,
+    Ex3  = 1u << 2u,
+    Bx1  = 1u << 3u,
+    Bx2  = 1u << 4u,
+    Bx3  = 1u << 5u,
+    Dx1  = 1u << 0u,
+    Dx2  = 1u << 1u,
+    Dx3  = 1u << 2u,
+    Hx1  = 1u << 3u,
+    Hx2  = 1u << 4u,
+    Hx3  = 1u << 5u,
+    Jx1  = 1u << 6u,
+    Jx2  = 1u << 7u,
+    Jx3  = 1u << 8u,
+    B    = 0u | Bx1 | Bx2 | Bx3,
+    E    = 0u | Ex1 | Ex2 | Ex3,
+    D    = 0u | Dx1 | Dx2 | Dx3,
+    H    = 0u | Hx1 | Hx2 | Hx3,
+    J    = 0u | Jx1 | Jx2 | Jx3,
   };
 } // namespace BC
 
@@ -335,8 +335,8 @@ using BCTags = std::uint16_t;
 
 namespace Inj {
   enum InjTags_ : std::uint8_t {
-    None        = 0,
-    AssumeEmpty = 1 << 0,
+    None        = 0u,
+    AssumeEmpty = 1u << 0u,
   };
 } // namespace Inj
 

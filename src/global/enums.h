@@ -157,9 +157,9 @@ namespace ntt {
     static constexpr type        variants[] = { Minkowski,    Spherical,
                                                 QSpherical,   Kerr_Schild,
                                                 QKerr_Schild, Kerr_Schild_0 };
-    static constexpr const char* lookup[]   = { "minkowski",    "spherical",
-                                                "qspherical",   "kerr_schild",
-                                                "qkerr_schild", "kerr_schild_0" };
+    static constexpr const char* lookup[] = { "minkowski",    "spherical",
+                                              "qspherical",   "kerr_schild",
+                                              "qkerr_schild", "kerr_schild_0" };
     static constexpr std::size_t total = sizeof(variants) / sizeof(variants[0]);
   };
 
@@ -273,10 +273,10 @@ namespace ntt {
     constexpr FldsID(enums_hidden::EnumBase<FldsID>, type v) noexcept
       : val { v } {}
 
-    static constexpr const char* label      = "out_flds";
-    static constexpr type        variants[] = { E,      divE, D,    divD, B,
-                                                H,      J,    A,    T,    Rho,
-                                                Charge, N,    Nppc, V,    Custom };
+    static constexpr const char* label = "out_flds";
+    static constexpr type variants[]   = { E,      divE, D,    divD, B,
+                                           H,      J,    A,    T,    Rho,
+                                           Charge, N,    Nppc, V,    Custom };
     static constexpr const char* lookup[] = { "e",    "dive", "d",      "divd",
                                               "b",    "h",    "j",      "a",
                                               "t",    "rho",  "charge", "n",
@@ -306,9 +306,9 @@ namespace ntt {
     constexpr StatsID(enums_hidden::EnumBase<StatsID>, type v) noexcept
       : val { v } {}
 
-    static constexpr const char* label      = "out_stats";
-    static constexpr type        variants[] = { B2,  E2,     ExB, JdotE, T,
-                                                Rho, Charge, N,   Npart, Custom };
+    static constexpr const char* label    = "out_stats";
+    static constexpr type variants[]      = { B2,  E2,     ExB, JdotE, T,
+                                              Rho, Charge, N,   Npart, Custom };
     static constexpr const char* lookup[] = { "b^2",   "e^2",   "exb",    "j.e",
                                               "t",     "rho",   "charge", "n",
                                               "npart", "custom" };
@@ -338,7 +338,7 @@ namespace ntt {
         }
         if (flags & GCA) {
           if (!result.empty()) {
-            result += ",";
+            result += ',';
           }
           result += "gca";
         }
@@ -366,7 +366,7 @@ namespace ntt {
         }
         if (flags & COMPTON) {
           if (!result.empty()) {
-            result += ",";
+            result += ',';
           }
           result += "compton";
         }

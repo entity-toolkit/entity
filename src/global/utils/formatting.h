@@ -19,11 +19,14 @@
 
 #include <algorithm>
 #include <cctype>
+#include <concepts>
+#include <cstdio>
 #include <memory>
 #include <regex>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -182,9 +185,9 @@ namespace fmt {
     std::string result { c_reset };
     std::size_t cntr { 0 };
     for (auto i { 0u }; i < columns.size(); ++i) {
-      const auto  anch { static_cast<std::size_t>(anchors[i] < 0 ? -anchors[i]
+      const auto anch { static_cast<std::size_t>(anchors[i] < 0 ? -anchors[i]
                                                                 : anchors[i]) };
-      const auto  leftalign { anchors[i] <= 0 };
+      const auto leftalign { anchors[i] <= 0 };
       const auto& cmn { columns[i] };
       const auto  cmn_len { strlenUTF8(cmn) };
       std::string left { c_bblack };
@@ -203,7 +206,7 @@ namespace fmt {
       result.append(left).append(colors[i]).append(cmn).append(c_reset);
       cntr += cmn_len;
     }
-    return result + c_reset + "\n";
+    return result + c_reset + '\n';
   }
 
 } // namespace fmt

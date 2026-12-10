@@ -326,13 +326,13 @@ namespace render {
       const auto pix = static_cast<std::size_t>(lpy) *
                          static_cast<std::size_t>(bw) +
                        static_cast<std::size_t>(lpx);
-      const int gpx = bx0 + static_cast<int>(lpx);
-      const int gpy = by0 + static_cast<int>(lpy);
+      const int  gpx = bx0 + static_cast<int>(lpx);
+      const int  gpy = by0 + static_cast<int>(lpy);
       // default transparent
-      image(pix, 0) = ZERO;
-      image(pix, 1) = ZERO;
-      image(pix, 2) = ZERO;
-      image(pix, 3) = ZERO;
+      image(pix, 0)  = ZERO;
+      image(pix, 1)  = ZERO;
+      image(pix, 2)  = ZERO;
+      image(pix, 3)  = ZERO;
 
       // pixel center -> slice-plane world coords (v flipped so +v is up).
       // Cartesian dome mode maps the pixel radially (fisheye) instead, leaving

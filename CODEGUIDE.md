@@ -33,6 +33,7 @@ entity
 ├── examples                     # example problem generators with standard use-cases
 ├── tutorials                    # problem generators from tutorials
 ├── scripts                      # user-facing helper scripts
+│   ├── clangd-check.py          #   reports clangd diagnostics (as in the editor) for all files
 │   ├── dependencies.py          #   TUI package manager for kokkos/adios2 deps
 │   ├── generate_template.py     #   renders `input.default.toml` from `entity.schema.json`
 │   ├── ideal_tile_size.py       #   recommends the team tile size for the tiled deposit
@@ -154,6 +155,16 @@ In the editor, point it at the `tombi lsp` language server. For VSCode, the exte
 > `tombi` replaces `taplo`, which the project used previously and which is no longer maintained.
 
 Best practices are also enforced using `clang-tidy`; to generate recommendations for all the files, run `./dev/scripts/tidy.sh --build build_dir` where `build_dir` is the directory where the code was built, or for specific files: `./dev/scripts/tidy.sh --build build_dir --files "(file1|file2).cpp"` or only for the changed files: `./dev/scripts/tidy.sh --build build_dir --changed`. The recommendations will be in the `tidy/` directory.
+
+To see exactly what your editor's `clangd` reports (compiler diagnostics, `clang-tidy`, missing/unused includes), across `src`, `pgens`, `tests`, `examples` and `tutorials`, run `scripts/clangd-check.py` from the root directory (`-h` for all options):
+
+```sh
+scripts/clangd-check.py                    # errors only, all files
+scripts/clangd-check.py -w src/global      # also warnings, given paths only
+scripts/clangd-check.py -w --iterative     # one at a time: [c]ontinue, [r]echeck after fixing, [q]uit
+```
+
+It uses `$CLANGD` if set, otherwise the newest `clangd` on `PATH`; use the same version as your editor, since older ones may not know newer checks or CUDA versions.
 
 ### General guidelines
 

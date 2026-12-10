@@ -96,9 +96,13 @@ struct NoCoordType_Metric {
 static_assert(not traits::metric::HasCoordType<NoCoordType_Metric>);
 
 // Negative: missing sqrt_det_h
+
+// NOLINTBEGIN(bugprone-derived-method-shadowing-base-method)
 struct NoSqrtDetH_Metric : MockSRMetric {
   real_t sqrt_det_h(const coord_t<Dimension::_2D>&) const = delete;
 };
+
+// NOLINTEND(bugprone-derived-method-shadowing-base-method)
 
 static_assert(not traits::metric::HasSqrtDetH<NoSqrtDetH_Metric>);
 static_assert(not SRMetricClass<NoSqrtDetH_Metric>);

@@ -4,10 +4,10 @@
 #include "arch/mpi_aliases.h"
 #include "traits/metric.h"
 #include "utils/error.h"
+#include "utils/param_container.h"
 
 #include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
-#include "framework/parameters/parameters.h"
 #include "framework/specialization_registry.h"
 
 #include <Kokkos_Core.hpp>
@@ -33,8 +33,8 @@ namespace ntt {
 
 #if defined(OUTPUT_ENABLED)
   template <SimEngine::type S, MetricClass M>
-  void Metadomain<S, M>::InitWriter(adios2::ADIOS*          ptr_adios,
-                                    const SimulationParams& params) {
+  void Metadomain<S, M>::InitWriter(adios2::ADIOS*         ptr_adios,
+                                    const prm::Parameters& params) {
     raise::ErrorIf(
       l_subdomain_indices().size() != 1,
       "Output for now is only supported for one subdomain per rank",
@@ -117,8 +117,8 @@ namespace ntt {
 #endif
 
   template <SimEngine::type S, MetricClass M>
-  void Metadomain<S, M>::InitStatsWriter(const SimulationParams& params,
-                                         bool                    is_resuming) {
+  void Metadomain<S, M>::InitStatsWriter(const prm::Parameters& params,
+                                         bool                   is_resuming) {
     raise::ErrorIf(
       l_subdomain_indices().size() != 1,
       "StatsWriter for now is only supported for one subdomain per rank",
@@ -157,7 +157,7 @@ namespace ntt {
   }
 
   template <SimEngine::type S, MetricClass M>
-  void Metadomain<S, M>::InitRenderer(const SimulationParams& params) {
+  void Metadomain<S, M>::InitRenderer(const prm::Parameters& params) {
     g_renderer.init(params, mesh().extent());
   }
 
@@ -165,7 +165,7 @@ namespace ntt {
   // NOLINTBEGIN(bugprone-macro-parentheses)
   #define METADOMAIN_OUTPUT_INIT(S, M, D)                                      \
     template void Metadomain<S, M<D>>::InitWriter(adios2::ADIOS*,              \
-                                                  const SimulationParams&);
+                                                  const prm::Parameters&);
 
   NTT_FOREACH_SPECIALIZATION(METADOMAIN_OUTPUT_INIT)
 
@@ -175,9 +175,9 @@ namespace ntt {
 
   // NOLINTBEGIN(bugprone-macro-parentheses)
 #define METADOMAIN_OUTPUT_INIT(S, M, D)                                        \
-  template void Metadomain<S, M<D>>::InitStatsWriter(const SimulationParams&,  \
+  template void Metadomain<S, M<D>>::InitStatsWriter(const prm::Parameters&,   \
                                                      bool);                    \
-  template void Metadomain<S, M<D>>::InitRenderer(const SimulationParams&);
+  template void Metadomain<S, M<D>>::InitRenderer(const prm::Parameters&);
   NTT_FOREACH_SPECIALIZATION(METADOMAIN_OUTPUT_INIT)
 #undef METADOMAIN_OUTPUT_INIT
   // NOLINTEND(bugprone-macro-parentheses)

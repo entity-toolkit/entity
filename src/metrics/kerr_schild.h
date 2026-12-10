@@ -117,7 +117,7 @@ namespace metric {
         for (int j { 0 }; j < nx2; ++j) {
           const coord_t<Dim::_2D> ij { static_cast<real_t>(i) + HALF,
                                        static_cast<real_t>(j) + HALF };
-          const real_t            dx = ONE /
+          const real_t dx = ONE /
                             (alpha(ij) * math::sqrt(h<1, 1>(ij) + h<2, 2>(ij)) +
                              beta1(ij));
           if ((min_dx > dx) || (min_dx < 0.0)) {

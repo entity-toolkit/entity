@@ -16,6 +16,8 @@
 #include <Kokkos_Core.hpp>
 #include <Kokkos_ScatterView.hpp>
 
+#include <cstdint>
+#include <exception>
 #include <iostream>
 #include <limits>
 #include <map>
@@ -85,21 +87,21 @@ void testParticleMoments(const std::vector<ncells_t>&         res,
 
   put_value<int>(particles.i1, 5, 0);
   put_value<int>(particles.i2, 4, 0);
-  put_value<prtldx_t>(particles.dx1, (prtldx_t)(0.15), 0);
-  put_value<prtldx_t>(particles.dx2, (prtldx_t)(0.85), 0);
-  put_value<real_t>(particles.ux1, (real_t)(1.0), 0);
-  put_value<real_t>(particles.ux2, (real_t)(-2.0), 0);
-  put_value<real_t>(particles.ux3, (real_t)(3.0), 0);
+  put_value<prtldx_t>(particles.dx1, static_cast<prtldx_t>(0.15), 0);
+  put_value<prtldx_t>(particles.dx2, static_cast<prtldx_t>(0.85), 0);
+  put_value<real_t>(particles.ux1, static_cast<real_t>(1.0), 0);
+  put_value<real_t>(particles.ux2, static_cast<real_t>(-2.0), 0);
+  put_value<real_t>(particles.ux3, static_cast<real_t>(3.0), 0);
   put_value<short>(particles.tag, ParticleTag::alive, 0);
   put_value<real_t>(particles.weight, 1.0, 0);
 
   put_value<int>(particles.i1, 2, 4);
   put_value<int>(particles.i2, 2, 4);
-  put_value<prtldx_t>(particles.dx1, (prtldx_t)(0.22), 4);
-  put_value<prtldx_t>(particles.dx2, (prtldx_t)(0.55), 4);
-  put_value<real_t>(particles.ux1, (real_t)(-3.0), 4);
-  put_value<real_t>(particles.ux2, (real_t)(2.0), 4);
-  put_value<real_t>(particles.ux3, (real_t)(-1.0), 4);
+  put_value<prtldx_t>(particles.dx1, static_cast<prtldx_t>(0.22), 4);
+  put_value<prtldx_t>(particles.dx2, static_cast<prtldx_t>(0.55), 4);
+  put_value<real_t>(particles.ux1, static_cast<real_t>(-3.0), 4);
+  put_value<real_t>(particles.ux2, static_cast<real_t>(2.0), 4);
+  put_value<real_t>(particles.ux3, static_cast<real_t>(-1.0), 4);
   put_value<short>(particles.tag, ParticleTag::alive, 4);
   put_value<real_t>(particles.weight, 1.0, 4);
 

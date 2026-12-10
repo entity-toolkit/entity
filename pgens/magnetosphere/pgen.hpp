@@ -11,6 +11,7 @@
 #include "framework/domain/metadomain.h"
 #include "framework/parameters/parameters.h"
 
+#include <cstdint>
 #include <string>
 
 namespace user {

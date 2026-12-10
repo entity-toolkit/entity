@@ -131,7 +131,7 @@ namespace out {
       const real_t p[3] = { (c & 1) ? hi[0] : lo[0],
                             (c & 2) ? hi[1] : lo[1],
                             (c & 4) ? hi[2] : lo[2] };
-      real_t sx, sy;
+      real_t       sx, sy;
       if (not projectToScreen(cam, W, H, p, sx, sy)) {
         bx0 = 0;
         by0 = 0;
@@ -202,7 +202,7 @@ namespace out {
         const std::size_t ri = (static_cast<std::size_t>(f.y0 + y - uy0) * r.w +
                                 (f.x0 + x - ux0)) *
                                4;
-        const std::size_t fi  = (static_cast<std::size_t>(y) * f.w + x) * 4;
+        const std::size_t fi = (static_cast<std::size_t>(y) * f.w + x) * 4;
         const real_t      inv = ONE - f.rgba[fi + 3];
         r.rgba[ri + 0]        = f.rgba[fi + 0] + inv * r.rgba[ri + 0];
         r.rgba[ri + 1]        = f.rgba[fi + 1] + inv * r.rgba[ri + 1];
@@ -239,20 +239,20 @@ namespace out {
       outy = HALF * static_cast<real_t>(H) - HALF;
       return true;
     }
-    const real_t inv  = ONE / n;
-    v[0]             *= inv;
-    v[1]             *= inv;
-    v[2]             *= inv;
-    real_t cz         = v[0] * cam.forward[0] + v[1] * cam.forward[1] +
-                v[2] * cam.forward[2];
-    cz                 = (cz < -ONE) ? -ONE : ((cz > ONE) ? ONE : cz);
-    const real_t theta = std::acos(cz);
+    const real_t inv    = ONE / n;
+    v[0]               *= inv;
+    v[1]               *= inv;
+    v[2]               *= inv;
+    real_t cz           = v[0] * cam.forward[0] + v[1] * cam.forward[1] +
+                          v[2] * cam.forward[2];
+    cz                  = (cz < -ONE) ? -ONE : ((cz > ONE) ? ONE : cz);
+    const real_t theta  = std::acos(cz);
     if (theta > cam.dome_half_fov) {
       return false; // outside the dome FOV
     }
-    const real_t r  = theta / cam.dome_half_fov; // 0..1 image radius
-    const real_t cx = v[0] * cam.right[0] + v[1] * cam.right[1] +
-                      v[2] * cam.right[2];
+    const real_t r   = theta / cam.dome_half_fov; // 0..1 image radius
+    const real_t cx  = v[0] * cam.right[0] + v[1] * cam.right[1] +
+                       v[2] * cam.right[2];
     const real_t cy  = v[0] * cam.up[0] + v[1] * cam.up[1] + v[2] * cam.up[2];
     const real_t phi = std::atan2(cy, cx);
     const real_t fx = r * std::cos(phi), fy = r * std::sin(phi);
@@ -281,7 +281,7 @@ namespace out {
                              int&                by0,
                              int&                bw,
                              int&                bh) -> bool {
-    auto fullFrame = [&]() {
+    auto fullFrame = [&] {
       bx0 = 0;
       by0 = 0;
       bw  = W;
@@ -331,7 +331,7 @@ namespace out {
     // azimuths of in-FOV samples, for the "wraps the center" (largest-gap) test
     std::vector<real_t> phis;
     phis.reserve(12ul * 17ul);
-    const int NS       = 48; // samples per AABB edge (a straight edge maps to a
+    const int NS = 48; // samples per AABB edge (a straight edge maps to a
                        // curved fisheye arc, so sample densely to bound it)
     auto      addPoint = [&](const real_t p[3]) {
       real_t sx, sy;
@@ -494,7 +494,7 @@ namespace out {
         }
         const std::size_t pix = static_cast<std::size_t>(gy - uy0) * r.w +
                                 (gx - ux0);
-        r.offs[pix + 1] = cnt;
+        r.offs[pix + 1]       = cnt;
       }
     }
     // prefix-sum to offsets
@@ -511,8 +511,8 @@ namespace out {
         std::uint32_t ak0, ak1, bk0, bk1;
         range(a, gx, gy, ak0, ak1);
         range(b, gx, gy, bk0, bk1);
-        const std::size_t pix = static_cast<std::size_t>(gy - uy0) * r.w +
-                                (gx - ux0);
+        const std::size_t   pix = static_cast<std::size_t>(gy - uy0) * r.w +
+                                  (gx - ux0);
         std::uint32_t       ia = ak0, ib = bk0, o = r.offs[pix];
         const std::uint32_t oend = r.offs[pix + 1];
         while (o < oend) {

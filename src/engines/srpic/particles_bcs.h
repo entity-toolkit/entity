@@ -18,6 +18,7 @@
 #include "traits/metric.h"
 #include "utils/error.h"
 #include "utils/numeric.h"
+#include "utils/param_container.h"
 
 #include "archetypes/energy_dist.h"
 #include "archetypes/particle_injector.h"
@@ -25,7 +26,6 @@
 #include "engines/srpic/utils.h"
 #include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
-#include "framework/parameters/parameters.h"
 #include "kernels/particle_moments.hpp"
 
 #include <utility>
@@ -37,7 +37,7 @@ namespace ntt::srpic {
   void AtmosphereParticlesIn(const dir::direction_t<M::Dim>&  direction,
                              Metadomain<SimEngine::SRPIC, M>& metadomain,
                              Domain<SimEngine::SRPIC, M>&     domain,
-                             const SimulationParams&          params,
+                             const prm::Parameters&           params,
                              InjTags                          tags) {
     const auto [sign, dim, xg_min, xg_max] = srpic::GetAtmosphereExtent(
       direction,
@@ -115,7 +115,7 @@ namespace ntt::srpic {
       temp
     };
 
-    auto do_inject = [&]<bool P, in O>() {
+    auto do_inject = [&]<bool P, in O> {
       auto target_density =
         arch::AtmosphereDensityProfile<M::Dim, M::CoordType, P, O> { nmax,
                                                                      height,
@@ -160,7 +160,7 @@ namespace ntt::srpic {
   template <SRMetricClass M>
   void ParticleInjector(Metadomain<SimEngine::SRPIC, M>& metadomain,
                         Domain<SimEngine::SRPIC, M>&     domain,
-                        const SimulationParams&          params,
+                        const prm::Parameters&           params,
                         InjTags                          tags = Inj::None) {
     for (auto& direction : dir::Directions<M::Dim>::orth) {
       if (metadomain.mesh().prtl_bc_in(direction) == PrtlBC::ATMOSPHERE) {

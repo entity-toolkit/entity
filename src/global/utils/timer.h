@@ -20,8 +20,6 @@
 #include "utils/error.h"
 
 #if defined(MPI_ENABLED)
-  #include "arch/mpi_aliases.h"
-
   #include <mpi.h>
 #endif // MPI_ENABLED
 

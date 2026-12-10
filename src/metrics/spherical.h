@@ -127,9 +127,9 @@ namespace metric {
         return dtheta * (x[0] * dr + x1_min);
       } else if constexpr (i == 3 && j == 3) {
         if constexpr (D == Dim::_2D) {
-          return (x[0] * dr + x1_min) * (math::sin(x[1] * dtheta + x2_min));
+          return (x[0] * dr + x1_min) * math::sin(x[1] * dtheta + x2_min);
         } else {
-          return dphi * (x[0] * dr + x1_min) * (math::sin(x[1] * dtheta + x2_min));
+          return dphi * (x[0] * dr + x1_min) * math::sin(x[1] * dtheta + x2_min);
         }
       } else {
         return ZERO;

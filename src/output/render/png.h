@@ -20,6 +20,7 @@
 
 #include "global.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
@@ -30,22 +31,24 @@ namespace out {
 
   namespace png_hidden {
 
-    inline auto crc32(const std::uint8_t* data, std::size_t len) -> std::uint32_t {
-      static std::uint32_t table[256];
-      static bool          ready = false;
-      if (not ready) {
-        for (std::uint32_t n = 0; n < 256; ++n) {
-          std::uint32_t c = n;
-          for (int k = 0; k < 8; ++k) {
-            c = (c & 1u) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
-          }
-          table[n] = c;
+    inline constexpr auto crc32_table = [] {
+      std::array<std::uint32_t, 256> t {};
+      for (std::uint32_t n = 0; n < 256; ++n) {
+        std::uint32_t c = n;
+        for (int k = 0; k < 8; ++k) {
+          c = (c & 1u) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
         }
-        ready = true;
+        t[n] = c;
       }
+      return t;
+    }();
+
+    static_assert(crc32_table[1] == 0x77073096u, "CRC-32 table");
+
+    inline auto crc32(const std::uint8_t* data, std::size_t len) -> std::uint32_t {
       std::uint32_t c = 0xFFFFFFFFu;
       for (std::size_t i = 0; i < len; ++i) {
-        c = table[(c ^ data[i]) & 0xFFu] ^ (c >> 8);
+        c = crc32_table[(c ^ data[i]) & 0xFFu] ^ (c >> 8);
       }
       return c ^ 0xFFFFFFFFu;
     }
