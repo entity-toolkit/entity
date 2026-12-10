@@ -3,9 +3,9 @@
  * @brief Per-particle current deposition math, shared between the flat and tiled kernels.
  *
  * @implements
- *   - kernel::DepositOneParticle<>
+ *   - kernel::currents::DepositOneParticle<>
  * @namespaces:
- *   - kernel::
+ *   - kernel::currents::
  */
 
 #ifndef KERNELS_DEPOSITION_CURRENTS_SINGLE_PARTICLE_HPP
@@ -26,7 +26,7 @@
 
 #define i_di_to_Xi(I, DI) (static_cast<real_t>((I)) + static_cast<real_t>((DI)))
 
-namespace kernel {
+namespace kernel::currents {
   using namespace ntt;
 
   /**
@@ -685,7 +685,7 @@ namespace kernel {
     }
   }
 
-} // namespace kernel
+} // namespace kernel::currents
 
 #undef i_di_to_Xi
 
