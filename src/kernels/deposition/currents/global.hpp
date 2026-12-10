@@ -3,9 +3,9 @@
  * @brief Global current deposition kernel without tiling.
  *
  * @implements
- *   - kernel::DepositCurrents_kernel<>
+ *   - kernel::currents::Deposit_kernel<>
  * @namespaces:
- *   - kernel::
+ *   - kernel::currents::
  */
 
 #ifndef KERNELS_DEPOSITION_CURRENTS_GLOBAL_HPP
@@ -25,7 +25,7 @@
 #include <Kokkos_Core.hpp>
 #include <Kokkos_ScatterView.hpp>
 
-namespace kernel {
+namespace kernel::currents {
   using namespace ntt;
 
   /**
@@ -37,7 +37,7 @@ namespace kernel {
    * `engines/srpic/currents.h` continues to call it identically.
    */
   template <SimEngine::type S, MetricClass M, unsigned short O = 1u>
-  class DepositCurrents_kernel {
+  class Deposit_kernel {
     static_assert(O <= 11u, "Shape function order O must be <= 11");
     static constexpr auto D = M::Dim;
 
@@ -47,11 +47,11 @@ namespace kernel {
     const real_t            charge, inv_dt;
 
   public:
-    DepositCurrents_kernel(const scatter_ndfield_t<D, 3>& scatter_cur,
-                           const ParticleArrays&          prtls,
-                           const M&                       metric,
-                           real_t                         charge,
-                           const real_t                   dt)
+    Deposit_kernel(const scatter_ndfield_t<D, 3>& scatter_cur,
+                   const ParticleArrays&          prtls,
+                   const M&                       metric,
+                   real_t                         charge,
+                   const real_t                   dt)
       : J { scatter_cur }
       , prtls { prtls }
       , metric { metric }
@@ -97,6 +97,6 @@ namespace kernel {
     }
   };
 
-} // namespace kernel
+} // namespace kernel::currents
 
 #endif // KERNELS_DEPOSITION_CURRENTS_GLOBAL_HPP

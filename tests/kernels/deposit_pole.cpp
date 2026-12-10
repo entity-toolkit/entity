@@ -76,11 +76,11 @@ namespace {
     Kokkos::parallel_for(
       "polar deposit",
       1,
-      kernel::DepositCurrents_kernel<SimEngine::SRPIC, M, O>(scatter,
-                                                             p,
-                                                             metric,
-                                                             -2.0,
-                                                             0.25));
+      kernel::currents::Deposit_kernel<SimEngine::SRPIC, M, O>(scatter,
+                                                               p,
+                                                               metric,
+                                                               -2.0,
+                                                               0.25));
     Kokkos::Experimental::contribute(J, scatter);
     return Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), J);
   }

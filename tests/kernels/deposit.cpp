@@ -157,12 +157,10 @@ void testDeposit(const std::vector<ncells_t>&         res,
   pa.ux1 = ux1, pa.ux2 = ux2, pa.ux3 = ux3;
   pa.phi = phi, pa.weight = weight, pa.tag = tag;
 
-  // clang-format off
-  Kokkos::parallel_for("CurrentsDeposit", 10,
-                       kernel::DepositCurrents_kernel<S, M, O>(J_scat,
-                                                            pa,
-                                                            metric, charge, inv_dt));
-  // clang-format on
+  Kokkos::parallel_for(
+    "currents::Deposit",
+    10,
+    kernel::currents::Deposit_kernel<S, M, O>(J_scat, pa, metric, charge, inv_dt));
 
   Kokkos::Experimental::contribute(J, J_scat);
 
@@ -202,20 +200,20 @@ void testDeposit(const std::vector<ncells_t>&         res,
   // Kokkos::deep_copy(J_h, J);
 
   if (not cmp::AlmostZero(SumDivJ)) {
-    throw std::logic_error("DepositCurrents_kernel::SumDivJ != 0");
+    throw std::logic_error("Deposit_kernel::SumDivJ != 0");
   }
 
-  if (not equal(SumJx, Jx1 + Jx2, "DepositCurrents_kernel::SumJx", eps)) {
-    throw std::logic_error("DepositCurrents_kernel::SumJx mismatch");
+  if (not equal(SumJx, Jx1 + Jx2, "Deposit_kernel::SumJx", eps)) {
+    throw std::logic_error("Deposit_kernel::SumJx mismatch");
   }
 
-  if (not equal(SumJy, Jy1 + Jy2, "DepositCurrents_kernel::SumJy", eps)) {
-    throw std::logic_error("DepositCurrents_kernel::SumJy mismatch");
+  if (not equal(SumJy, Jy1 + Jy2, "Deposit_kernel::SumJy", eps)) {
+    throw std::logic_error("Deposit_kernel::SumJy mismatch");
   }
 
   if constexpr (M::CoordType == Coord::Cartesian) {
-    if (not equal(SumJz, Jz, "DepositCurrents_kernel::SumJz", eps)) {
-      throw std::logic_error("DepositCurrents_kernel::SumJz mismatch");
+    if (not equal(SumJz, Jz, "Deposit_kernel::SumJz", eps)) {
+      throw std::logic_error("Deposit_kernel::SumJz mismatch");
     }
   }
 }

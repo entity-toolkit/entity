@@ -274,7 +274,6 @@ string(
 string(
   APPEND
   REPORT_TEXT
-  "  "
   ${DASHED_LINE_SYMBOL}
   "\n"
   "Compilers & dependencies"
