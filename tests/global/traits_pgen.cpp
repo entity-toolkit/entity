@@ -1,7 +1,12 @@
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
 #include "traits/pgen.h"
 #include "utils/numeric.h"
+
+#include <cstdint>
+#include <string>
+#include <utility>
 
 using namespace ntt;
 
@@ -143,7 +148,7 @@ struct WithCustomFieldOutput {
 
   void CustomFieldOutput(const std::string&,
                          ndfield_t<Dimension::_2D, 6>&,
-                         uint32_t,
+                         std::uint32_t,
                          timestep_t,
                          simtime_t,
                          const DummyDomain&) {}

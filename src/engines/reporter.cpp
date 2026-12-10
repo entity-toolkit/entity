@@ -4,10 +4,10 @@
 #include "global.h"
 
 #include "utils/formatting.h"
+#include "utils/param_container.h"
 #include "utils/reporter.h"
 
 #include "framework/parameters/extra.h"
-#include "framework/parameters/parameters.h"
 
 #include <cstddef>
 #include <string>
@@ -15,7 +15,7 @@
 
 namespace ntt {
 
-  auto ReportSimulationConfig(const SimulationParams&          params,
+  auto ReportSimulationConfig(const prm::Parameters&           params,
                               SimEngine                        S,
                               Metric                           M,
                               real_t                           dt,
@@ -60,7 +60,7 @@ namespace ntt {
 #endif
     reporter::AddParam(report, 4, "Timestep [dt]", "%.3e", dt);
     reporter::AddParam(report, 4, "Runtime", "%.3e [%d steps]", runtime, max_steps);
-    report += "\n";
+    report += '\n';
     reporter::AddCategory(report, 4, "Global domain");
     reporter::AddParam(
       report,
@@ -97,7 +97,7 @@ namespace ntt {
                        "%s [%d total]",
                        fmt::formatVector(ndomains_per_dim).c_str(),
                        ndomains);
-    report += "\n";
+    report += '\n';
     reporter::AddCategory(report, 4, "Nominal parameters");
     reporter::AddParam(report,
                        4,
@@ -169,7 +169,7 @@ namespace ntt {
           "radiation.emission.synchrotron.nominal_photon_energy"));
     }
 
-    report += "\n";
+    report += '\n';
     const auto two_body_interactions =
       params.template get<std::vector<::ntt::params::TwoBodyInteractionParams>>(
         "two_body.interaction");
@@ -188,10 +188,10 @@ namespace ntt {
           TwoBodyInteraction::to_string(interaction.type).c_str());
         std::vector<int> group1(interaction.group1.size());
         std::vector<int> group2(interaction.group2.size());
-        for (size_t g1 = 0; g1 < interaction.group1.size(); ++g1) {
+        for (std::size_t g1 = 0; g1 < interaction.group1.size(); ++g1) {
           group1[g1] = interaction.group1[g1];
         }
-        for (size_t g2 = 0; g2 < interaction.group2.size(); ++g2) {
+        for (std::size_t g2 = 0; g2 < interaction.group2.size(); ++g2) {
           group2[g2] = interaction.group2[g2];
         }
         reporter::AddParam(report,

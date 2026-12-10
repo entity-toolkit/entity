@@ -9,6 +9,7 @@
 # * utils/cargs.cpp
 # * utils/param_container.cpp
 # * utils/timer.cpp
+# * utils/plog.cpp
 # * utils/diag.cpp
 # * utils/progressbar.cpp
 # * utils/reporter.cpp
@@ -30,6 +31,7 @@ set(SOURCES
     ${SRC_DIR}/arch/kokkos_aliases.cpp
     ${SRC_DIR}/utils/cargs.cpp
     ${SRC_DIR}/utils/timer.cpp
+    ${SRC_DIR}/utils/plog.cpp
     ${SRC_DIR}/utils/diag.cpp
     ${SRC_DIR}/utils/progressbar.cpp
     ${SRC_DIR}/utils/reporter.cpp)

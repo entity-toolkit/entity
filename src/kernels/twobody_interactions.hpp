@@ -16,6 +16,7 @@
 #include "arch/kokkos_aliases.h"
 #include "traits/policies.h"
 #include "utils/error.h"
+#include "utils/numeric.h"
 #include "utils/sorting.h"
 
 #include "framework/containers/particles.h"
@@ -23,6 +24,7 @@
 #include <Kokkos_Core.hpp>
 #include <Kokkos_Sort.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -103,15 +105,15 @@ namespace kernel::mink {
 
     namespace {
       struct PackIndex {
-        const npart_t          offset;
-        const CollisionSpecies species;
-        array_t<uint64_t*>     combined_idx;
-        array_t<ncells_t*>     combined_tileidx;
+        const npart_t           offset;
+        const CollisionSpecies  species;
+        array_t<std::uint64_t*> combined_idx;
+        array_t<ncells_t*>      combined_tileidx;
 
-        PackIndex(npart_t                 offset,
-                  const CollisionSpecies& species,
-                  array_t<uint64_t*>&     combined_idx,
-                  array_t<ncells_t*>&     combined_tileidx)
+        PackIndex(npart_t                  offset,
+                  const CollisionSpecies&  species,
+                  array_t<std::uint64_t*>& combined_idx,
+                  array_t<ncells_t*>&      combined_tileidx)
           : offset { offset }
           , species { species }
           , combined_idx { combined_idx }
@@ -119,8 +121,8 @@ namespace kernel::mink {
 
         Inline void operator()(prtlidx_t p) const {
           // pack species idx into top 8 bits + prtl index into the remaining 56 bits
-          combined_idx(offset + p) = (static_cast<uint64_t>(species.sp) << 56) |
-                                     static_cast<uint64_t>(p);
+          combined_idx(offset + p) = (static_cast<std::uint64_t>(species.sp) << 56) |
+                                     static_cast<std::uint64_t>(p);
           combined_tileidx(offset + p) = species.tileidx(p);
         }
       };
@@ -141,11 +143,11 @@ namespace kernel::mink {
 
       struct PackRandom {
         const array_t<ncells_t*> combined_tileidx;
-        array_t<uint64_t*>       shuffle_key;
+        array_t<std::uint64_t*>  shuffle_key;
         random_number_pool_t     random_pool;
 
         PackRandom(const array_t<ncells_t*>& combined_tileidx,
-                   array_t<uint64_t*>&       shuffle_key,
+                   array_t<std::uint64_t*>&  shuffle_key,
                    random_number_pool_t&     random_pool)
           : combined_tileidx { combined_tileidx }
           , shuffle_key { shuffle_key }
@@ -153,9 +155,9 @@ namespace kernel::mink {
 
         Inline void operator()(prtlidx_t p) const {
           auto       gen = random_pool.get_state();
-          const auto rnd = static_cast<uint64_t>(gen.urand());
+          const auto rnd = static_cast<std::uint64_t>(gen.urand());
           random_pool.free_state(gen);
-          const auto tile_idx = static_cast<uint64_t>(combined_tileidx(p));
+          const auto tile_idx = static_cast<std::uint64_t>(combined_tileidx(p));
           // packing top 32 bits with tile index, and the rest -- random
           shuffle_key(p)      = (tile_idx << 32) | rnd;
         }
@@ -183,10 +185,10 @@ namespace kernel::mink {
     struct CollisionGroup {
       std::vector<CollisionSpecies> group;
 
-      array_t<uint64_t*> combined_idx;
-      array_t<ncells_t*> combined_tileidx;
-      array_t<npart_t*>  combined_num_ppt;
-      array_t<npart_t*>  tile_offsets;
+      array_t<std::uint64_t*> combined_idx;
+      array_t<ncells_t*>      combined_tileidx;
+      array_t<npart_t*>       combined_num_ppt;
+      array_t<npart_t*>       tile_offsets;
 
       ncells_t num_tiles { 0u };
 
@@ -227,7 +229,7 @@ namespace kernel::mink {
           tot_npart += species.npart;
         }
 
-        combined_idx     = array_t<uint64_t*> { "combined_idx", tot_npart };
+        combined_idx = array_t<std::uint64_t*> { "combined_idx", tot_npart };
         combined_tileidx = array_t<ncells_t*> { "combined_tileidx", tot_npart };
         combined_num_ppt = array_t<npart_t*> { "combined_num_ppt", num_tiles };
         tile_offsets     = array_t<npart_t*> { "tile_offsets", num_tiles };
@@ -249,7 +251,7 @@ namespace kernel::mink {
         }
         {
           // randomly shuffle particles within each tile and sort by tiles
-          array_t<uint64_t*> shuffle_key { "shuffle_key", tot_npart };
+          array_t<std::uint64_t*> shuffle_key { "shuffle_key", tot_npart };
           Kokkos::parallel_for(
             "PackRandom",
             tot_npart,
@@ -336,7 +338,7 @@ namespace kernel::mink {
           [&](prtlidx_t i, real_t& lsum) {
             const auto sp1 = static_cast<spidx_t>(combined_idx1(o1 + i) >> 56);
             const auto p1  = static_cast<npart_t>(combined_idx1(o1 + i) &
-                                                 ((1ull << 56) - 1));
+                                                  ((1ull << 56) - 1));
 
             lsum += (interaction_policy.species[sp1 - 1].tag(p1) ==
                      ParticleTag::alive)
@@ -354,7 +356,7 @@ namespace kernel::mink {
           [&](prtlidx_t i, real_t& lsum) {
             const auto sp2 = static_cast<spidx_t>(combined_idx2(o2 + i) >> 56);
             const auto p2  = static_cast<npart_t>(combined_idx2(o2 + i) &
-                                                 ((1ull << 56) - 1));
+                                                  ((1ull << 56) - 1));
 
             lsum += (interaction_policy.species[sp2 - 1].tag(p2) ==
                      ParticleTag::alive)
@@ -386,9 +388,9 @@ namespace kernel::mink {
         math::ceil(static_cast<double>(nx3) / static_cast<double>(tile_size)));
     }
 
-    array_t<uint64_t* [2]> interaction_pairs { "interaction_pairs",
-                                               combined_idx1.extent(0) };
-    array_t<npart_t>       counter { "counter" };
+    array_t<std::uint64_t* [2]> interaction_pairs { "interaction_pairs",
+                                                    combined_idx1.extent(0) };
+    array_t<npart_t>            counter { "counter" };
 
     Kokkos::parallel_for(
       "PopulateInteractionPairs",
@@ -431,9 +433,9 @@ namespace kernel::mink {
         const auto sp1 = static_cast<spidx_t>(interaction_pairs(idx, 0) >> 56);
         const auto sp2 = static_cast<spidx_t>(interaction_pairs(idx, 1) >> 56);
         const auto p1  = static_cast<npart_t>(interaction_pairs(idx, 0) &
-                                             ((1ull << 56) - 1));
+                                              ((1ull << 56) - 1));
         const auto p2  = static_cast<npart_t>(interaction_pairs(idx, 1) &
-                                             ((1ull << 56) - 1));
+                                              ((1ull << 56) - 1));
         interaction_policy(sp1, p1, sp2, p2);
       });
   }

@@ -57,6 +57,7 @@ Testing/
 
 tags
 .clangd
+.clangd-hip.cfg
 .schema.json
 *_old/
 action-token
@@ -71,3 +72,4 @@ tidy/
 .devenv*
 devenv.local.nix
 not-ready-to-merge/
+devenv.lock

@@ -95,11 +95,11 @@ namespace pbar {
       static_cast<duration_t>(max_steps - step) * avg_duration,
       "µs");
 
-    const auto pct = static_cast<duration_t>(step) /
-                     static_cast<duration_t>(max_steps);
-    const int nfilled = std::min(static_cast<int>(pct * params::width),
-                                 params::width);
-    const int nempty  = params::width - nfilled;
+    const auto pct     = static_cast<duration_t>(step) /
+                         static_cast<duration_t>(max_steps);
+    const int  nfilled = std::min(static_cast<int>(pct * params::width),
+                                  params::width);
+    const int  nempty  = params::width - nfilled;
     const auto c_bmagenta = color::get_color("bmagenta", flags & Diag::Colorful);
     const auto c_reset = color::get_color("reset", flags & Diag::Colorful);
 

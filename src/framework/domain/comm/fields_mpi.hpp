@@ -184,8 +184,8 @@ namespace comm {
       } else {
         // adding received fields to ghosts + active
         if constexpr (D == Dim::_1D) {
-          const auto offset_x1 = (long int)(recv_slice[0].first) -
-                                 (long int)(send_slice[0].first);
+          const auto offset_x1 = static_cast<long int>(recv_slice[0].first) -
+                                 static_cast<long int>(send_slice[0].first);
           Kokkos::parallel_for(
             "CommunicateField-extract",
             Kokkos::MDRangePolicy<Kokkos::Rank<2>, Kokkos::DefaultExecutionSpace>(
@@ -195,10 +195,10 @@ namespace comm {
               fld_buff(i1, ci) += fld(i1 - offset_x1, ci);
             });
         } else if constexpr (D == Dim::_2D) {
-          const auto offset_x1 = (long int)(recv_slice[0].first) -
-                                 (long int)(send_slice[0].first);
-          const auto offset_x2 = (long int)(recv_slice[1].first) -
-                                 (long int)(send_slice[1].first);
+          const auto offset_x1 = static_cast<long int>(recv_slice[0].first) -
+                                 static_cast<long int>(send_slice[0].first);
+          const auto offset_x2 = static_cast<long int>(recv_slice[1].first) -
+                                 static_cast<long int>(send_slice[1].first);
           Kokkos::parallel_for(
             "CommunicateField-extract",
             Kokkos::MDRangePolicy<Kokkos::Rank<3>, Kokkos::DefaultExecutionSpace>(
@@ -208,12 +208,12 @@ namespace comm {
               fld_buff(i1, i2, ci) += fld(i1 - offset_x1, i2 - offset_x2, ci);
             });
         } else if constexpr (D == Dim::_3D) {
-          const auto offset_x1 = (long int)(recv_slice[0].first) -
-                                 (long int)(send_slice[0].first);
-          const auto offset_x2 = (long int)(recv_slice[1].first) -
-                                 (long int)(send_slice[1].first);
-          const auto offset_x3 = (long int)(recv_slice[2].first) -
-                                 (long int)(send_slice[2].first);
+          const auto offset_x1 = static_cast<long int>(recv_slice[0].first) -
+                                 static_cast<long int>(send_slice[0].first);
+          const auto offset_x2 = static_cast<long int>(recv_slice[1].first) -
+                                 static_cast<long int>(send_slice[1].first);
+          const auto offset_x3 = static_cast<long int>(recv_slice[2].first) -
+                                 static_cast<long int>(send_slice[2].first);
           Kokkos::parallel_for(
             "CommunicateField-extract",
             Kokkos::MDRangePolicy<Kokkos::Rank<4>, Kokkos::DefaultExecutionSpace>(

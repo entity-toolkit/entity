@@ -13,7 +13,9 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
+#include "utils/numeric.h"
 #include "utils/param_container.h"
 
 #include "framework/containers/particles.h"
@@ -186,10 +188,10 @@ namespace arch::emission {
                                       bp_Ph[1],
                                       bp_Ph[2]) +
                              beta_dot_e * ep_Ph[2];
-      const auto chiR_sqr = NORM_SQR(e_plus_beta_cross_b_x1,
-                                     e_plus_beta_cross_b_x2,
-                                     e_plus_beta_cross_b_x3) -
-                            SQR(beta_dot_e);
+      const auto chiR_sqr  = NORM_SQR(e_plus_beta_cross_b_x1,
+                                      e_plus_beta_cross_b_x2,
+                                      e_plus_beta_cross_b_x3) -
+                             SQR(beta_dot_e);
 
       const auto probability =
         nominal_probability *

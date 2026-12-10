@@ -5,12 +5,14 @@
 
 #include "arch/kokkos_aliases.h"
 #include "utils/error.h"
+#include "utils/numeric.h"
 
 #include "framework/containers/particles.h"
 #include "kernels/twobody_interactions.hpp"
 
 #include <Kokkos_Core.hpp>
 
+#include <exception>
 #include <iostream>
 #include <vector>
 
@@ -46,9 +48,9 @@ struct SameTilePolicy {
     const auto x1_2 = species[sp2 - 1].i1(p2);
     const auto x2_2 = species[sp2 - 1].i2(p2);
     const auto t1   = static_cast<ncells_t>(x1_1 / tile_size) * ntx2 +
-                    static_cast<ncells_t>(x2_1 / tile_size);
-    const auto t2 = static_cast<ncells_t>(x1_2 / tile_size) * ntx2 +
-                    static_cast<ncells_t>(x2_2 / tile_size);
+                      static_cast<ncells_t>(x2_1 / tile_size);
+    const auto t2   = static_cast<ncells_t>(x1_2 / tile_size) * ntx2 +
+                      static_cast<ncells_t>(x2_2 / tile_size);
     if (t1 != t2) {
       Kokkos::atomic_add(&diff_tile_errors(), 1);
     }
@@ -65,7 +67,7 @@ void fill_random(array_t<int*>&        i1,
   Kokkos::parallel_for(
     "FillRandom",
     npart,
-    KOKKOS_LAMBDA(const npart_t p) {
+    Lambda(const npart_t p) {
       auto gen = rpool.get_state();
       i1(p)    = static_cast<int>(gen.urand() % static_cast<unsigned int>(nx1));
       i2(p)    = static_cast<int>(gen.urand() % static_cast<unsigned int>(nx2));

@@ -6,8 +6,9 @@
  *   - ntt::Metadomain<>
  * @cpp:
  *   - metadomain.cpp
- *   - metadomain_stats.cpp
  *   - metadomain_reshape.cpp
+ *   - metadomain_sort.cpp
+ *   - metadomain_loadbal.cpp
  *   - checkpoint/init.cpp
  *   - checkpoint/write.cpp
  *   - checkpoint/resume.cpp
@@ -19,6 +20,8 @@
  *   - io/write.cpp
  *   - io/fields.cpp
  *   - io/spectra.cpp
+ *   - io/stats.cpp
+ *   - io/render.cpp
  * @namespaces:
  *   - ntt::
  * @macros:
@@ -34,11 +37,12 @@
 
 #include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
+#include "utils/error.h"
+#include "utils/param_container.h"
 
 #include "framework/containers/species.h"
 #include "framework/domain/domain.h"
 #include "framework/domain/mesh.h"
-#include "framework/parameters/parameters.h"
 #include "output/render/renderer.h"
 #include "output/stats.h"
 
@@ -47,6 +51,7 @@
 #endif // MPI_ENABLED
 
 #if defined(OUTPUT_ENABLED)
+  #include "framework/parameters/parameters.h"
   #include "output/checkpoint.h"
   #include "output/writer.h"
 
@@ -54,6 +59,8 @@
   #include <adios2/cxx/KokkosView.h>
 #endif // OUTPUT_ENABLED
 
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <numeric>
@@ -114,7 +121,7 @@ namespace ntt {
     void CommunicateParticles(Domain<S, M>&) const;
     void SortParticles(simtime_t,
                        timestep_t,
-                       const SimulationParams&,
+                       const prm::Parameters&,
                        Domain<S, M>&) const;
 
     /**
@@ -162,55 +169,55 @@ namespace ntt {
 #if defined(OUTPUT_ENABLED)
     using custom_field_output_t = std::function<void(const std::string&,
                                                      ndfield_t<M::Dim, 6>&,
-                                                     uint32_t,
+                                                     std::uint32_t,
                                                      timestep_t,
                                                      simtime_t,
                                                      const Domain<S, M>&)>;
-    void InitWriter(adios2::ADIOS*, const SimulationParams&);
-    auto Write(const SimulationParams&,
+    void InitWriter(adios2::ADIOS*, const prm::Parameters&);
+    auto Write(const prm::Parameters&,
                timestep_t,
                timestep_t,
                simtime_t,
                simtime_t,
                const custom_field_output_t& = nullptr) -> bool;
-    void WriteFields(const SimulationParams&,
+    void WriteFields(const prm::Parameters&,
                      Domain<S, M>*,
                      timestep_t,
                      timestep_t,
                      simtime_t,
                      simtime_t,
                      const custom_field_output_t&);
-    void WriteSpectra(const SimulationParams&, Domain<S, M>*, timestep_t, simtime_t);
-    void InitCheckpointWriter(adios2::ADIOS*, const SimulationParams&);
+    void WriteSpectra(const prm::Parameters&, Domain<S, M>*, timestep_t, simtime_t);
+    void InitCheckpointWriter(adios2::ADIOS*, const prm::Parameters&);
     auto WriteCheckpoint(const SimulationParams&,
                          timestep_t,
                          timestep_t,
                          simtime_t,
                          simtime_t) -> bool;
 
-    void ContinueFromCheckpoint(adios2::ADIOS*, const SimulationParams&);
+    void ContinueFromCheckpoint(adios2::ADIOS*, const prm::Parameters&);
     void redecomposeFromCheckpoint(const std::vector<std::vector<ncells_t>>&,
                                    const std::vector<boundaries_t<real_t>>&);
 #endif
 
     /* in-situ renderer (3D volume ray-march & 2D slice) */
-    void InitRenderer(const SimulationParams&);
-    auto Render(const SimulationParams&, timestep_t, timestep_t, simtime_t, simtime_t)
+    void InitRenderer(const prm::Parameters&);
+    auto Render(const prm::Parameters&, timestep_t, timestep_t, simtime_t, simtime_t)
       -> bool;
     // Prepare the scalar named by a scene's `field` into bckp(:, 0) (active
     // cells synced; ghosts not yet halo-filled). Shared by the 2D and 3D render
     // paths so the field grammar (moments, T/V components, |E,B,J|, species
     // suffix) has a single source of truth. Returns false (and warns) for an
     // unknown field or invalid species so the caller can skip the scene.
-    auto prepareRenderScalar(const SimulationParams&,
+    auto prepareRenderScalar(const prm::Parameters&,
                              Domain<S, M>&,
                              const std::string& field_name,
                              ndfield_t<M::Dim, 6>&) const -> bool;
 
     using custom_stats_output_t = std::function<
       real_t(const std::string&, timestep_t, simtime_t, const Domain<S, M>&)>;
-    void InitStatsWriter(const SimulationParams&, bool);
-    auto WriteStats(const SimulationParams&,
+    void InitStatsWriter(const prm::Parameters&, bool);
+    auto WriteStats(const prm::Parameters&,
                     timestep_t,
                     timestep_t,
                     simtime_t,

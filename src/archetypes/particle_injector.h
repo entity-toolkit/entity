@@ -22,7 +22,9 @@
 #include "traits/archetypes.h"
 #include "traits/metric.h"
 #include "utils/error.h"
+#include "utils/log.h"
 #include "utils/numeric.h"
+#include "utils/param_container.h"
 
 #include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
@@ -35,6 +37,7 @@
 #endif
 
 #include <map>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -68,9 +71,9 @@ namespace arch {
       const auto local_xi_min = domain.mesh.extent(static_cast<in>(d)).first;
       const auto local_xi_max = domain.mesh.extent(static_cast<in>(d)).second;
       const auto extent_min   = std::min(std::max(local_xi_min, box[d].first),
-                                       local_xi_max);
+                                         local_xi_max);
       const auto extent_max   = std::max(std::min(local_xi_max, box[d].second),
-                                       local_xi_min);
+                                         local_xi_min);
       xCorner_min_Ph[d]       = extent_min;
       xCorner_max_Ph[d]       = extent_max;
     }
@@ -109,7 +112,7 @@ namespace arch {
    *   - array_t<real_t*>: maximum coordinates of the region in computational coords
    */
   template <SimEngine::type S, MetricClass M>
-  auto ComputeNumInject(const SimulationParams&     params,
+  auto ComputeNumInject(const prm::Parameters&      params,
                         const Domain<S, M>&         domain,
                         real_t                      number_density,
                         const boundaries_t<real_t>& box)
@@ -200,7 +203,7 @@ namespace arch {
    * @tparam ED2 Energy distribution type for species 2
    */
   template <SimEngine::type S, MetricClass M, EnrgDistClass<M::Dim> ED1, EnrgDistClass<M::Dim> ED2>
-  inline void InjectUniform(const SimulationParams&            params,
+  inline void InjectUniform(const prm::Parameters&             params,
                             Domain<S, M>&                      domain,
                             const std::pair<spidx_t, spidx_t>& species,
                             const std::pair<ED1, ED2>&         energy_dists,
@@ -314,7 +317,7 @@ namespace arch {
             EnrgDistClass<M::Dim>    ED1,
             EnrgDistClass<M::Dim>    ED2,
             SpatialDistClass<M::Dim> SD>
-  inline void InjectNonUniform(const SimulationParams&            params,
+  inline void InjectNonUniform(const prm::Parameters&             params,
                                Domain<S, M>&                      domain,
                                const std::pair<spidx_t, spidx_t>& species,
                                const std::pair<ED1, ED2>&         energy_dists,
@@ -398,12 +401,12 @@ namespace arch {
    * @tparam SD Spatial distribution type
    */
   template <SimEngine::type S, MetricClass M, EnrgDistClass<M::Dim> ED, SpatialDistClass<M::Dim> SD>
-  inline void InjectNonUniform(const SimulationParams& params,
-                               Domain<S, M>&           domain,
-                               spidx_t                 species,
-                               const ED&               energy_dist,
-                               const SD&               spatial_dist,
-                               real_t                  number_density,
+  inline void InjectNonUniform(const prm::Parameters& params,
+                               Domain<S, M>&          domain,
+                               spidx_t                species,
+                               const ED&              energy_dist,
+                               const SD&              spatial_dist,
+                               real_t                 number_density,
                                bool use_weights = (M::CoordType != Coord::Cartesian),
                                const boundaries_t<real_t>& box = {}) {
     raise::ErrorIf((M::CoordType != Coord::Cartesian) && (not use_weights),
@@ -472,7 +475,7 @@ namespace arch {
    * @tparam ED Energy distribution type
    */
   template <SimEngine::type S, MetricClass M, EnrgDistClass<M::Dim> ED>
-  inline void InjectUniform(const SimulationParams&     params,
+  inline void InjectUniform(const prm::Parameters&      params,
                             Domain<S, M>&               domain,
                             spidx_t                     species,
                             const ED&                   energy_dist,

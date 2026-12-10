@@ -77,10 +77,10 @@
     stride  = 1
 
   [output.spectra]
-    log_bins = false
-    e_min    = 0
-    e_max    = 1100
-    n_bins   = 100
+    log_bins        = false
+    e_min           = 0
+    e_max           = 1100
+    num_energy_bins = 100
 
   [output.stats]
     quantities = ["T00_1", "T00_2", "T00_3"]

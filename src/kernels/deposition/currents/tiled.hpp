@@ -1,15 +1,14 @@
 /**
  * @file kernels/deposition/currents/tiled.hpp
  * @brief Tiled current deposition kernel with per-team SLM scratch.
- *
- * @note Team-policy (one team per spatial tile, accumulates into team SLM scratch with
- *     atomic adds, then flushes to global J). Available when `tiled_deposit=ON`
- *     (`#if defined(TILED_DEPOSIT)`). Stream 2 of the Pattern A plan.
- *
  * @implements
  *   - kernel::DepositCurrentsTiled_kernel<>
  * @namespaces:
  *   - kernel::
+ * @note Team-policy (one team per spatial tile, accumulates into team SLM scratch with
+ *     atomic adds, then flushes to global J). Available when `tiled_deposit=ON`
+ *     (`#if defined(TILED_DEPOSIT)`). Stream 2 of the Pattern A plan.
+ *
  */
 
 #ifndef KERNELS_DEPOSITION_CURRENTS_TILED_HPP
@@ -27,6 +26,8 @@
 #include "kernels/deposition/currents/single-particle.hpp"
 
 #include <Kokkos_Core.hpp>
+
+#include <cstddef>
 
 namespace kernel {
   using namespace ntt;
@@ -135,7 +136,7 @@ namespace kernel {
     // (Esirkepov reaches max+O; O=0 zigzag reaches max+1).
     static constexpr int FOOTPRINT_REACH = (O == 0u) ? 1 : static_cast<int>(O);
 #if defined(TILED_DEPOSIT_DRIFT)
-    static constexpr int DRIFT = static_cast<int>(TILED_DEPOSIT_DRIFT);
+    static constexpr int DRIFT = TILED_DEPOSIT_DRIFT;
 #else
     static constexpr int DRIFT = 1;
 #endif
@@ -144,7 +145,7 @@ namespace kernel {
 
     using exec_space  = Kokkos::DefaultExecutionSpace;
     using team_policy = Kokkos::TeamPolicy<exec_space>;
-    using member_t    = typename team_policy::member_type;
+    using member_t    = team_policy::member_type;
 
     ndfield_t<D, 3> J;
     ParticleArrays  prtls;
@@ -220,7 +221,7 @@ namespace kernel {
      * @brief Per-team scratch size in bytes. Used by the launcher to set
      *        `team_policy.set_scratch_size(0, Kokkos::PerTeam(bytes))`.
      */
-    static constexpr size_t scratch_bytes() {
+    static constexpr std::size_t scratch_bytes() {
       // The component count (3) is a *static* extent of scratch_ndfield_t
       // (View<real_t*[3]> / **[3] / ***[3]), so shmem_size() takes only the
       // dynamic spatial extents — passing 3 as well trips Kokkos'

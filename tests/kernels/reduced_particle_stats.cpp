@@ -1,15 +1,25 @@
+#include "enums.h"
+#include "global.h"
+
+#include "arch/kokkos_aliases.h"
+#include "utils/numeric.h"
+
 #include "metrics/minkowski.h"
 
+#include "framework/containers/particles.h"
 #include "kernels/reduced_stats.hpp"
 
 #include <Kokkos_Core.hpp>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <exception>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 using namespace ntt;
 
@@ -27,7 +37,7 @@ void testParticleStats(float mass, bool unit_weights, bool use_weights) {
   using M = metric::Minkowski<D>;
   // Non-unit cell volume catches accidental changes to the reduction measure.
   const M                        metric(std::vector<ncells_t>(D, 8),
-                 boundaries_t<real_t>(D, { ZERO, FOUR }),
+                                        boundaries_t<real_t>(D, { ZERO, FOUR }),
                                         {});
   Particles<D, Coord::Cartesian> particles(1,
                                            "stats",
@@ -42,7 +52,7 @@ void testParticleStats(float mass, bool unit_weights, bool use_weights) {
                                            EmissionType::NONE,
                                            0,
                                            0);
-  const ParticleArrays           arrays = particles;
+  const ParticleArrays&          arrays = particles;
   Kokkos::parallel_for(
     "InitializeStatsParticles",
     4,
@@ -79,18 +89,18 @@ void testParticleStats(float mass, bool unit_weights, bool use_weights) {
   const double      weights[3] = { 0.25, 2, 0 };
   const double      dV         = std::pow(0.5, int(D));
   const std::string label      = "D=" + std::to_string(int(D)) +
-                            " mass=" + std::to_string(mass) +
-                            " unit=" + std::to_string(unit_weights) +
-                            " weighted=" + std::to_string(use_weights);
+                                 " mass=" + std::to_string(mass) +
+                                 " unit=" + std::to_string(unit_weights) +
+                                 " weighted=" + std::to_string(use_weights);
   // All tensor components for unit-mass charges and photons. For other masses,
   // only T00 is in scope here; spatial-component mass conventions are unchanged.
-  const int components = mass > 1 ? 1 : 4;
-  for (uint8_t a = 0; a < components; ++a) {
-    for (uint8_t b = 0; b < components; ++b) {
+  const int         components = mass > 1 ? 1 : 4;
+  for (auto a { 0 }; a < components; ++a) {
+    for (auto b { 0 }; b < components; ++b) {
       double expected = 0;
       for (int p = 0; p < 3; ++p) {
-        const double norm2 = u[p][0] * u[p][0] + u[p][1] * u[p][1] +
-                             u[p][2] * u[p][2];
+        const double norm2  = u[p][0] * u[p][0] + u[p][1] * u[p][1] +
+                              u[p][2] * u[p][2];
         const double energy = mass == 0 ? std::sqrt(norm2)
                                         : mass * std::sqrt(1 + norm2);
         const double weight = use_weights && !unit_weights ? weights[p] : 1;
@@ -109,7 +119,7 @@ void testParticleStats(float mass, bool unit_weights, bool use_weights) {
         "ReducedParticleStressEnergy",
         4,
         kernel::ReducedParticleMoments_kernel<SimEngine::SRPIC, M, StatsID::T>(
-          { a, b },
+          { static_cast<std::uint8_t>(a), static_cast<std::uint8_t>(b) },
           particles,
           use_weights,
           metric),

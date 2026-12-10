@@ -102,17 +102,17 @@ namespace kernel {
             (is_conductor_i1max and i1 == i1_max - 1)) {
           const auto i1side   = is_conductor_i1min ? (i1 + 1) : (i1 - 1);
           array(i1, cur::jx1) = (THREE * INV_4) * buffer(i1, cur::jx1) +
-                                (INV_4)*buffer(i1side, cur::jx1);
+                                INV_4 * buffer(i1side, cur::jx1);
         } else if ((is_conductor_i1min and i1 == i1_min + 1) or
                    (is_conductor_i1max and i1 == i1_max - 2)) {
           const auto i1side   = is_conductor_i1min ? (i1 + 1) : (i1 - 1);
           array(i1, cur::jx1) = INV_2 * buffer(i1, cur::jx1) +
                                 INV_4 * (buffer(i1 - 1, cur::jx1) +
                                          buffer(i1 + 1, cur::jx1));
-          array(i1, cur::jx2) = (INV_2)*buffer(i1, cur::jx2) +
-                                (INV_4)*buffer(i1side, cur::jx2);
-          array(i1, cur::jx3) = (INV_2)*buffer(i1, cur::jx3) +
-                                (INV_4)*buffer(i1side, cur::jx3);
+          array(i1, cur::jx2) = INV_2 * buffer(i1, cur::jx2) +
+                                INV_4 * buffer(i1side, cur::jx2);
+          array(i1, cur::jx3) = INV_2 * buffer(i1, cur::jx3) +
+                                INV_4 * buffer(i1side, cur::jx3);
         } else {
 #pragma unroll
           for (const auto& comp : { cur::jx1, cur::jx2, cur::jx3 }) {
@@ -134,7 +134,7 @@ namespace kernel {
             const auto i1side = is_conductor_i1min ? (i1 + 1) : (i1 - 1);
             array(i1, i2, cur::jx1) =
               (THREE * INV_4) * (FILTER2D_IN_I2(buffer, cur::jx1, i1, i2)) +
-              (INV_4) * (FILTER2D_IN_I2(buffer, cur::jx1, i1side, i2));
+              INV_4 * (FILTER2D_IN_I2(buffer, cur::jx1, i1side, i2));
           } else if ((is_conductor_i1min and i1 == i1_min + 1) or
                      (is_conductor_i1max and i1 == i1_max - 2)) {
             const auto i1side = is_conductor_i1min ? (i1 + 1) : (i1 - 1);
@@ -159,7 +159,7 @@ namespace kernel {
             const auto i2side = is_conductor_i2min ? (i2 + 1) : (i2 - 1);
             array(i1, i2, cur::jx2) =
               (THREE * INV_4) * (FILTER2D_IN_I1(buffer, cur::jx2, i1, i2)) +
-              (INV_4) * (FILTER2D_IN_I1(buffer, cur::jx2, i1, i2side));
+              INV_4 * (FILTER2D_IN_I1(buffer, cur::jx2, i1, i2side));
           } else if ((is_conductor_i2min and i2 == i2_min + 1) or
                      (is_conductor_i2max and i2 == i2_max - 2)) {
             const auto i2side = is_conductor_i2min ? (i2 + 1) : (i2 - 1);
@@ -294,7 +294,7 @@ namespace kernel {
             const auto i1side = is_conductor_i1min ? (i1 + 1) : (i1 - 1);
             array(i1, i2, i3, cur::jx1) =
               (THREE * INV_4) * (FILTER3D_IN_I2_I3(buffer, cur::jx1, i1, i2, i3)) +
-              (INV_4) * (FILTER3D_IN_I2_I3(buffer, cur::jx1, i1side, i2, i3));
+              INV_4 * (FILTER3D_IN_I2_I3(buffer, cur::jx1, i1side, i2, i3));
           } else if ((is_conductor_i1min and i1 == i1_min + 1) or
                      (is_conductor_i1max and i1 == i1_max - 2)) {
             const auto i1side = is_conductor_i1min ? (i1 + 1) : (i1 - 1);
@@ -313,7 +313,7 @@ namespace kernel {
             const auto i2side = is_conductor_i2min ? (i2 + 1) : (i2 - 1);
             array(i1, i2, i3, cur::jx2) =
               (THREE * INV_4) * (FILTER3D_IN_I1_I3(buffer, cur::jx2, i1, i2, i3)) +
-              (INV_4) * (FILTER3D_IN_I1_I3(buffer, cur::jx2, i1, i2side, i3));
+              INV_4 * (FILTER3D_IN_I1_I3(buffer, cur::jx2, i1, i2side, i3));
           } else if ((is_conductor_i2min and i2 == i2_min + 1) or
                      (is_conductor_i2max and i2 == i2_max - 2)) {
             const auto i2side = is_conductor_i2min ? (i2 + 1) : (i2 - 1);
@@ -332,7 +332,7 @@ namespace kernel {
             const auto i3side = is_conductor_i3min ? (i3 + 1) : (i3 - 1);
             array(i1, i2, i3, cur::jx3) =
               (THREE * INV_4) * (FILTER3D_IN_I1_I2(buffer, cur::jx3, i1, i2, i3)) +
-              (INV_4) * (FILTER3D_IN_I1_I2(buffer, cur::jx3, i1, i2, i3side));
+              INV_4 * (FILTER3D_IN_I1_I2(buffer, cur::jx3, i1, i2, i3side));
           } else if ((is_conductor_i3min and i3 == i3_min + 1) or
                      (is_conductor_i3max and i3 == i3_max - 2)) {
             const auto i3side = is_conductor_i3min ? (i3 + 1) : (i3 - 1);
@@ -355,19 +355,18 @@ namespace kernel {
                   (buffer(i1 - 1, i2, i3, comp) + buffer(i1 + 1, i2, i3, comp) +
                    buffer(i1, i2 - 1, i3, comp) + buffer(i1, i2 + 1, i3, comp) +
                    buffer(i1, i2, i3 - 1, comp) + buffer(i1, i2, i3 + 1, comp)) +
-                INV_32 *
-                  (buffer(i1 - 1, i2 - 1, i3, comp) +
-                   buffer(i1 + 1, i2 + 1, i3, comp) +
-                   buffer(i1 - 1, i2 + 1, i3, comp) +
-                   buffer(i1 + 1, i2 - 1, i3, comp) +
-                   buffer(i1, i2 - 1, i3 - 1, comp) +
-                   buffer(i1, i2 + 1, i3 + 1, comp) +
-                   buffer(i1, i2 + 1, i3 - 1, comp) +
-                   buffer(i1, i2 - 1, i3 + 1, comp) +
-                   buffer(i1 - 1, i2, i3 - 1, comp) +
-                   buffer(i1 + 1, i2, i3 + 1, comp) +
-                   buffer(i1 - 1, i2, i3 + 1, comp) +
-                   buffer(i1 + 1, i2, i3 - 1, comp)) +
+                INV_32 * (buffer(i1 - 1, i2 - 1, i3, comp) +
+                          buffer(i1 + 1, i2 + 1, i3, comp) +
+                          buffer(i1 - 1, i2 + 1, i3, comp) +
+                          buffer(i1 + 1, i2 - 1, i3, comp) +
+                          buffer(i1, i2 - 1, i3 - 1, comp) +
+                          buffer(i1, i2 + 1, i3 + 1, comp) +
+                          buffer(i1, i2 + 1, i3 - 1, comp) +
+                          buffer(i1, i2 - 1, i3 + 1, comp) +
+                          buffer(i1 - 1, i2, i3 - 1, comp) +
+                          buffer(i1 + 1, i2, i3 + 1, comp) +
+                          buffer(i1 - 1, i2, i3 + 1, comp) +
+                          buffer(i1 + 1, i2, i3 - 1, comp)) +
                 INV_64 * (buffer(i1 - 1, i2 - 1, i3 - 1, comp) +
                           buffer(i1 + 1, i2 + 1, i3 + 1, comp) +
                           buffer(i1 - 1, i2 + 1, i3 + 1, comp) +
@@ -398,4 +397,4 @@ namespace kernel {
 #undef FILTER2D_IN_I2
 #undef FILTER2D_IN_I1
 
-#endif // DIGITAL_FILTER_HPP
+#endif // KERNELS_DIGITAL_FILTER_HPP

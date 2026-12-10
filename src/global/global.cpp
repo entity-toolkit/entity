@@ -7,6 +7,7 @@
 #endif // MPI_ENABLED
 
 #if defined(HIP_ENABLED)
+  #include <hip/amd_detail/amd_hip_runtime.h>
   #include <hip/hip_runtime.h>
 
   #include <cstdint>
@@ -37,7 +38,7 @@ namespace {
     if (hipDeviceGetDefaultMemPool(&pool, device) != hipSuccess or pool == nullptr) {
       return;
     }
-    uint64_t threshold = UINT64_MAX;
+    std::uint64_t threshold = UINT64_MAX;
     (void)hipMemPoolSetAttribute(pool, hipMemPoolAttrReleaseThreshold, &threshold);
   }
 #endif // HIP_ENABLED

@@ -15,16 +15,21 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
+#include "utils/error.h"
+#include "utils/numeric.h"
+#include "utils/param_container.h"
 
 #include "archetypes/energy_dist.h"
 #include "archetypes/field_setter.h"
 #include "archetypes/particle_injector.h"
 #include "framework/domain/domain.h"
-#include "framework/parameters/parameters.h"
 #include "kernels/particle_moments.hpp"
 
+#include <cstdint>
 #include <utility>
+#include <vector>
 
 namespace arch {
 
@@ -45,7 +50,7 @@ namespace arch {
    */
   template <SimEngine::type S, MetricClass M>
   inline void InjectUniformMaxwellians(
-    const SimulationParams&            params,
+    const prm::Parameters&            params,
     Domain<S, M>&                      domain,
     real_t    tot_number_density,
     const std::pair<real_t, real_t>&   temperatures,
@@ -95,7 +100,7 @@ namespace arch {
    */
   template <SimEngine::type S, MetricClass M>
   inline void InjectUniformMaxwellian(
-    const SimulationParams&            params,
+    const prm::Parameters&            params,
     Domain<S, M>&                      domain,
     real_t   tot_number_density,
     real_t   temperature,
@@ -134,14 +139,14 @@ namespace arch {
    */
   template <SimEngine::type S, MetricClass M, FldsID::type F, int N>
   inline void ComputeMomentWithSpecies(
-    const SimulationParams&     params,
-    Domain<S, M>&               domain,
-    const std::vector<spidx_t>& species,
-    ndfield_t<M::Dim, N>&       buffer,
-    const std::vector<uint8_t>& components      = {},
-    idx_t                       buffer_idx      = 0u,
-    uint8_t                     smoothing_order = 0u,
-    OutputSmoothingTypeFlag smoothing_method    = OutputSmoothingType::SPLINE) {
+    const prm::Parameters&           params,
+    Domain<S, M>&                    domain,
+    const std::vector<spidx_t>&      species,
+    ndfield_t<M::Dim, N>&            buffer,
+    const std::vector<std::uint8_t>& components      = {},
+    idx_t                            buffer_idx      = 0u,
+    std::uint8_t                     smoothing_order = 0u,
+    OutputSmoothingTypeFlag smoothing_method = OutputSmoothingType::SPLINE) {
     const auto ni2         = domain.mesh.n_active(in::x2);
     const auto inv_n0      = ONE / params.template get<real_t>("scales.n0");
     const auto use_weights = params.template get<bool>("particles.use_weights");

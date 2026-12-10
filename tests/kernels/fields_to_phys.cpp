@@ -15,6 +15,8 @@
 
 #include <Kokkos_Core.hpp>
 
+#include <cstdint>
+#include <exception>
 #include <iostream>
 #include <map>
 #include <stdexcept>
@@ -61,9 +63,9 @@ void testFlds2Phys(const std::vector<ncells_t>&         res,
   from_h(5, 5, 2) = 3.0;
   Kokkos::deep_copy(from, from_h);
 
-  list_t<uint8_t, 3> comp_from = { 0, 1, 2 };
-  list_t<uint8_t, 3> comp_to1  = { 3, 4, 5 };
-  list_t<uint8_t, 3> comp_to2  = { 0, 1, 2 };
+  list_t<std::uint8_t, 3> comp_from = { 0, 1, 2 };
+  list_t<std::uint8_t, 3> comp_to1  = { 3, 4, 5 };
+  list_t<std::uint8_t, 3> comp_to2  = { 0, 1, 2 };
 
   Kokkos::parallel_for(
     "InterpFields",
@@ -86,13 +88,13 @@ void testFlds2Phys(const std::vector<ncells_t>&         res,
           "wrong interpolation from edges");
   errorIf(to_h(3 + N_GHOSTS, 3 + N_GHOSTS, 4) != ONE,
           "wrong interpolation from edges");
-  errorIf(to_h(2 + N_GHOSTS, 2 + N_GHOSTS, 5) != (real_t)(0.75),
+  errorIf(to_h(2 + N_GHOSTS, 2 + N_GHOSTS, 5) != static_cast<real_t>(0.75),
           "wrong interpolation from edges");
-  errorIf(to_h(2 + N_GHOSTS, 3 + N_GHOSTS, 5) != (real_t)(0.75),
+  errorIf(to_h(2 + N_GHOSTS, 3 + N_GHOSTS, 5) != static_cast<real_t>(0.75),
           "wrong interpolation from edges");
-  errorIf(to_h(3 + N_GHOSTS, 2 + N_GHOSTS, 5) != (real_t)(0.75),
+  errorIf(to_h(3 + N_GHOSTS, 2 + N_GHOSTS, 5) != static_cast<real_t>(0.75),
           "wrong interpolation from edges");
-  errorIf(to_h(3 + N_GHOSTS, 3 + N_GHOSTS, 5) != (real_t)(0.75),
+  errorIf(to_h(3 + N_GHOSTS, 3 + N_GHOSTS, 5) != static_cast<real_t>(0.75),
           "wrong interpolation from edges");
 
   Kokkos::parallel_for(

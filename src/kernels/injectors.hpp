@@ -26,6 +26,10 @@
 #include "framework/containers/particles.h"
 #include "framework/domain/domain.h"
 
+#include <map>
+#include <string>
+#include <vector>
+
 namespace kernel {
   using namespace ntt;
 

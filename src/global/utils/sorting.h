@@ -20,6 +20,9 @@
 #include "arch/kokkos_aliases.h"
 #include "utils/error.h"
 
+#include <cstddef>
+#include <vector>
+
 namespace sort {
 
   template <class KeyViewType>
@@ -95,7 +98,7 @@ namespace sort {
     // UsePrev=true, since `i_prev` can be transiently negative after the
     // pusher's periodic wrap (`i_prev -= ni`) or out-of-range after an
     // MPI receive that hasn't translated frames. Without clamping, the
-    // signed-to-unsigned promotion in `int(-1) / uint32_t(T)` produces
+    // signed-to-unsigned promotion in `int(-1) / std::uint32_t(T)` produces
     // ~1.07e9, the linearised `tile_indices(p)` overflows past `n_bins`,
     // and BinSort's internal `atomic_add(&bin_count[wild_idx], 1)`
     // faults on an unmapped page.
@@ -184,7 +187,7 @@ namespace sort {
         // (after the pusher's periodic-wrap path: `i_prev -= ni`) or
         // out-of-range (after MPI receive without frame translation).
         // Without the clamp, signed-to-unsigned promotion in
-        // `int(-1) / uint32_t(T)` makes `tile_indices(p)` overflow far
+        // `int(-1) / std::uint32_t(T)` makes `tile_indices(p)` overflow far
         // past `n_bins`, and BinSort's `atomic_add(&bin_count[bin],1)`
         // faults on an unmapped page.
         const auto clamp_axis = [](int v, int ncells) -> int {

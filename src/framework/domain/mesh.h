@@ -198,9 +198,11 @@ namespace ntt {
           // in the inverse coordinate transform can still make ceil(n) > n,
           // especially after rebalancing changes the local cell count. Clip
           // active-cell indices before adding the requested ghost layers.
-          xi_min_Cd = std::clamp(xi_min_Cd, ZERO,
+          xi_min_Cd = std::clamp(xi_min_Cd,
+                                 ZERO,
                                  static_cast<real_t>(this->n_active()[d]));
-          xi_max_Cd = std::clamp(xi_max_Cd, ZERO,
+          xi_max_Cd = std::clamp(xi_max_Cd,
+                                 ZERO,
                                  static_cast<real_t>(this->n_active()[d]));
           range.emplace_back(static_cast<ncells_t>(xi_min_Cd) +
                                (incl_ghosts[d].first ? 0 : N_GHOSTS),

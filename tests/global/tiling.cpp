@@ -1,3 +1,5 @@
+#include "global.h"
+
 #include "arch/kokkos_aliases.h"
 #include "utils/error.h"
 #include "utils/numeric.h"
@@ -5,7 +7,9 @@
 
 #include <Kokkos_Core.hpp>
 
+#include <exception>
 #include <iostream>
+#include <vector>
 
 template <Dimension D>
 Inline void CheckValue(prtlidx_t,

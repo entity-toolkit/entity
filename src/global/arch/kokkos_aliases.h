@@ -11,6 +11,8 @@
  *   - random_number_pool_t, random_generator_t
  *   - Random function
  *   - prtl_perm_t, TileLayout<>
+ *   - subview_from_components
+ *   - n_components
  * @cpp:
  *   - arch/kokkos_aliases.cpp
  * @namespaces:
@@ -27,6 +29,9 @@
 #include <Kokkos_ScatterView.hpp>
 #include <Kokkos_Sort.hpp>
 
+#include <cstddef>
+#include <utility>
+
 #define ClassLambda KOKKOS_CLASS_LAMBDA
 #define Lambda      KOKKOS_LAMBDA
 #define Function    KOKKOS_FUNCTION
@@ -42,7 +47,7 @@ using array_h_t = Kokkos::View<T, Kokkos::HostSpace>;
 
 // Array mirror alias of arbitrary type
 template <typename T>
-using array_mirror_t = typename array_t<T>::host_mirror_type;
+using array_mirror_t = array_t<T>::host_mirror_type;
 
 // Scatter view alias of arbitrary type
 template <typename T>
@@ -78,7 +83,7 @@ namespace kokkos_aliases_hidden {
 } // namespace kokkos_aliases_hidden
 
 template <unsigned short D, typename T>
-using nddata_t = typename kokkos_aliases_hidden::nddata_impl<D, T>::type;
+using nddata_t = kokkos_aliases_hidden::nddata_impl<D, T>::type;
 
 // Scatter view for nddata
 namespace kokkos_aliases_hidden {
@@ -110,10 +115,10 @@ namespace kokkos_aliases_hidden {
 } // namespace kokkos_aliases_hidden
 
 template <unsigned short D, typename T>
-using scatter_nddata_t = typename kokkos_aliases_hidden::scatter_nddata_impl<D, T>::type;
+using scatter_nddata_t = kokkos_aliases_hidden::scatter_nddata_impl<D, T>::type;
 
 template <unsigned short D>
-using ndarray_t = typename kokkos_aliases_hidden::nddata_impl<D, real_t>::type;
+using ndarray_t = kokkos_aliases_hidden::nddata_impl<D, real_t>::type;
 
 namespace kokkos_aliases_hidden {
   // c++ magic
@@ -139,11 +144,11 @@ namespace kokkos_aliases_hidden {
 } // namespace kokkos_aliases_hidden
 
 template <Dimension D, unsigned short N>
-using ndfield_t = typename kokkos_aliases_hidden::ndfield_impl<D, N>::type;
+using ndfield_t = kokkos_aliases_hidden::ndfield_impl<D, N>::type;
 
 // D x N dimensional array (host memspace) for storing fields on ND hypercube
 template <Dimension D, unsigned short N>
-using ndfield_mirror_t = typename ndfield_t<D, N>::host_mirror_type;
+using ndfield_mirror_t = ndfield_t<D, N>::host_mirror_type;
 
 // D x N dimensional scatter array for storing fields on ND hypercubes
 namespace kokkos_aliases_hidden {
@@ -170,8 +175,7 @@ namespace kokkos_aliases_hidden {
 } // namespace kokkos_aliases_hidden
 
 template <Dimension D, unsigned short N>
-using scatter_ndfield_t =
-  typename kokkos_aliases_hidden::scatter_ndfield_impl<D, N>::type;
+using scatter_ndfield_t = kokkos_aliases_hidden::scatter_ndfield_impl<D, N>::type;
 
 namespace kokkos_aliases_hidden {
   // c++ magic
@@ -200,8 +204,7 @@ namespace kokkos_aliases_hidden {
 } // namespace kokkos_aliases_hidden
 
 template <Dimension D, unsigned short N>
-using randacc_ndfield_t =
-  typename kokkos_aliases_hidden::randacc_ndfield_impl<D, N>::type;
+using randacc_ndfield_t = kokkos_aliases_hidden::randacc_ndfield_impl<D, N>::type;
 
 // Defining aliases for `RangePolicy` and `MDRangePolicy` for the device space
 namespace kokkos_aliases_hidden {
@@ -228,7 +231,7 @@ namespace kokkos_aliases_hidden {
 } // namespace kokkos_aliases_hidden
 
 template <Dimension D>
-using range_t = typename kokkos_aliases_hidden::range_impl<D>::type;
+using range_t = kokkos_aliases_hidden::range_impl<D>::type;
 
 // Defining aliases for `RangePolicy` and `MDRangePolicy` for the host space
 namespace kokkos_aliases_hidden {
@@ -256,7 +259,7 @@ namespace kokkos_aliases_hidden {
 } // namespace kokkos_aliases_hidden
 
 template <Dimension D>
-using range_h_t = typename kokkos_aliases_hidden::range_h_impl<D>::type;
+using range_h_t = kokkos_aliases_hidden::range_h_impl<D>::type;
 
 // Array aliases of arbitrary type and dimensions (up to 4)
 namespace kokkos_aliases_hidden {
@@ -296,7 +299,7 @@ namespace kokkos_aliases_hidden {
 } // namespace kokkos_aliases_hidden
 
 template <unsigned short D, typename T>
-using scratch_nddata_t = typename kokkos_aliases_hidden::scratch_nddata_impl<D, T>::type;
+using scratch_nddata_t = kokkos_aliases_hidden::scratch_nddata_impl<D, T>::type;
 
 // Defining aliases for Scratch memory ndfield
 namespace kokkos_aliases_hidden {
@@ -328,8 +331,7 @@ namespace kokkos_aliases_hidden {
 } // namespace kokkos_aliases_hidden
 
 template <Dimension D, unsigned short N, typename T>
-using scratch_ndfield_t =
-  typename kokkos_aliases_hidden::scratch_ndfield_impl<D, N, T>::type;
+using scratch_ndfield_t = kokkos_aliases_hidden::scratch_ndfield_impl<D, N, T>::type;
 
 /**
  * @brief Function template for generating 1D Kokkos range policy for particles.
@@ -400,7 +402,7 @@ struct TileLayout {
 // Random number pool/generator type alias
 // (using math:: instead of Kokkos:: to suppress compiler warning on unused namespace alias)
 using random_number_pool_t = math::Random_XorShift64_Pool<Kokkos::DefaultExecutionSpace>;
-using random_generator_t = typename random_number_pool_t::generator_type;
+using random_generator_t = random_number_pool_t::generator_type;
 
 // Random number generator functions
 template <typename T>
@@ -415,5 +417,16 @@ template <>
 Inline auto Random<double>(random_generator_t& gen) -> double {
   return gen.drand();
 }
+
+template <class Field, class C>
+auto subview_from_components(const Field& field, C c) {
+  return [&]<std::size_t... Is>(std::index_sequence<Is...>) {
+    return Kokkos::subview(field, ((void)Is, Kokkos::ALL)..., c);
+  }(std::make_index_sequence<Field::rank() - 1> {});
+}
+
+template <class Field>
+inline constexpr auto n_components = static_cast<unsigned short>(
+  Field::static_extent(Field::rank() - 1));
 
 #endif // GLOBAL_ARCH_KOKKOS_ALIASES_H

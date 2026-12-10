@@ -27,10 +27,11 @@ Checks: >
   readability-inconsistent-declaration-parameter-name,
   -misc-const-correctness,
   -bugprone-easily-swappable-parameters,
-  -bugprone-unchecked-optional-access
+  -bugprone-unchecked-optional-access,
+  -bugprone-signed-bitwise
 WarningsAsErrors: "*"
 HeaderFilterRegex: "src/.*"
 FormatStyle: file
 SystemHeaders: false
 CheckOptions:
-  misc-include-cleaner.IgnoreHeaders: 'adios2\.h;adios2/.*;Kokkos_.*\.hpp'
+  misc-include-cleaner.IgnoreHeaders: 'adios2\.h;adios2/.*;Kokkos.*\.hpp'

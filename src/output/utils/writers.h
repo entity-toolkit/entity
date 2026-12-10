@@ -16,10 +16,13 @@
 #ifndef OUTPUT_UTILS_WRITERS_H
 #define OUTPUT_UTILS_WRITERS_H
 
+#include "global.h"
+
 #include "arch/kokkos_aliases.h"
 
 #include <adios2.h>
 
+#include <cstddef>
 #include <string>
 
 namespace out {
