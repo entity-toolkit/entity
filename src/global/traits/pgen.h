@@ -22,12 +22,16 @@
  *   - traits::pgen::
  */
 
-#ifndef TRAITS_PGEN_H
-#define TRAITS_PGEN_H
+#ifndef GLOBAL_TRAITS_PGEN_H
+#define GLOBAL_TRAITS_PGEN_H
 
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+
+#include <concepts>
+#include <string>
+#include <utility>
 
 namespace traits::pgen {
 
@@ -134,4 +138,4 @@ namespace traits::pgen {
 
 } // namespace traits::pgen
 
-#endif // TRAITS_PGEN_H
+#endif // GLOBAL_TRAITS_PGEN_H

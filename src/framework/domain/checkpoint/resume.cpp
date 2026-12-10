@@ -5,9 +5,9 @@
 #include "utils/error.h"
 #include "utils/formatting.h"
 #include "utils/log.h"
+#include "utils/param_container.h"
 
 #include "framework/domain/metadomain.h"
-#include "framework/parameters/parameters.h"
 #include "framework/specialization_registry.h"
 #include "output/utils/readers.h"
 
@@ -15,6 +15,8 @@
   #include "arch/mpi_aliases.h"
 
   #include <mpi.h>
+
+  #include <cstddef>
 #endif
 
 #include <algorithm>
@@ -110,7 +112,7 @@ namespace ntt {
 
   template <SimEngine::type S, MetricClass M>
   void Metadomain<S, M>::ContinueFromCheckpoint(adios2::ADIOS* ptr_adios,
-                                                const SimulationParams& params) {
+                                                const prm::Parameters& params) {
     raise::ErrorIf(ptr_adios == nullptr, "adios == nullptr", HERE);
     const path_t checkpoint_root = params.template get<std::string>(
       "checkpoint.read_path");
@@ -135,7 +137,7 @@ namespace ntt {
     // Phase 1: read the saved subdomain metadata (extent + ncells per domain).
     std::vector<std::vector<ncells_t>> saved_ncells(g_ndomains,
                                                     std::vector<ncells_t>(M::Dim));
-    std::vector<boundaries_t<real_t>>  saved_extents(g_ndomains);
+    std::vector<boundaries_t<real_t>> saved_extents(g_ndomains);
 
 #if defined(MPI_ENABLED)
     // Each rank reads only its own entry and all-gathers, instead of every rank
@@ -235,7 +237,7 @@ namespace ntt {
     for (unsigned int dom_idx { 0 }; dom_idx < g_ndomains; ++dom_idx) {
       for (auto d { 0u }; d < M::Dim; ++d) {
         global_extent[d].first  = std::min(global_extent[d].first,
-                                          saved_extents[dom_idx][d].first);
+                                           saved_extents[dom_idx][d].first);
         global_extent[d].second = std::max(global_extent[d].second,
                                            saved_extents[dom_idx][d].second);
         if (saved_ncells[dom_idx][d] != subdomain_ptr(dom_idx)->mesh.n_active()[d]) {
@@ -283,7 +285,7 @@ namespace ntt {
 #define METADOMAIN_CHECKPOINTS(S, M, D)                                        \
   template void Metadomain<S, M<D>>::ContinueFromCheckpoint(                   \
     adios2::ADIOS*,                                                            \
-    const SimulationParams&);                                                  \
+    const prm::Parameters&);                                                   \
   template void Metadomain<S, M<D>>::redecomposeFromCheckpoint(                \
     const std::vector<std::vector<ncells_t>>&,                                 \
     const std::vector<boundaries_t<real_t>>&);

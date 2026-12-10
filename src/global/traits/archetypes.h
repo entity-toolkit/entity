@@ -19,6 +19,8 @@
  *   - FieldSetterClass<>
  *   - SRFieldSetterClass<>
  *   - ConditionalSRFieldSetterClass<>
+ * @namespaces:
+ *   - traits::fieldsetter::
  */
 #ifndef GLOBAL_TRAITS_ARCHETYPES_H
 #define GLOBAL_TRAITS_ARCHETYPES_H
@@ -27,6 +29,8 @@
 #include "global.h"
 
 #include <Kokkos_Pair.hpp>
+
+#include <concepts>
 
 template <class ED, Dimension D>
 concept EnrgDistClass = requires(const ED&         edist,

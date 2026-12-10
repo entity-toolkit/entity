@@ -7,6 +7,7 @@
 #include "traits/pgen.h"
 
 #include "framework/domain/metadomain.h"
+#include "framework/parameters/parameters.h"
 
 namespace user {
   using namespace ntt;

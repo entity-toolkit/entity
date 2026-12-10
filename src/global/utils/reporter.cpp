@@ -7,9 +7,11 @@
 
 #if defined(CUDA_ENABLED)
   #include <cuda_runtime.h>
+  #include <cuda_runtime_api.h>
 #elif defined(HIP_ENABLED)
   #include "utils/error.h"
 
+  #include <hip/amd_detail/amd_hip_runtime.h>
   #include <hip/hip_runtime.h>
 #endif
 
@@ -169,9 +171,10 @@ namespace reporter {
     const std::string dbg = "OFF";
 #endif
 
-    report += "\n\n";
+    report += '\n';
+    report += '\n';
     AddHeader(report, { entity_version }, { color::BRIGHT_GREEN });
-    report += "\n";
+    report += '\n';
 
     /*
      * Backend
@@ -197,7 +200,7 @@ namespace reporter {
     AddParam(report, 4, "ADIOS2", "%s", adios2_version.c_str());
     AddParam(report, 4, "Precision", "%s", precision);
     AddParam(report, 4, "Debug", "%s", dbg.c_str());
-    report += "\n";
+    report += '\n';
 
     /*
      * Compilation flags
@@ -263,7 +266,7 @@ namespace reporter {
 #else
     AddParam(report, 4, "TILED_DEPOSIT", "%s", "OFF");
 #endif
-    report += "\n";
+    report += '\n';
     return report;
   }
 

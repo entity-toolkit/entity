@@ -19,6 +19,7 @@
 
 #include "global.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -27,7 +28,7 @@ namespace out {
   auto InterpretSpecies(const std::string&) -> std::vector<spidx_t>;
 
   auto InterpretComponents(const std::vector<std::string>&)
-    -> std::vector<std::vector<uint8_t>>;
+    -> std::vector<std::vector<std::uint8_t>>;
 
 } // namespace out
 

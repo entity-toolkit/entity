@@ -15,12 +15,15 @@
 #define FRAMEWORK_SIMULATION_H
 
 #include "enums.h"
+#include "global.h"
 
 #include "utils/error.h"
 
 #include "framework/parameters/parameters.h"
 
 #include <toml11/toml.hpp>
+
+#include <exception>
 
 namespace ntt {
 

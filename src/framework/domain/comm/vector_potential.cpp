@@ -1,31 +1,27 @@
-#include "enums.h"
-#include "global.h"
+#if defined(MPI_ENABLED) && defined(OUTPUT_ENABLED)
+  #include "enums.h"
+  #include "global.h"
 
-#include "arch/kokkos_aliases.h"
-#include "traits/metric.h"
-#include "utils/error.h"
-
-#include "framework/domain/domain.h"
-#include "framework/domain/mesh.h"
-#include "framework/domain/metadomain.h"
-#include "framework/specialization_registry.h"
-
-#include <Kokkos_Core.hpp>
-#include <Kokkos_ScatterView.hpp>
-#include <Kokkos_StdAlgorithms.hpp>
-
-#if defined(MPI_ENABLED)
+  #include "arch/kokkos_aliases.h"
   #include "arch/mpi_aliases.h"
+  #include "traits/metric.h"
+  #include "utils/error.h"
 
+  #include "framework/domain/domain.h"
+  #include "framework/domain/mesh.h"
+  #include "framework/domain/metadomain.h"
+  #include "framework/specialization_registry.h"
+
+  #include <Kokkos_Core.hpp>
+  #include <Kokkos_ScatterView.hpp>
+  #include <Kokkos_StdAlgorithms.hpp>
   #include <mpi.h>
-#endif // MPI_ENABLED
 
-#include <string>
-#include <vector>
+  #include <string>
+  #include <utility>
+  #include <vector>
 
 namespace ntt {
-
-#if defined(MPI_ENABLED) && defined(OUTPUT_ENABLED)
   template <SimEngine::type S, MetricClass M>
   void ExtractVectorPotential(ndfield_t<M::Dim, 6>& buffer,
                               array_t<real_t*>&     aphi_r,
@@ -121,7 +117,8 @@ namespace ntt {
   NTT_FOREACH_SPECIALIZATION(COMMVECTORPOTENTIAL)
 
   #undef COMMVECTORPOTENTIAL
-#endif
   // NOLINTEND(bugprone-macro-parentheses)
 
 } // namespace ntt
+
+#endif

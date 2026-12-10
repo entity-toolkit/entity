@@ -3,6 +3,8 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
+
 #include <vector>
 
 namespace ntt {

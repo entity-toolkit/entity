@@ -11,12 +11,13 @@
 #include "framework/domain/metadomain.h"
 #include "framework/parameters/parameters.h"
 
+#include <cstdint>
 #include <string>
 
 namespace user {
   using namespace ntt;
 
-  enum class FieldGeometry : uint8_t {
+  enum class FieldGeometry : std::uint8_t {
     dipole,
     monopole
   };

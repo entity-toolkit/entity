@@ -26,8 +26,11 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+#include "utils/numeric.h"
 
 #include "output/render/renderer.h"
+
+#include <cstddef>
 
 namespace render {
   using namespace ntt;
@@ -294,9 +297,9 @@ namespace render {
 
     Inline void operator()(cellidx_t lpx, cellidx_t lpy) const {
       // local bbox index -> output pixel; global pixel -> ray generation
-      const auto pix = static_cast<std::size_t>(lpy) *
-                         static_cast<std::size_t>(bw) +
-                       static_cast<std::size_t>(lpx);
+      const auto   pix = static_cast<std::size_t>(lpy) *
+                           static_cast<std::size_t>(bw) +
+                         static_cast<std::size_t>(lpx);
       const int    gpx = bx0 + static_cast<int>(lpx);
       const int    gpy = by0 + static_cast<int>(lpy);
       const real_t INF = static_cast<real_t>(1e30);
@@ -313,7 +316,7 @@ namespace render {
                         ONE;
       const real_t fy = ONE - TWO * (static_cast<real_t>(gpy) + HALF) /
                                 static_cast<real_t>(H);
-      real_t ox, oy, oz, dx, dy, dz;
+      real_t       ox, oy, oz, dx, dy, dz;
       if (cam.projection == out::CameraDevice::Dome) {
         // fulldome azimuthal-equidistant fisheye from an interior eye: image
         // radius rho in [0,1] -> zenith angle theta = rho * dome_half_fov,

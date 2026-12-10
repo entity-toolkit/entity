@@ -134,7 +134,7 @@ namespace ntt {
     (void)domains_offset;
 #else
     // global totals/offsets are sums over all ranks and can exceed the
-    // per-rank `npart_t` (uint32_t) range at large problem sizes, so
+    // per-rank `npart_t` (std::uint32_t) range at large problem sizes, so
     // accumulate them in a 64-bit type
     std::size_t nout_offset    = 0;
     std::size_t nout_total     = 0;

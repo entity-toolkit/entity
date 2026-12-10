@@ -32,17 +32,17 @@ namespace render {
   /**
    * @brief F(.., co) = sqrt(F(.., c0)^2 + F(.., c1)^2 + F(.., c2)^2)
    */
-  template <Dimension D, uint8_t N>
+  template <Dimension D, std::uint8_t N>
   class RenderMagnitude3_kernel {
-    ndfield_t<D, N> F;
-    const uint8_t   c0, c1, c2, co;
+    ndfield_t<D, N>    F;
+    const std::uint8_t c0, c1, c2, co;
 
   public:
     RenderMagnitude3_kernel(const ndfield_t<D, N>& f,
-                            uint8_t                a,
-                            uint8_t                b,
-                            uint8_t                c,
-                            uint8_t                o)
+                            std::uint8_t           a,
+                            std::uint8_t           b,
+                            std::uint8_t           c,
+                            std::uint8_t           o)
       : F { f }
       , c0 { a }
       , c1 { b }
@@ -69,13 +69,13 @@ namespace render {
   /**
    * @brief F(.., co) = F(.., ci)  (move one component into the render slot)
    */
-  template <Dimension D, uint8_t N>
+  template <Dimension D, std::uint8_t N>
   class RenderPickComp_kernel {
-    ndfield_t<D, N> F;
-    const uint8_t   ci, co;
+    ndfield_t<D, N>    F;
+    const std::uint8_t ci, co;
 
   public:
-    RenderPickComp_kernel(const ndfield_t<D, N>& f, uint8_t i, uint8_t o)
+    RenderPickComp_kernel(const ndfield_t<D, N>& f, std::uint8_t i, std::uint8_t o)
       : F { f }
       , ci { i }
       , co { o } {}
@@ -96,13 +96,15 @@ namespace render {
   /**
    * @brief F(.., cnum) = (F(.., cden) != 0) ? F(.., cnum) / F(.., cden) : 0
    */
-  template <Dimension D, uint8_t N>
+  template <Dimension D, std::uint8_t N>
   class RenderDivideComp_kernel {
-    ndfield_t<D, N> F;
-    const uint8_t   cnum, cden;
+    ndfield_t<D, N>    F;
+    const std::uint8_t cnum, cden;
 
   public:
-    RenderDivideComp_kernel(const ndfield_t<D, N>& f, uint8_t num, uint8_t den)
+    RenderDivideComp_kernel(const ndfield_t<D, N>& f,
+                            std::uint8_t           num,
+                            std::uint8_t           den)
       : F { f }
       , cnum { num }
       , cden { den } {}
@@ -128,18 +130,18 @@ namespace render {
    * @note SR bulk-speed magnitude: the three mass-weighted flux components are
    * each normalized by Rho before the Euclidean norm, in one pass.
    */
-  template <Dimension D, uint8_t N>
+  template <Dimension D, std::uint8_t N>
   class RenderVmagByRho_kernel {
-    ndfield_t<D, N> F;
-    const uint8_t   c0, c1, c2, crho, co;
+    ndfield_t<D, N>    F;
+    const std::uint8_t c0, c1, c2, crho, co;
 
   public:
     RenderVmagByRho_kernel(const ndfield_t<D, N>& f,
-                           uint8_t                a,
-                           uint8_t                b,
-                           uint8_t                c,
-                           uint8_t                rho,
-                           uint8_t                o)
+                           std::uint8_t           a,
+                           std::uint8_t           b,
+                           std::uint8_t           c,
+                           std::uint8_t           rho,
+                           std::uint8_t           o)
       : F { f }
       , c0 { a }
       , c1 { b }

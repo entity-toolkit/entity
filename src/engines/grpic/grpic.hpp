@@ -3,8 +3,6 @@
  * @brief Simulation engine class which specializes on GRPIC
  * @implements
  *   - ntt::GRPICEngine<> : ntt::Engine<>
- * @cpp:
- *   - grpic.cpp
  * @namespaces:
  *   - ntt::
  */

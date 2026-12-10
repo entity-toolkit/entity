@@ -2,11 +2,14 @@
 
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
 #include "utils/error.h"
 
 #include <Kokkos_Core.hpp>
 #include <Kokkos_Sort.hpp>
 
+#include <cstddef>
+#include <exception>
 #include <iostream>
 #include <string>
 
@@ -20,7 +23,7 @@ auto main(int argc, char* argv[]) -> int {
     // init keys and values
     Kokkos::parallel_for(
       n,
-      KOKKOS_LAMBDA(const std::size_t i) {
+      Lambda(const std::size_t i) {
         keys_short(i) = static_cast<short>(i % 6);
         keys_bool(i)  = static_cast<bool>(i % 2);
         values(i)     = static_cast<int>(i);
@@ -38,8 +41,8 @@ auto main(int argc, char* argv[]) -> int {
                                                              bin_op_short,
                                                              false);
     Kokkos::BinSort<KeyType_bool, BinOp_bool>   sorter_bool(keys_bool,
-                                                          bin_op_bool,
-                                                          false);
+                                                            bin_op_bool,
+                                                            false);
     sorter_short.create_permute_vector();
 
     // sort with short
@@ -49,7 +52,7 @@ auto main(int argc, char* argv[]) -> int {
 
     Kokkos::parallel_for(
       n,
-      KOKKOS_LAMBDA(const std::size_t i) {
+      Lambda(const std::size_t i) {
         auto should_raise = false;
         if (i < 17) {
           should_raise = (values(i) % 6 != 1);
@@ -89,7 +92,7 @@ auto main(int argc, char* argv[]) -> int {
 
     Kokkos::parallel_for(
       n,
-      KOKKOS_LAMBDA(const std::size_t i) {
+      Lambda(const std::size_t i) {
         auto should_raise = false;
         if (i < 50) {
           should_raise = (values(i) % 2 != 0);

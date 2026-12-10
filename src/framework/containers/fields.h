@@ -26,6 +26,7 @@
   #include <adios2.h>
 #endif
 
+#include <cstddef>
 #include <vector>
 
 namespace ntt {

@@ -13,10 +13,18 @@
 #include "archetypes/utils.h"
 #include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
+#include "framework/parameters/parameters.h"
 
 #if defined(MPI_ENABLED)
-  #include <stdlib.h>
+  #include "arch/mpi_aliases.h"
+
+  #include <mpi.h>
+
 #endif // MPI_ENABLED
+
+#include <cstddef>
+#include <cstdlib>
+#include <vector>
 
 namespace user {
   using namespace ntt;
@@ -42,11 +50,11 @@ namespace user {
         for (auto i = 0; i < n_modes; i++) {
           auto k_dot_r  = k(0, i) * x_Ph[0] + k(1, i) * x_Ph[1];
           bx1_0        -= TWO * k(1, i) *
-                   (a_real(i) * math::sin(k_dot_r) +
-                    a_imag(i) * math::cos(k_dot_r));
-          bx1_0 -= TWO * k(1, i) *
-                   (a_real_inv(i) * math::sin(k_dot_r) +
-                    a_imag_inv(i) * math::cos(k_dot_r));
+                          (a_real(i) * math::sin(k_dot_r) +
+                           a_imag(i) * math::cos(k_dot_r));
+          bx1_0        -= TWO * k(1, i) *
+                          (a_real_inv(i) * math::sin(k_dot_r) +
+                           a_imag_inv(i) * math::cos(k_dot_r));
         }
         return bx1_0;
       }
@@ -67,11 +75,11 @@ namespace user {
         for (auto i = 0; i < n_modes; i++) {
           auto k_dot_r  = k(0, i) * x_Ph[0] + k(1, i) * x_Ph[1];
           bx2_0        += TWO * k(0, i) *
-                   (a_real(i) * math::sin(k_dot_r) +
-                    a_imag(i) * math::cos(k_dot_r));
-          bx2_0 += TWO * k(0, i) *
-                   (a_real_inv(i) * math::sin(k_dot_r) +
-                    a_imag_inv(i) * math::cos(k_dot_r));
+                          (a_real(i) * math::sin(k_dot_r) +
+                           a_imag(i) * math::cos(k_dot_r));
+          bx2_0        += TWO * k(0, i) *
+                          (a_real_inv(i) * math::sin(k_dot_r) +
+                           a_imag_inv(i) * math::cos(k_dot_r));
         }
         return bx2_0;
       }
@@ -100,7 +108,7 @@ namespace user {
 
   inline auto init_pool(unsigned int seed) -> unsigned int {
     if (seed == 0) {
-      unsigned int new_seed = static_cast<unsigned int>(rand());
+      unsigned int new_seed = static_cast<unsigned int>(std::rand());
 #if defined(MPI_ENABLED)
       MPI_Bcast(&new_seed, 1, MPI_UNSIGNED, MPI_ROOT_RANK, MPI_COMM_WORLD);
 #endif // MPI_ENABLED
@@ -163,7 +171,7 @@ namespace user {
       , a_imag_inv { "a_imag_inv", n_modes }
       , A0 { "A0", n_modes } {
       // initializing random generator
-      srand(seed);
+      std::srand(seed);
       // initializing wavevectors
       auto k_host = Kokkos::create_mirror_view(k);
       if constexpr (D == Dim::_2D) {
@@ -200,13 +208,13 @@ namespace user {
       for (auto i = 0u; i < n_modes; i++) {
         auto k_perp = math::sqrt(
           k_host(0, i) * k_host(0, i) + k_host(1, i) * k_host(1, i));
-        real_t phase = static_cast<real_t>(rand()) /
-                       static_cast<real_t>(RAND_MAX) *
-                       static_cast<real_t>(constant::TWO_PI);
+        real_t phase   = static_cast<real_t>(std::rand()) /
+                         static_cast<real_t>(RAND_MAX) *
+                         static_cast<real_t>(constant::TWO_PI);
         A0_host(i)     = dB / math::sqrt((real_t)n_modes) / k_perp * prefac;
         a_real_host(i) = A0_host(i) * math::cos(phase);
         a_imag_host(i) = A0_host(i) * math::sin(phase);
-        phase = static_cast<real_t>(rand()) / static_cast<real_t>(RAND_MAX) *
+        phase = static_cast<real_t>(std::rand()) / static_cast<real_t>(RAND_MAX) *
                 static_cast<real_t>(constant::TWO_PI);
         a_imag_inv_host(i) = A0_host(i) * math::cos(phase);
         a_real_inv_host(i) = A0_host(i) * math::sin(phase);
@@ -258,11 +266,11 @@ namespace user {
           auto k_perp_sq  = k(0, i) * k(0, i) + k(1, i) * k(1, i);
           auto k_dot_r    = k(0, i) * x_Ph[0] + k(1, i) * x_Ph[1];
           jx3_ant        += TWO * k_perp_sq *
-                     (a_real(i) * math::cos(k_dot_r) -
-                      a_imag(i) * math::sin(k_dot_r));
-          jx3_ant += TWO * k_perp_sq *
-                     (a_real_inv(i) * math::cos(k_dot_r) -
-                      a_imag_inv(i) * math::sin(k_dot_r));
+                            (a_real(i) * math::cos(k_dot_r) -
+                             a_imag(i) * math::sin(k_dot_r));
+          jx3_ant        += TWO * k_perp_sq *
+                            (a_real_inv(i) * math::cos(k_dot_r) -
+                             a_imag_inv(i) * math::sin(k_dot_r));
         }
         return jx3_ant;
       } else if constexpr (D == Dim::_3D) {

@@ -2,6 +2,7 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+#include "traits/metric.h"
 #include "traits/policies.h"
 #include "utils/numeric.h"
 
@@ -10,10 +11,12 @@
 #include "framework/containers/particles.h"
 #include "kernels/pushers/context.h"
 #include "kernels/pushers/sr.hpp"
+#include "kernels/pushers/sr_policies.h"
 
 #include <Kokkos_Core.hpp>
 #include <Kokkos_ScatterView.hpp>
 
+#include <exception>
 #include <iostream>
 #include <map>
 #include <stdexcept>
@@ -31,7 +34,7 @@ void errorIf(bool condition, const std::string& message = "") {
 
 auto equal(real_t a, real_t b, const std::string& msg) -> bool {
   if (not(math::abs(a - b) < 1e-4)) {
-    printf("%.12e != %.12e %s\n", a, b, msg.c_str());
+    Kokkos::printf("%.12e != %.12e %s\n", a, b, msg.c_str());
     return false;
   }
   return true;
@@ -111,7 +114,7 @@ void testCustomPrtlUpdate(const std::vector<ncells_t>&         res,
   M metric { res, ext, params };
 
   int nx1 = 0, nx2 = 0, nx3 = 0;
-  if (res.size() > 0) {
+  if (!res.empty()) {
     nx1 = static_cast<int>(res.at(0));
   }
   if (res.size() > 1) {
@@ -355,18 +358,18 @@ auto main(int argc, char* argv[]) -> int {
 
     const std::vector<ncells_t> res1d { 50 };
     const boundaries_t<real_t>  ext1d {
-       { 0.0, 1000.0 }
+      { 0.0, 1000.0 }
     };
     const std::vector<ncells_t> res2d { 30, 20 };
     const boundaries_t<real_t>  ext2d {
-       { -15.0, 15.0 },
-       { -10.0, 10.0 }
+      { -15.0, 15.0 },
+      { -10.0, 10.0 }
     };
     const std::vector<ncells_t> res3d { 10, 10, 10 };
     const boundaries_t<real_t>  ext3d {
-       { 0.0, 1.0 },
-       { 0.0, 1.0 },
-       { 0.0, 1.0 }
+      { 0.0, 1.0 },
+      { 0.0, 1.0 },
+      { 0.0, 1.0 }
     };
 
     testCustomPrtlUpdate<SimEngine::SRPIC, Minkowski<Dim::_1D>>(res1d, ext1d, {});

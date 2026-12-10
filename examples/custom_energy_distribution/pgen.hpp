@@ -4,11 +4,15 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
 #include "traits/pgen.h"
+#include "utils/numeric.h"
 
 #include "archetypes/energy_dist.h"
 #include "archetypes/particle_injector.h"
+#include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
+#include "framework/parameters/parameters.h"
 
 namespace user {
   using namespace ntt;
@@ -81,11 +85,11 @@ namespace user {
         "setup.drift_amplitude");
       const auto box_size = metadomain.mesh().extent(in::x1).second -
                             metadomain.mesh().extent(in::x1).first;
-      const auto edist1 = CustomDistribution_1<M::Dim> { domain.random_pool(),
-                                                         temperature,
-                                                         drift_amplitude,
-                                                         box_size };
-      const auto edist2 = CustomDistribution_2<M::Dim> { drift_amplitude };
+      const auto edist1   = CustomDistribution_1<M::Dim> { domain.random_pool(),
+                                                           temperature,
+                                                           drift_amplitude,
+                                                           box_size };
+      const auto edist2   = CustomDistribution_2<M::Dim> { drift_amplitude };
 
       // distributions are then passed to the particle injector function
       arch::InjectUniform<S, M, decltype(edist1), decltype(edist2)>(

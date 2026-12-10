@@ -51,6 +51,7 @@
 #include "utils/error.h"
 #include "utils/formatting.h"
 
+#include <cstdint>
 #include <cstring>
 #include <string>
 
@@ -114,7 +115,7 @@ namespace ntt {
   } // namespace enums_hidden
 
   struct Coord : public enums_hidden::EnumBase<Coord> {
-    enum class type : uint8_t {
+    enum class type : std::uint8_t {
       INVALID   = 0,
       Cartesian = 1,
       Spherical,
@@ -135,7 +136,7 @@ namespace ntt {
   };
 
   struct Metric : public enums_hidden::EnumBase<Metric> {
-    enum class type : uint8_t {
+    enum class type : std::uint8_t {
       INVALID       = 0,
       Minkowski     = 1,
       Spherical     = 2,
@@ -156,14 +157,14 @@ namespace ntt {
     static constexpr type        variants[] = { Minkowski,    Spherical,
                                                 QSpherical,   Kerr_Schild,
                                                 QKerr_Schild, Kerr_Schild_0 };
-    static constexpr const char* lookup[]   = { "minkowski",    "spherical",
-                                                "qspherical",   "kerr_schild",
-                                                "qkerr_schild", "kerr_schild_0" };
+    static constexpr const char* lookup[] = { "minkowski",    "spherical",
+                                              "qspherical",   "kerr_schild",
+                                              "qkerr_schild", "kerr_schild_0" };
     static constexpr std::size_t total = sizeof(variants) / sizeof(variants[0]);
   };
 
   struct SimEngine : public enums_hidden::EnumBase<SimEngine> {
-    enum class type : uint8_t {
+    enum class type : std::uint8_t {
       INVALID = 0,
       SRPIC   = 1,
       GRPIC   = 2,
@@ -183,7 +184,7 @@ namespace ntt {
   };
 
   struct PrtlBC : public enums_hidden::EnumBase<PrtlBC> {
-    enum class type : uint8_t {
+    enum class type : std::uint8_t {
       INVALID    = 0,
       PERIODIC   = 1,
       ABSORB     = 2,
@@ -213,7 +214,7 @@ namespace ntt {
   };
 
   struct FldsBC : public enums_hidden::EnumBase<FldsBC> {
-    enum class type : uint8_t {
+    enum class type : std::uint8_t {
       INVALID    = 0,
       PERIODIC   = 1,
       MATCH      = 2,
@@ -246,7 +247,7 @@ namespace ntt {
   };
 
   struct FldsID : public enums_hidden::EnumBase<FldsID> {
-    enum class type : uint8_t {
+    enum class type : std::uint8_t {
       INVALID = 0,
       E       = 1,
       divE    = 2,
@@ -272,10 +273,10 @@ namespace ntt {
     constexpr FldsID(enums_hidden::EnumBase<FldsID>, type v) noexcept
       : val { v } {}
 
-    static constexpr const char* label      = "out_flds";
-    static constexpr type        variants[] = { E,      divE, D,    divD, B,
-                                                H,      J,    A,    T,    Rho,
-                                                Charge, N,    Nppc, V,    Custom };
+    static constexpr const char* label = "out_flds";
+    static constexpr type variants[]   = { E,      divE, D,    divD, B,
+                                           H,      J,    A,    T,    Rho,
+                                           Charge, N,    Nppc, V,    Custom };
     static constexpr const char* lookup[] = { "e",    "dive", "d",      "divd",
                                               "b",    "h",    "j",      "a",
                                               "t",    "rho",  "charge", "n",
@@ -284,7 +285,7 @@ namespace ntt {
   };
 
   struct StatsID : public enums_hidden::EnumBase<StatsID> {
-    enum class type : uint8_t {
+    enum class type : std::uint8_t {
       INVALID = 0,
       B2      = 1,
       E2      = 2,
@@ -305,9 +306,9 @@ namespace ntt {
     constexpr StatsID(enums_hidden::EnumBase<StatsID>, type v) noexcept
       : val { v } {}
 
-    static constexpr const char* label      = "out_stats";
-    static constexpr type        variants[] = { B2,  E2,     ExB, JdotE, T,
-                                                Rho, Charge, N,   Npart, Custom };
+    static constexpr const char* label    = "out_stats";
+    static constexpr type variants[]      = { B2,  E2,     ExB, JdotE, T,
+                                              Rho, Charge, N,   Npart, Custom };
     static constexpr const char* lookup[] = { "b^2",   "e^2",   "exb",    "j.e",
                                               "t",     "rho",   "charge", "n",
                                               "npart", "custom" };
@@ -315,7 +316,7 @@ namespace ntt {
   };
 
   namespace ParticlePusher {
-    enum ParticlePusherFlags_ : uint8_t {
+    enum ParticlePusherFlags_ : std::uint8_t {
       NONE   = 0,
       PHOTON = 1 << 0,
       BORIS  = 1 << 1,
@@ -323,7 +324,7 @@ namespace ntt {
       GCA    = 1 << 3,
     };
 
-    inline auto to_string(uint8_t flags) -> std::string {
+    inline auto to_string(std::uint8_t flags) -> std::string {
       if (flags == NONE) {
         return "none";
       } else {
@@ -337,7 +338,7 @@ namespace ntt {
         }
         if (flags & GCA) {
           if (!result.empty()) {
-            result += ",";
+            result += ',';
           }
           result += "gca";
         }
@@ -346,16 +347,16 @@ namespace ntt {
     }
   } // namespace ParticlePusher
 
-  using ParticlePusherFlags = uint8_t;
+  using ParticlePusherFlags = std::uint8_t;
 
   namespace RadiativeDrag {
-    enum RadiativeDragFlags_ : uint8_t {
+    enum RadiativeDragFlags_ : std::uint8_t {
       NONE        = 0,
       SYNCHROTRON = 1 << 0,
       COMPTON     = 1 << 1,
     };
 
-    inline auto to_string(uint8_t flags) -> std::string {
+    inline auto to_string(std::uint8_t flags) -> std::string {
       if (flags == NONE) {
         return "none";
       } else {
@@ -365,7 +366,7 @@ namespace ntt {
         }
         if (flags & COMPTON) {
           if (!result.empty()) {
-            result += ",";
+            result += ',';
           }
           result += "compton";
         }
@@ -374,17 +375,17 @@ namespace ntt {
     }
   } // namespace RadiativeDrag
 
-  using RadiativeDragFlags = uint8_t;
+  using RadiativeDragFlags = std::uint8_t;
 
   namespace EmissionType {
-    enum EmissionTypeFlag_ : uint8_t {
+    enum EmissionTypeFlag_ : std::uint8_t {
       NONE        = 0,
       SYNCHROTRON = 1,
       COMPTON     = 2,
       CUSTOM      = 3,
     };
 
-    inline auto to_string(uint8_t flags) -> std::string {
+    inline auto to_string(std::uint8_t flags) -> std::string {
       switch (flags) {
         case NONE:
           return "none";
@@ -400,16 +401,53 @@ namespace ntt {
     }
   } // namespace EmissionType
 
-  using EmissionTypeFlag = uint8_t;
+  using EmissionTypeFlag = std::uint8_t;
+
+  namespace TwoBodyInteraction {
+    enum TwoBodyInteractionFlag_ : std::uint8_t {
+      NONE    = 0,
+      COMPTON = 1,
+      CUSTOM  = 2,
+    };
+
+    inline auto to_string(std::uint8_t flags) -> std::string {
+      switch (flags) {
+        case NONE:
+          return "none";
+        case COMPTON:
+          return "compton";
+        case CUSTOM:
+          return "custom";
+        default:
+          return "unknown";
+      }
+    }
+
+    inline auto from_string(const std::string& s) -> std::uint8_t {
+      if (fmt::toLower(s) == "none") {
+        return NONE;
+      } else if (fmt::toLower(s) == "compton") {
+        return COMPTON;
+      } else if (fmt::toLower(s) == "custom") {
+        return CUSTOM;
+      } else {
+        raise::Error(fmt::format("Invalid TwoBodyInteraction type: %s", s.c_str()),
+                     HERE);
+        return NONE;
+      }
+    }
+  } // namespace TwoBodyInteraction
+
+  using TwoBodyInteractionFlag = std::uint8_t;
 
   namespace OutputSmoothingType {
-    enum OutputSmoothingTypeFlag_ : uint8_t {
+    enum OutputSmoothingTypeFlag_ : std::uint8_t {
       NONE   = 0,
       CONST  = 1,
       SPLINE = 2,
     };
 
-    inline auto to_string(uint8_t flags) -> std::string {
+    inline auto to_string(std::uint8_t flags) -> std::string {
       switch (flags) {
         case NONE:
           return "none";
@@ -422,7 +460,7 @@ namespace ntt {
       }
     }
 
-    inline auto from_string(const std::string& str) -> uint8_t {
+    inline auto from_string(const std::string& str) -> std::uint8_t {
       const auto str_lo = fmt::toLower(str);
       if (str_lo == "const") {
         return CONST;
@@ -434,7 +472,7 @@ namespace ntt {
     }
   } // namespace OutputSmoothingType
 
-  using OutputSmoothingTypeFlag = uint8_t;
+  using OutputSmoothingTypeFlag = std::uint8_t;
 
 } // namespace ntt
 

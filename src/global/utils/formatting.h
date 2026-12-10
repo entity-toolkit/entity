@@ -17,15 +17,16 @@
 #ifndef GLOBAL_UTILS_FORMATTING_H
 #define GLOBAL_UTILS_FORMATTING_H
 
-#include "arch/traits.h"
-
 #include <algorithm>
 #include <cctype>
+#include <concepts>
+#include <cstdio>
 #include <memory>
 #include <regex>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -66,7 +67,7 @@ namespace fmt {
   }
 
   /**
-   * @brief formats a vector of arbitrary type: [a, b, c, ...]
+   * @brief checks if a class has a to_string() method
    */
   template <class P>
   concept HasToString = requires(const P& params) {
@@ -86,24 +87,24 @@ namespace fmt {
     std::ostringstream oss;
     oss << "[";
     if (!vec.empty()) {
-      if constexpr (traits::is_pair<T>::value) {
+      if constexpr (is_pair<T>::value) {
         if constexpr (HasToString<typename T::first_type> and
                       HasToString<typename T::second_type>) {
           oss << "{" << vec[0].first.to_string() << ", "
               << vec[0].second.to_string() << "}";
-          for (size_t i = 1; i < vec.size(); ++i) {
+          for (std::size_t i = 1; i < vec.size(); ++i) {
             oss << ", {" << vec[i].first.to_string() << ", "
                 << vec[i].second.to_string() << "}";
           }
         } else {
           oss << "{" << vec[0].first << ", " << vec[0].second << "}";
-          for (size_t i = 1; i < vec.size(); ++i) {
+          for (std::size_t i = 1; i < vec.size(); ++i) {
             oss << ", {" << vec[i].first << ", " << vec[i].second << "}";
           }
         }
       } else {
         oss << vec[0];
-        for (size_t i = 1; i < vec.size(); ++i) {
+        for (std::size_t i = 1; i < vec.size(); ++i) {
           oss << ", " << vec[i];
         }
       }
@@ -184,9 +185,9 @@ namespace fmt {
     std::string result { c_reset };
     std::size_t cntr { 0 };
     for (auto i { 0u }; i < columns.size(); ++i) {
-      const auto  anch { static_cast<std::size_t>(anchors[i] < 0 ? -anchors[i]
+      const auto anch { static_cast<std::size_t>(anchors[i] < 0 ? -anchors[i]
                                                                 : anchors[i]) };
-      const auto  leftalign { anchors[i] <= 0 };
+      const auto leftalign { anchors[i] <= 0 };
       const auto& cmn { columns[i] };
       const auto  cmn_len { strlenUTF8(cmn) };
       std::string left { c_bblack };
@@ -205,7 +206,7 @@ namespace fmt {
       result.append(left).append(colors[i]).append(cmn).append(c_reset);
       cntr += cmn_len;
     }
-    return result + c_reset + "\n";
+    return result + c_reset + '\n';
   }
 
 } // namespace fmt

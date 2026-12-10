@@ -12,18 +12,18 @@
 #define ENGINES_REPORTER_H
 
 #include "enums.h"
+#include "global.h"
 
 #include "traits/pgen.h"
+#include "utils/param_container.h"
 #include "utils/reporter.h"
-
-#include "framework/parameters/parameters.h"
 
 #include <string>
 #include <vector>
 
 namespace ntt {
 
-  auto ReportSimulationConfig(const SimulationParams&,
+  auto ReportSimulationConfig(const prm::Parameters&,
                               SimEngine,
                               Metric,
                               real_t,
@@ -36,7 +36,7 @@ namespace ntt {
   inline auto ReportPgenConfig(const PG& /*pgen*/, const std::string& pgen_name)
     -> std::string {
     std::string report;
-    report += "\n";
+    report += '\n';
     reporter::AddCategory(report, 4, "Problem generator");
     reporter::AddParam(report, 6, "Name", "%s", pgen_name.c_str());
     reporter::AddSubcategory(report, 6, "Methods defined");

@@ -7,8 +7,10 @@
 #include <Kokkos_Core.hpp>
 #include <Kokkos_ScatterView.hpp>
 
+#include <exception>
 #include <iostream>
 #include <string>
+#include <type_traits>
 
 auto main(int argc, char* argv[]) -> int {
   using namespace ntt;

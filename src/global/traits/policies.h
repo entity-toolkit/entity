@@ -22,8 +22,8 @@
  *   - traits::custom_prtl_update::
  */
 
-#ifndef TRAITS_POLICIES_H
-#define TRAITS_POLICIES_H
+#ifndef GLOBAL_TRAITS_POLICIES_H
+#define GLOBAL_TRAITS_POLICIES_H
 
 #include "global.h"
 
@@ -34,6 +34,8 @@
 
 #include <Kokkos_Pair.hpp>
 
+#include <concepts>
+#include <type_traits>
 #include <vector>
 
 namespace traits::emission {
@@ -68,7 +70,7 @@ namespace traits::emission {
                                    const vec_t<Dim::_3D>&     ep_Ph,
                                    const vec_t<Dim::_3D>&     bp_Ph,
                                    vec_t<Dim::_3D>&           delta_u_Ph,
-                                   typename E::Payload&       payload) {
+                                   E::Payload&                payload) {
     {
       emission_policy.shouldEmit(x_Cd, x_Ph, u_Ph, ep_Ph, bp_Ph, delta_u_Ph, payload)
     } -> std::convertible_to<Kokkos::pair<bool, bool>>;
@@ -81,7 +83,7 @@ namespace traits::emission {
                              const vec_t<Dim::_3D>&           direction,
                              real_t                           weight,
                              real_t                           phi,
-                             const typename E::Payload&       payload) {
+                             const E::Payload&                payload) {
     {
       emission_policy.emit(xi_Cd, dxi_Cd, direction, weight, phi, payload)
     } -> std::same_as<void>;
@@ -141,4 +143,40 @@ concept CustomParticleUpdatePolicyClass =
   } or
   traits::custom_prtl_update::IsNoPolicy<CPU>;
 
-#endif // TRAITS_POLICIES_H
+namespace traits::twobodyinteractions {
+
+  template <class I>
+  concept HasSpecies = requires(I& interaction_policy) {
+    { interaction_policy.species } -> std::convertible_to<ntt::ParticleArrays*>;
+  };
+
+  template <class I>
+  concept HasShouldInteract = requires(const I& interaction_policy,
+                                       spidx_t  sp1,
+                                       npart_t  p1,
+                                       spidx_t  sp2,
+                                       npart_t  p2,
+                                       real_t   tile_weight) {
+    {
+      interaction_policy.should_interact(sp1, p1, sp2, p2, tile_weight)
+    } -> std::same_as<bool>;
+  };
+
+  template <class I>
+  concept HasInteraction = requires(const I& interaction_policy,
+                                    spidx_t  sp1,
+                                    npart_t  p1,
+                                    spidx_t  sp2,
+                                    npart_t  p2) {
+    { interaction_policy(sp1, p1, sp2, p2) } -> std::same_as<void>;
+  };
+
+} // namespace traits::twobodyinteractions
+
+template <class I>
+concept TwoBodyInteractionPolicyClass =
+  traits::twobodyinteractions::HasSpecies<I> and
+  traits::twobodyinteractions::HasShouldInteract<I> and
+  traits::twobodyinteractions::HasInteraction<I>;
+
+#endif // GLOBAL_TRAITS_POLICIES_H

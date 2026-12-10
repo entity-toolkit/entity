@@ -70,7 +70,7 @@ namespace kernel::gr {
         h_13_ij2 = metric.template h_<1, 3>({ i1_ + HALF, i2_ });
         const real_t D1_half { (w1 * h_13_ij1 * Df(i1 - 1, i2, em::dx1) +
                                 w2 * h_13_ij2 * Df(i1, i2, em::dx1)) /
-                               (ww) };
+                               ww };
 
         sqrt_detH_ij1 = metric.sqrt_det_h({ i1_ - HALF, i2_ });
         sqrt_detH_ij2 = metric.sqrt_det_h({ i1_ + HALF, i2_ });
@@ -79,7 +79,7 @@ namespace kernel::gr {
         const real_t B2_half {
           (w1 * sqrt_detH_ij1 * beta_ij1 * Bf(i1 - 1, i2, em::bx2) +
            w2 * sqrt_detH_ij2 * beta_ij2 * Bf(i1, i2, em::bx2)) /
-          (ww)
+          ww
         };
 
         w1            = metric.sqrt_det_h_tilde({ i1_ - HALF, i2_ + HALF });
@@ -92,7 +92,7 @@ namespace kernel::gr {
         const real_t B3_half {
           (w1 * sqrt_detH_ij1 * beta_ij1 * Bf(i1 - 1, i2, em::bx3) +
            w2 * sqrt_detH_ij2 * beta_ij2 * Bf(i1, i2, em::bx3)) /
-          (ww)
+          ww
         };
 
         w1       = metric.sqrt_det_h_tilde({ i1_, i2_ });
@@ -102,7 +102,7 @@ namespace kernel::gr {
         h_13_ij2 = metric.template h_<1, 3>({ i1_ + ONE, i2_ });
         const real_t D3_half { (w1 * h_13_ij1 * Df(i1, i2, em::dx3) +
                                 w2 * h_13_ij2 * Df(i1 + 1, i2, em::dx3)) /
-                               (ww) };
+                               ww };
 
         const real_t D1_cov { h_11_pH0 * Df(i1, i2, em::dx1) + D3_half };
         const real_t D2_cov { h_22_0pH * Df(i1, i2, em::dx2) };
@@ -177,7 +177,7 @@ namespace kernel::gr {
         h_13_ij2 = metric.template h_<1, 3>({ i1_ + ONE, i2_ + HALF });
         const real_t B1_half { (w1 * h_13_ij1 * Bf(i1, i2, em::bx1) +
                                 w2 * h_13_ij2 * Bf(i1 + 1, i2, em::bx1)) /
-                               (ww) };
+                               ww };
 
         sqrt_detH_ij1 = metric.sqrt_det_h({ i1_, i2_ + HALF });
         sqrt_detH_ij2 = metric.sqrt_det_h({ i1_ + ONE, i2_ + HALF });
@@ -186,7 +186,7 @@ namespace kernel::gr {
         const real_t D2_half {
           (w1 * sqrt_detH_ij1 * beta_ij1 * Df(i1, i2, em::dx2) +
            w2 * sqrt_detH_ij2 * beta_ij2 * Df(i1 + 1, i2, em::dx2)) /
-          (ww)
+          ww
         };
 
         w1            = metric.sqrt_det_h_tilde({ i1_, i2_ });
@@ -199,7 +199,7 @@ namespace kernel::gr {
         const real_t D3_half {
           (w1 * sqrt_detH_ij1 * beta_ij1 * Df(i1, i2, em::dx3) +
            w2 * sqrt_detH_ij2 * beta_ij2 * Df(i1 + 1, i2, em::dx3)) /
-          (ww)
+          ww
         };
 
         w1       = metric.sqrt_det_h_tilde({ i1_ - HALF, i2_ + HALF });
@@ -209,7 +209,7 @@ namespace kernel::gr {
         h_13_ij2 = metric.template h_<1, 3>({ i1_ + HALF, i2_ + HALF });
         const real_t B3_half { (w1 * h_13_ij1 * Bf(i1 - 1, i2, em::bx3) +
                                 w2 * h_13_ij2 * Bf(i1, i2, em::bx3)) /
-                               (ww) };
+                               ww };
 
         const real_t B1_cov { h_11_0pH * Bf(i1, i2, em::bx1) + B3_half };
         const real_t B2_cov { h_22_pH0 * Bf(i1, i2, em::bx2) };

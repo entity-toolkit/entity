@@ -13,7 +13,6 @@
  *
  * Built only when `tiled_deposit=ON` at CMake time.
  */
-#include "enums.h"
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
@@ -23,7 +22,9 @@
 
 #include <Kokkos_Core.hpp>
 
+#include <exception>
 #include <iostream>
+#include <string>
 #include <vector>
 
 namespace {
@@ -80,7 +81,7 @@ namespace {
     }
 
     std::cout << "[OK] sort_by_key_dispatch<" << label << ">: "
-              << "keys[perm] sorted, perm is a bijection." << std::endl;
+              << "keys[perm] sorted, perm is a bijection." << '\n';
   }
 
 } // namespace
@@ -103,7 +104,7 @@ auto main(int argc, char* argv[]) -> int {
     test_one_backend("Rocthrust", ::sort::backend::Rocthrust {});
 #endif
   } catch (std::exception& e) {
-    std::cerr << e.what() << std::endl;
+    std::cerr << e.what() << '\n';
     ntt::GlobalFinalize();
     return 1;
   }

@@ -35,7 +35,10 @@
 
 #include <any>
 #include <cstddef>
+#include <cstdint>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace out {
@@ -122,7 +125,7 @@ namespace out {
 
     void defineFieldOutputs(const SimEngine&, const std::vector<std::string>&);
     void defineSpectraOutputs(const std::vector<spidx_t>&,
-                              const std::vector<size_t>&);
+                              const std::vector<std::size_t>&);
 
     void writeMesh(unsigned short,
                    const array_t<real_t*>&,
@@ -140,7 +143,7 @@ namespace out {
                                const std::string&);
     void writeSpectrum(const array_t<real_t*>&, const std::string&);
 
-    template <uint8_t N>
+    template <std::uint8_t N>
     void writeSpectrumSpatial(const nddata_t<N, real_t>&,
                               const std::string&); // @TODO implement for N = 2, 3, 4
 
