@@ -345,6 +345,55 @@ def collect_files(paths: list[str]) -> list[str]:
     return sorted(files)  # sorted: the order of diagnostics (and so --skip) is stable
 
 
+def find_compile_db(build: Optional[str]) -> Optional[Path]:
+    """compile_commands.json from --build, else .clangd's CompilationDatabase, else build/"""
+    candidates = []
+    if build:
+        candidates.append(Path(build))
+    else:
+        try:
+            m = re.search(r"^\s*CompilationDatabase:\s*['\"]?([^'\"#\s]+)", Path(".clangd").read_text(), re.M)
+            if m:
+                candidates.append(Path(m.group(1)))
+        except OSError:
+            pass
+        candidates.append(Path("build"))
+    for c in candidates:
+        db = c if c.name == "compile_commands.json" else c / "compile_commands.json"
+        if db.is_file():
+            return db
+    if build:
+        raise SystemExit(f"error: no compile_commands.json in {build}")
+    return None
+
+
+def compiled_files(db: Path) -> tuple[set[str], Optional[set[str]]]:
+    """
+    (sources the build compiles, headers they include) as absolute paths. Headers
+    come from the compiler's dependency files (<object>.d), so they exist only once
+    the project was built; None if there are none.
+    """
+    sources: set[str] = set()
+    headers: set[str] = set()
+    found_depfile = False
+    for entry in json.loads(db.read_text()):
+        f = Path(entry["file"])
+        if not f.is_absolute():
+            f = Path(entry.get("directory", ".")) / f
+        sources.add(os.path.realpath(f))
+        if "output" not in entry:
+            continue
+        depfile = db.parent / (entry["output"] + ".d")
+        try:
+            text = depfile.read_text(errors="replace")
+        except OSError:
+            continue
+        found_depfile = True
+        deps = text.split(":", 1)[-1].replace("\\\n", " ").split()
+        headers |= {os.path.realpath(d) for d in deps if d != "\\"}
+    return sources, (headers if found_depfile else None)
+
+
 def read_key(prompt: str, choices: str) -> str:
     """read one key press (no Enter needed) from the terminal"""
     import termios
@@ -388,6 +437,10 @@ def resume_command(args: argparse.Namespace, skip: int) -> str:
         cmd += ["-j", str(args.jobs)]
     if args.warnings:
         cmd.append("--warnings")
+    if args.build:
+        cmd += ["-p", args.build]
+    if args.all:
+        cmd.append("--all")
     cmd.append("--iterative")
     if skip:
         cmd += ["--skip", str(skip)]
@@ -495,6 +548,16 @@ def main() -> int:
         "When not run from a terminal: print the first one and exit",
     )
     parser.add_argument("--skip", type=int, default=0, metavar="N", help="ignore the first N diagnostics")
+    parser.add_argument(
+        "-p", "--build", metavar="DIR",
+        help="build directory with compile_commands.json (default: .clangd's "
+        "CompilationDatabase, else build/); source files it does not compile are skipped "
+        "(e.g. MPI-only sources in an mpi=OFF build)",
+    )
+    parser.add_argument(
+        "--all", action="store_true",
+        help="check every source file, even those not in compile_commands.json",
+    )
     args = parser.parse_args()
     if args.jobs < 1 or args.skip < 0:
         parser.error("-j must be >= 1 and --skip >= 0")
@@ -508,6 +571,31 @@ def main() -> int:
     print(f"using {version} ({exe})", file=sys.stderr)
 
     files = collect_files(args.paths or DEFAULT_PATHS)
+    if not args.all and (db := find_compile_db(args.build)):
+        sources, headers = compiled_files(db)
+
+        def in_build(f: str) -> bool:
+            if Path(f).suffix not in HEADER_SUFFIXES:
+                return os.path.realpath(f) in sources
+            # problem generators are always checked: a build compiles only one of them
+            if headers is None or Path(f).name == "pgen.hpp":
+                return True
+            return os.path.realpath(f) in headers
+
+        kept = [f for f in files if in_build(f)]
+        if len(kept) < len(files):
+            print(
+                f"skipping {len(files) - len(kept)} files the build in {db.parent} does "
+                "not compile (--all to include them)",
+                file=sys.stderr,
+            )
+        if headers is None:
+            print(
+                f"note: {db.parent} has not been built, so headers it does not use "
+                "(e.g. MPI-only ones in an mpi=OFF build) are still checked",
+                file=sys.stderr,
+            )
+        files = kept
     if not files:
         print("no C++ files found", file=sys.stderr)
         return 0

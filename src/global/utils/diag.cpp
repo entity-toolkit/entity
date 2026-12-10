@@ -166,7 +166,7 @@ namespace diag {
           c_reset);
       });
 #else
-      CallOnce([&]() {
+      CallOnce([&] {
         ss << fmt::alignedTable({ "[PARTICLE SPECIES]", "[TOTAL]", "[% TOT]" },
                                 { c_bblack, c_bblack, c_bblack },
                                 { 0, 37, 45 },

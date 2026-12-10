@@ -19,6 +19,8 @@
   #include "utils/error.h"
 
   #include <mpi.h>
+
+  #include <numeric>
 #endif
 
 #include <algorithm>
@@ -28,7 +30,6 @@
 #include <cstdio>
 #include <exception>
 #include <filesystem>
-#include <numeric>
 #include <string>
 #include <utility>
 #include <vector>

@@ -15,10 +15,11 @@
   #include "arch/mpi_aliases.h"
 
   #include <mpi.h>
+
+  #include <cstddef>
 #endif
 
 #include <algorithm>
-#include <cstddef>
 #include <limits>
 #include <string>
 #include <vector>
