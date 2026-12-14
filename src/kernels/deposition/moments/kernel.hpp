@@ -5,6 +5,9 @@
  *   - kernel::moments::MomentFunctor (concept)
  *   - kernel::moments::DepositOptions
  *   - kernel::moments::Deposit_kernel<>
+ *   - kernel::moments::NormalizeVectorByRho_kernel<>
+ *   - kernel::moments::Normalize4VelocityByNorm_kernel<>
+ *   - kernel::moments::Transform4VelocitySpatialToPhysical_kernel<>
  * @namespaces:
  *   - kernel::moments::
  */
@@ -17,6 +20,7 @@
 
 #include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
+#include "utils/comparators.h"
 #include "utils/error.h"
 #include "utils/numeric.h"
 
@@ -302,6 +306,309 @@ namespace kernel::moments {
                     Idx... cell) const {
       for (auto c = 0u; c < MF::N; ++c) {
         buff(cell..., buff_indices[c]) += shape_weight * values[c];
+      }
+    }
+  };
+
+  template <Dimension D, std::uint8_t N>
+  class NormalizeVectorByRho_kernel {
+    const ndfield_t<D, N> Rho;
+    ndfield_t<D, N>       Vector;
+    const std::uint8_t    c_rho, c_v1, c_v2, c_v3;
+
+  public:
+    NormalizeVectorByRho_kernel(const ndfield_t<D, N>& rho,
+                                const ndfield_t<D, N>& vector,
+                                std::uint8_t           crho,
+                                std::uint8_t           cv1,
+                                std::uint8_t           cv2,
+                                std::uint8_t           cv3)
+      : Rho { rho }
+      , Vector { vector }
+      , c_rho { crho }
+      , c_v1 { cv1 }
+      , c_v2 { cv2 }
+      , c_v3 { cv3 } {
+      raise::ErrorIf(c_rho >= N or c_v1 >= N or c_v2 >= N or c_v3 >= N,
+                     "Invalid component index",
+                     HERE);
+      raise::ErrorIf(c_rho == c_v1 or c_rho == c_v2 or c_rho == c_v3,
+                     "Invalid component index",
+                     HERE);
+      raise::ErrorIf(c_v1 == c_v2 or c_v1 == c_v3 or c_v2 == c_v3,
+                     "Invalid component index",
+                     HERE);
+    }
+
+    Inline void operator()(cellidx_t i1) const {
+      if constexpr (D == Dim::_1D) {
+        if (not cmp::AlmostZero(Rho(i1, c_rho))) {
+          Vector(i1, c_v1) /= Rho(i1, c_rho);
+          Vector(i1, c_v2) /= Rho(i1, c_rho);
+          Vector(i1, c_v3) /= Rho(i1, c_rho);
+        }
+      } else {
+        raise::KernelError(
+          HERE,
+          "1D implementation of NormalizeVectorByRho_kernel called for non-1D");
+      }
+    }
+
+    Inline void operator()(cellidx_t i1, cellidx_t i2) const {
+      if constexpr (D == Dim::_2D) {
+        if (not cmp::AlmostZero(Rho(i1, i2, c_rho))) {
+          Vector(i1, i2, c_v1) /= Rho(i1, i2, c_rho);
+          Vector(i1, i2, c_v2) /= Rho(i1, i2, c_rho);
+          Vector(i1, i2, c_v3) /= Rho(i1, i2, c_rho);
+        }
+      } else {
+        raise::KernelError(
+          HERE,
+          "2D implementation of NormalizeVectorByRho_kernel called for non-2D");
+      }
+    }
+
+    Inline void operator()(cellidx_t i1, cellidx_t i2, cellidx_t i3) const {
+      if constexpr (D == Dim::_3D) {
+        if (not cmp::AlmostZero(Rho(i1, i2, i3, c_rho))) {
+          Vector(i1, i2, i3, c_v1) /= Rho(i1, i2, i3, c_rho);
+          Vector(i1, i2, i3, c_v2) /= Rho(i1, i2, i3, c_rho);
+          Vector(i1, i2, i3, c_v3) /= Rho(i1, i2, i3, c_rho);
+        }
+      } else {
+        raise::KernelError(
+          HERE,
+          "3D implementation of NormalizeVectorByRho_kernel called for non-3D");
+      }
+    }
+  };
+
+  template <Dimension D, GRMetricClass M, std::uint8_t N>
+  class Normalize4VelocityByNorm_kernel {
+    // Normalizes 4-momentum flux to Eckart frame velocity
+    // V^μ = N^μ / sqrt(-N_ν N^ν)
+    const ndfield_t<D, N> Flux;                // momentum flux N^μ
+    ndfield_t<D, N>       Vector;              // Eckart 4-velocity
+    const std::uint8_t c_u0, c_u1, c_u2, c_u3; // 4-velocity component indices
+    const M            metric;
+
+  public:
+    Normalize4VelocityByNorm_kernel(const ndfield_t<D, N>& flux,
+                                    const ndfield_t<D, N>& vector,
+                                    std::uint8_t           cu0,
+                                    std::uint8_t           cu1,
+                                    std::uint8_t           cu2,
+                                    std::uint8_t           cu3,
+                                    const M&               metric)
+      : Flux { flux }
+      , Vector { vector }
+      , c_u0 { cu0 }
+      , c_u1 { cu1 }
+      , c_u2 { cu2 }
+      , c_u3 { cu3 }
+      , metric { metric } {
+      raise::ErrorIf(c_u0 >= N or c_u1 >= N or c_u2 >= N or c_u3 >= N,
+                     "Invalid component index",
+                     HERE);
+    }
+
+    // ZAMO fallback for empty or pathological cells
+
+    Inline void zamo_fallback_2d(cellidx_t         i1,
+                                 cellidx_t         i2,
+                                 const coord_t<D>& x_Code) const {
+      if constexpr (D == Dim::_2D) {
+        const real_t al      = metric.alpha(x_Code);
+        Vector(i1, i2, c_u0) = ONE / al;
+        Vector(i1, i2, c_u1) = -metric.beta1(x_Code) / al;
+        Vector(i1, i2, c_u2) = ZERO;
+        Vector(i1, i2, c_u3) = ZERO;
+      } else {
+        raise::KernelError(
+          HERE,
+          "2D fallback of Normalize4VelocityByNorm_kernel called for non-2D");
+      }
+    }
+
+    Inline void zamo_fallback_3d(cellidx_t         i1,
+                                 cellidx_t         i2,
+                                 cellidx_t         i3,
+                                 const coord_t<D>& x_Code) const {
+      if constexpr (D == Dim::_3D) {
+        const real_t al          = metric.alpha(x_Code);
+        Vector(i1, i2, i3, c_u0) = ONE / al;
+        Vector(i1, i2, i3, c_u1) = -metric.beta1(x_Code) / al;
+        Vector(i1, i2, i3, c_u2) = ZERO;
+        Vector(i1, i2, i3, c_u3) = ZERO;
+      } else {
+        raise::KernelError(
+          HERE,
+          "3D fallback of Normalize4VelocityByNorm_kernel called for non-3D");
+      }
+    }
+
+    Inline void operator()(cellidx_t i1, cellidx_t i2) const {
+      if constexpr (D == Dim::_2D) {
+        coord_t<D> x_Code { ZERO };
+        x_Code[0] = COORD(i1) + HALF;
+        x_Code[1] = COORD(i2) + HALF;
+
+        vec_t<Dim::_4D> N_cntrv { ZERO, ZERO, ZERO, ZERO };
+        N_cntrv[0] = Flux(i1, i2, c_u0);
+        N_cntrv[1] = Flux(i1, i2, c_u1);
+        N_cntrv[2] = Flux(i1, i2, c_u2);
+        N_cntrv[3] = Flux(i1, i2, c_u3);
+
+        // ZAMO fallback for empty cells or overflow (sqrt_det_h -> 0 near axis)
+        if (cmp::AlmostZero(N_cntrv[0]) || not math::isfinite(N_cntrv[0])) {
+          zamo_fallback_2d(i1, i2, x_Code);
+          return;
+        }
+
+        vec_t<Dim::_4D> N_cov { ZERO, ZERO, ZERO, ZERO };
+        // Compute N_i = g_ij N^j
+        metric.template transform_4d<Idx::U, Idx::D>(x_Code, N_cntrv, N_cov);
+
+        // Compute N_ν N^ν = g_μν N^μ N^ν (should be negative for timelike)
+        real_t N_norm_sq { N_cov[0] * N_cntrv[0] + N_cov[1] * N_cntrv[1] +
+                           N_cov[2] * N_cntrv[2] + N_cov[3] * N_cntrv[3] };
+
+        // ZAMO fallback for spacelike, null, or NaN
+        if (not(N_norm_sq < ZERO)) {
+          zamo_fallback_2d(i1, i2, x_Code);
+          return;
+        }
+
+        real_t norm = math::sqrt(-N_norm_sq);
+
+        if (not cmp::AlmostZero(norm)) {
+          Vector(i1, i2, c_u0) = N_cntrv[0] / norm;
+          Vector(i1, i2, c_u1) = N_cntrv[1] / norm;
+          Vector(i1, i2, c_u2) = N_cntrv[2] / norm;
+          Vector(i1, i2, c_u3) = N_cntrv[3] / norm;
+        } else {
+          zamo_fallback_2d(i1, i2, x_Code);
+        }
+      } else {
+        raise::KernelError(HERE, "2D implementation of Normalize4VelocityByNorm_kernel called for non-2D");
+      }
+    }
+
+    Inline void operator()(cellidx_t i1, cellidx_t i2, cellidx_t i3) const {
+      if constexpr (D == Dim::_3D) {
+        coord_t<D> x_Code { ZERO };
+        x_Code[0] = COORD(i1) + HALF;
+        x_Code[1] = COORD(i2) + HALF;
+        x_Code[2] = COORD(i3) + HALF;
+
+        vec_t<Dim::_4D> N_cntrv { ZERO, ZERO, ZERO, ZERO };
+        N_cntrv[0] = Flux(i1, i2, i3, c_u0); // N^0
+        N_cntrv[1] = Flux(i1, i2, i3, c_u1); // N^1
+        N_cntrv[2] = Flux(i1, i2, i3, c_u2); // N^2
+        N_cntrv[3] = Flux(i1, i2, i3, c_u3); // N^3
+
+        // ZAMO fallback for empty cells or overflow (sqrt_det_h -> 0 near axis)
+        if (cmp::AlmostZero(N_cntrv[0]) || not math::isfinite(N_cntrv[0])) {
+          zamo_fallback_3d(i1, i2, i3, x_Code);
+          return;
+        }
+
+        vec_t<Dim::_4D> N_cov { ZERO };
+        // Compute N_i = g_ij N^j
+        metric.template transform_4d<Idx::U, Idx::D>(x_Code, N_cntrv, N_cov);
+
+        // Compute N_ν N^ν = g_μν N^μ N^ν (should be negative for timelike)
+        real_t N_norm_sq { N_cov[0] * N_cntrv[0] + N_cov[1] * N_cntrv[1] +
+                           N_cov[2] * N_cntrv[2] + N_cov[3] * N_cntrv[3] };
+
+        // ZAMO fallback for spacelike, null, or NaN
+        if (not(N_norm_sq < ZERO)) {
+          zamo_fallback_3d(i1, i2, i3, x_Code);
+          return;
+        }
+
+        real_t norm = math::sqrt(-N_norm_sq);
+
+        if (not cmp::AlmostZero(norm)) {
+          Vector(i1, i2, i3, c_u0) = N_cntrv[0] / norm;
+          Vector(i1, i2, i3, c_u1) = N_cntrv[1] / norm;
+          Vector(i1, i2, i3, c_u2) = N_cntrv[2] / norm;
+          Vector(i1, i2, i3, c_u3) = N_cntrv[3] / norm;
+        } else {
+          zamo_fallback_3d(i1, i2, i3, x_Code);
+        }
+      } else {
+        raise::KernelError(HERE, "3D implementation of Normalize4VelocityByNorm_kernel called for non-3D");
+      }
+    }
+  };
+
+  template <Dimension D, GRMetricClass M, std::uint8_t N>
+  class Transform4VelocitySpatialToPhysical_kernel {
+    // Transforms spatial components of 4-velocity from coordinate to physical
+    // basis u^0 (Gamma/alpha) remains unchanged as it's unitless
+    ndfield_t<D, N>    Vector;
+    const std::uint8_t c_u1, c_u2, c_u3;
+    const M            metric;
+
+  public:
+    Transform4VelocitySpatialToPhysical_kernel(ndfield_t<D, N>& vector,
+                                               std::uint8_t     cu1,
+                                               std::uint8_t     cu2,
+                                               std::uint8_t     cu3,
+                                               const M&         metric)
+      : Vector { vector }
+      , c_u1 { cu1 }
+      , c_u2 { cu2 }
+      , c_u3 { cu3 }
+      , metric { metric } {
+      raise::ErrorIf(c_u1 >= N or c_u2 >= N or c_u3 >= N,
+                     "Invalid component index",
+                     HERE);
+    }
+
+    Inline void operator()(cellidx_t i1, cellidx_t i2) const {
+      if constexpr (D == Dim::_2D) {
+        coord_t<D> x_Code { ZERO };
+        x_Code[0] = COORD(i1) + HALF;
+        x_Code[1] = COORD(i2) + HALF;
+
+        vec_t<Dim::_3D> u_cntrv { Vector(i1, i2, c_u1),
+                                  Vector(i1, i2, c_u2),
+                                  Vector(i1, i2, c_u3) };
+
+        vec_t<Dim::_3D> u_phys { ZERO };
+        // Transform spatial components from coordinate contravariant to physical contravariant
+        metric.template transform<Idx::U, Idx::PU>(x_Code, u_cntrv, u_phys);
+
+        Vector(i1, i2, c_u1) = u_phys[0];
+        Vector(i1, i2, c_u2) = u_phys[1];
+        Vector(i1, i2, c_u3) = u_phys[2];
+      } else {
+        raise::KernelError(HERE, "2D implementation of Transform4VelocitySpatialToPhysical_kernel called for non-2D");
+      }
+    }
+
+    Inline void operator()(cellidx_t i1, cellidx_t i2, cellidx_t i3) const {
+      if constexpr (D == Dim::_3D) {
+        coord_t<D> x_Code { ZERO };
+        x_Code[0] = COORD(i1) + HALF;
+        x_Code[1] = COORD(i2) + HALF;
+        x_Code[2] = COORD(i3) + HALF;
+
+        vec_t<Dim::_3D> u_cntrv { Vector(i1, i2, i3, c_u1),
+                                  Vector(i1, i2, i3, c_u2),
+                                  Vector(i1, i2, i3, c_u3) };
+
+        vec_t<Dim::_3D> u_phys { ZERO };
+        // Transform spatial components from coordinate contravariant to physical contravariant
+        metric.template transform<Idx::U, Idx::PU>(x_Code, u_cntrv, u_phys);
+
+        Vector(i1, i2, i3, c_u1) = u_phys[0];
+        Vector(i1, i2, i3, c_u2) = u_phys[1];
+        Vector(i1, i2, i3, c_u3) = u_phys[2];
+      } else {
+        raise::KernelError(HERE, "3D implementation of Transform4VelocitySpatialToPhysical_kernel called for non-3D");
       }
     }
   };

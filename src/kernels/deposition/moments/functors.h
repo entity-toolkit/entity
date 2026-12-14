@@ -36,97 +36,103 @@
 namespace kernel::moments {
   using namespace ntt;
 
-  template <class P>
-  concept ParticleClass = std::derived_from<P, ParticleArrays> &&
-                          requires(const P& p) {
-                            { p.mass() } -> std::convertible_to<float>;
-                            { p.charge() } -> std::convertible_to<float>;
-                          };
+  namespace moments_hidden {
 
-  struct MomentFunctorBase {
-    const ParticleArrays particles;
-    const float          mass, charge;
-    const bool           massless;
+    template <class P>
+    concept ParticleClass = std::derived_from<P, ParticleArrays> &&
+                            requires(const P& p) {
+                              { p.mass() } -> std::convertible_to<float>;
+                              { p.charge() } -> std::convertible_to<float>;
+                            };
 
-    template <ParticleClass P>
-    MomentFunctorBase(const P& species)
-      : particles { static_cast<const ParticleArrays&>(species) }
-      , mass { species.mass() }
-      , charge { species.charge() }
-      , massless { (mass == 0.0f) } {}
+    struct MomentFunctorBase {
+      const ParticleArrays particles;
+      const float          mass, charge;
+      const bool           massless;
+
+      template <ParticleClass P>
+      MomentFunctorBase(const P& species)
+        : particles { static_cast<const ParticleArrays&>(species) }
+        , mass { species.mass() }
+        , charge { species.charge() }
+        , massless { (mass == 0.0f) } {}
 
 #define i_di_to_Xi(I, DI) (static_cast<real_t>((I)) + static_cast<real_t>((DI)))
 
-    /**
-     * cartesian -> code units position D-dimensional
-     * 2D spherical -> code units position 3-dimensional
-     */
-    template <MetricClass M>
-    Inline void get_position(prtlidx_t p, coord_t<M::PrtlDim>& pos) const {
-      if constexpr (M::PrtlDim == Dim::_1D or M::PrtlDim == Dim::_2D or
-                    M::PrtlDim == Dim::_3D) {
-        pos[0] = i_di_to_Xi(particles.i1(p), particles.dx1(p));
-      }
-      if constexpr (M::PrtlDim == Dim::_2D or M::PrtlDim == Dim::_3D) {
-        pos[1] = i_di_to_Xi(particles.i2(p), particles.dx2(p));
-      }
-      if constexpr (M::PrtlDim == Dim::_3D) {
-        if constexpr (M::Dim == Dim::_3D) {
-          pos[2] = i_di_to_Xi(particles.i3(p), particles.dx3(p));
-        } else {
-          pos[2] = particles.phi(p);
+      /**
+       * cartesian -> code units position D-dimensional
+       * 2D spherical -> code units position 3-dimensional
+       */
+      template <MetricClass M>
+      Inline void get_position(prtlidx_t p, coord_t<M::PrtlDim>& pos) const {
+        if constexpr (M::PrtlDim == Dim::_1D or M::PrtlDim == Dim::_2D or
+                      M::PrtlDim == Dim::_3D) {
+          pos[0] = i_di_to_Xi(particles.i1(p), particles.dx1(p));
+        }
+        if constexpr (M::PrtlDim == Dim::_2D or M::PrtlDim == Dim::_3D) {
+          pos[1] = i_di_to_Xi(particles.i2(p), particles.dx2(p));
+        }
+        if constexpr (M::PrtlDim == Dim::_3D) {
+          if constexpr (M::Dim == Dim::_3D) {
+            pos[2] = i_di_to_Xi(particles.i3(p), particles.dx3(p));
+          } else {
+            pos[2] = particles.phi(p);
+          }
         }
       }
-    }
 
 #undef i_di_to_Xi
 
-    /*
-     * SR -> tetrad-basis 4-velocity u^hat{mu}
-     * GR -> contravariant 4-velocity u^mu
-     */
-    template <SimEngine::type S, MetricClass M>
-    Inline void get_four_velocity(const M&         metric,
-                                  prtlidx_t        p,
-                                  vec_t<Dim::_4D>& u_Ph) const {
-      if constexpr (M::CoordType == Coord::Cartesian) {
-        u_Ph[0] = massless
-                    ? NORM(particles.ux1(p), particles.ux2(p), particles.ux3(p))
-                    : U2GAMMA(particles.ux1(p), particles.ux2(p), particles.ux3(p));
-        u_Ph[1] = particles.ux1(p);
-        u_Ph[2] = particles.ux2(p);
-        u_Ph[3] = particles.ux3(p);
-      } else {
-        coord_t<M::PrtlDim> x_Cd { ZERO };
-        get_position<M>(p, x_Cd);
-        if constexpr (S == SimEngine::SRPIC) {
-          vec_t<Dim::_3D> u_T { ZERO };
-          metric.template transform_xyz<Idx::XYZ, Idx::T>(
-            x_Cd,
-            { particles.ux1(p), particles.ux2(p), particles.ux3(p) },
-            u_T);
-          u_Ph[0] = massless ? NORM(u_T[0], u_T[1], u_T[2])
-                             : U2GAMMA(u_T[0], u_T[1], u_T[2]);
-          u_Ph[1] = u_T[0];
-          u_Ph[2] = u_T[1];
-          u_Ph[3] = u_T[2];
-        } else if constexpr (S == SimEngine::GRPIC) {
-          const real_t u_0_cov { metric.u_0(
-            x_Cd,
-            { particles.ux1(p), particles.ux2(p), particles.ux3(p) },
-            massless ? ZERO : ONE) };
-          metric.template transform_4d<Idx::D, Idx::U>(
-            x_Cd,
-            { u_0_cov, particles.ux1(p), particles.ux2(p), particles.ux3(p) },
-            u_Ph);
+      /*
+       * SR -> tetrad-basis 4-velocity u^hat{mu}
+       * GR -> contravariant 4-velocity u^mu
+       */
+      template <SimEngine::type S, MetricClass M>
+      Inline void get_four_velocity(const M&         metric,
+                                    prtlidx_t        p,
+                                    vec_t<Dim::_4D>& u_Ph) const {
+        if constexpr (M::CoordType == Coord::Cartesian) {
+          u_Ph[0] = massless
+                      ? NORM(particles.ux1(p), particles.ux2(p), particles.ux3(p))
+                      : U2GAMMA(particles.ux1(p),
+                                particles.ux2(p),
+                                particles.ux3(p));
+          u_Ph[1] = particles.ux1(p);
+          u_Ph[2] = particles.ux2(p);
+          u_Ph[3] = particles.ux3(p);
         } else {
-          raise::KernelError(HERE, "Unknown simulation engine");
+          coord_t<M::PrtlDim> x_Cd { ZERO };
+          get_position<M>(p, x_Cd);
+          if constexpr (S == SimEngine::SRPIC) {
+            vec_t<Dim::_3D> u_T { ZERO };
+            metric.template transform_xyz<Idx::XYZ, Idx::T>(
+              x_Cd,
+              { particles.ux1(p), particles.ux2(p), particles.ux3(p) },
+              u_T);
+            u_Ph[0] = massless ? NORM(u_T[0], u_T[1], u_T[2])
+                               : U2GAMMA(u_T[0], u_T[1], u_T[2]);
+            u_Ph[1] = u_T[0];
+            u_Ph[2] = u_T[1];
+            u_Ph[3] = u_T[2];
+          } else if constexpr (S == SimEngine::GRPIC) {
+            const real_t u_0_cov { metric.u_0(
+              x_Cd,
+              { particles.ux1(p), particles.ux2(p), particles.ux3(p) },
+              massless ? ZERO : ONE) };
+            metric.template transform_4d<Idx::D, Idx::U>(
+              x_Cd,
+              { u_0_cov, particles.ux1(p), particles.ux2(p), particles.ux3(p) },
+              u_Ph);
+          } else {
+            raise::KernelError(HERE, "Unknown simulation engine");
+          }
         }
       }
-    }
-  };
+    };
 
-  struct Rho : public MomentFunctorBase {
+  } // namespace moments_hidden
+
+  struct Rho : public moments_hidden::MomentFunctorBase {
     static constexpr std::uint8_t N = 1;
     using MomentFunctorBase::MomentFunctorBase;
 
@@ -135,7 +141,7 @@ namespace kernel::moments {
     }
   };
 
-  struct Charge : public MomentFunctorBase {
+  struct Charge : public moments_hidden::MomentFunctorBase {
     static constexpr std::uint8_t N = 1;
     using MomentFunctorBase::MomentFunctorBase;
 
@@ -144,7 +150,7 @@ namespace kernel::moments {
     }
   };
 
-  struct Number : public MomentFunctorBase {
+  struct Number : public moments_hidden::MomentFunctorBase {
     static constexpr std::uint8_t N = 1;
     using MomentFunctorBase::MomentFunctorBase;
 
@@ -153,7 +159,7 @@ namespace kernel::moments {
     }
   };
 
-  struct Nppc : public MomentFunctorBase {
+  struct Nppc : public moments_hidden::MomentFunctorBase {
     static constexpr std::uint8_t N         = 1;
     static constexpr bool         normalize = false;
     using MomentFunctorBase::MomentFunctorBase;
@@ -164,12 +170,12 @@ namespace kernel::moments {
   };
 
   template <SimEngine::type S, MetricClass M, std::uint8_t NC>
-  struct StressEnergy : public MomentFunctorBase {
+  struct StressEnergy : public moments_hidden::MomentFunctorBase {
     M                                                           metric;
     Kokkos::Array<Kokkos::pair<std::uint8_t, std::uint8_t>, NC> comps;
     static constexpr std::uint8_t                               N = NC;
 
-    template <ParticleClass P>
+    template <moments_hidden::ParticleClass P>
     StressEnergy(
       const P& particles,
       const M& metric,
@@ -202,12 +208,12 @@ namespace kernel::moments {
    * massless: N^μ = u^μ / u^0
    */
   template <SimEngine::type S, MetricClass M>
-  struct MassFlux : public MomentFunctorBase {
+  struct MassFlux : public moments_hidden::MomentFunctorBase {
     static constexpr std::uint8_t N = 4;
 
     M metric;
 
-    template <ParticleClass P>
+    template <moments_hidden::ParticleClass P>
     MassFlux(const P& particles, const M& metric)
       : MomentFunctorBase { particles }
       , metric { metric } {}

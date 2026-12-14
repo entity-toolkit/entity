@@ -32,6 +32,8 @@ if(${tiled_deposit})
 endif()
 gen_test(digital_filter)
 gen_test(particle_moments)
+# TEMPORARY: old vs new moment deposition; remove with kernels/particle_moments.hpp
+gen_test(moments_old_vs_new)
 gen_test(fields_to_phys)
 gen_test(prtls_to_phys)
 gen_test(gca_pusher)
