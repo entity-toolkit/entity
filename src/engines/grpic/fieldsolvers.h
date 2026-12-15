@@ -30,9 +30,9 @@
 #include "utils/param_container.h"
 
 #include "framework/domain/domain.h"
-#include "kernels/ampere_gr.hpp"
-#include "kernels/aux_fields_gr.hpp"
-#include "kernels/faraday_gr.hpp"
+#include "kernels/fieldsolvers/grpic/ampere.hpp"
+#include "kernels/fieldsolvers/grpic/aux.hpp"
+#include "kernels/fieldsolvers/grpic/faraday.hpp"
 
 #include <cstdint>
 

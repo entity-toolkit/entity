@@ -288,9 +288,9 @@ namespace kernel::moments {
       auto i2 = func.particles.i2(p) + di2;
       if constexpr (M::CoordType != Coord::Cartesian) {
         if (is_axis_i2min && (i2 < 0)) {
-          i2 = -i2;
+          i2 = -i2 - 1;
         } else if (is_axis_i2max && (i2 >= ni2)) {
-          i2 = 2 * ni2 - i2;
+          i2 = 2 * ni2 - i2 - 1;
         }
       }
       return i2 + static_cast<int>(N_GHOSTS);
@@ -348,8 +348,8 @@ namespace kernel::moments {
       if constexpr (is_normalized<MF>()) {
         coord_t<D> x_Cd { ZERO };
         position(p, x_Cd);
-        const auto weight = use_weights ? func.particles.weight(p) : ONE;
-        sum += weight * metric.sqrt_det_h(x_Cd) * value[0];
+        const auto weight  = use_weights ? func.particles.weight(p) : ONE;
+        sum               += weight * metric.sqrt_det_h(x_Cd) * value[0];
       } else {
         sum += value[0];
       }

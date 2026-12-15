@@ -462,7 +462,7 @@ namespace kernel {
           }
 
           if (use_weights) {
-            weight = weights(p);
+            weight = in_wei(p);
           }
         }
       } else {
@@ -495,7 +495,7 @@ namespace kernel {
           }
 
           if (use_weights) {
-            weight = weights(p);
+            weight = in_wei(p);
           }
         }
       }

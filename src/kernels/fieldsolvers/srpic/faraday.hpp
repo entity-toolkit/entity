@@ -1,5 +1,5 @@
 /**
- * @file kernels/faraday_sr.hpp
+ * @file kernels/fieldsolvers/srpic/faraday.hpp
  * @brief Algorithms for Faraday's law in curvilinear SR
  * @implements
  *   - kernel::sr::Faraday_kernel<>
@@ -9,8 +9,8 @@
  *   - 3D implementation
  */
 
-#ifndef KERNELS_FARADAY_SR_HPP
-#define KERNELS_FARADAY_SR_HPP
+#ifndef KERNELS_FIELDSOLVERS_SRPIC_FARADAY_HPP
+#define KERNELS_FIELDSOLVERS_SRPIC_FARADAY_HPP
 
 #include "enums.h"
 #include "global.h"
@@ -98,4 +98,4 @@ namespace kernel::sr {
   };
 } // namespace kernel::sr
 
-#endif // KERNELS_FARADAY_SR_HPP
+#endif // KERNELS_FIELDSOLVERS_SRPIC_FARADAY_HPP

@@ -23,10 +23,10 @@
 
 #include "engines/srpic/utils.h"
 #include "framework/domain/domain.h"
-#include "kernels/ampere_mink.hpp"
-#include "kernels/ampere_sr.hpp"
-#include "kernels/faraday_mink.hpp"
-#include "kernels/faraday_sr.hpp"
+#include "kernels/fieldsolvers/srpic/ampere.hpp"
+#include "kernels/fieldsolvers/srpic/ampere_mink.hpp"
+#include "kernels/fieldsolvers/srpic/faraday.hpp"
+#include "kernels/fieldsolvers/srpic/faraday_mink.hpp"
 
 #include "engines/engine.hpp"
 

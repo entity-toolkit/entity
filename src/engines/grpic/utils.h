@@ -18,7 +18,7 @@
 #include "traits/metric.h"
 
 #include "framework/domain/domain.h"
-#include "kernels/aux_fields_gr.hpp"
+#include "kernels/fieldsolvers/grpic/aux.hpp"
 
 #include <utility>
 

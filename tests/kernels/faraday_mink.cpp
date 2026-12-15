@@ -1,4 +1,4 @@
-#include "kernels/faraday_mink.hpp"
+#include "kernels/fieldsolvers/srpic/faraday_mink.hpp"
 
 #include "global.h"
 

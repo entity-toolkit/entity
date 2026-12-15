@@ -7,8 +7,6 @@
  *   - simulation.cpp
  * @namespaces:
  *   - ntt::
- * @macros:
- *   - DEBUG
  */
 
 #ifndef FRAMEWORK_SIMULATION_H
