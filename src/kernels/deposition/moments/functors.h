@@ -24,6 +24,7 @@
 #include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
 #include "utils/error.h"
+#include "utils/log.h"
 #include "utils/numeric.h"
 
 #include "framework/containers/particles.h"
@@ -134,7 +135,13 @@ namespace kernel::moments {
 
   struct Rho : public moments_hidden::MomentFunctorBase {
     static constexpr std::uint8_t N = 1;
-    using MomentFunctorBase::MomentFunctorBase;
+
+    template <moments_hidden::ParticleClass P>
+    Rho(const P& species) : MomentFunctorBase { species } {
+      if (massless) {
+        raise::Warning("Rho moment functor used for massless species", HERE);
+      }
+    }
 
     Inline void operator()(prtlidx_t /* p */, list_t<real_t, N>& out) const {
       out[0] = mass;
@@ -143,7 +150,13 @@ namespace kernel::moments {
 
   struct Charge : public moments_hidden::MomentFunctorBase {
     static constexpr std::uint8_t N = 1;
-    using MomentFunctorBase::MomentFunctorBase;
+
+    template <moments_hidden::ParticleClass P>
+    Charge(const P& species) : MomentFunctorBase { species } {
+      if (charge == 0.0f) {
+        raise::Warning("Charge moment functor used for chargeless species", HERE);
+      }
+    }
 
     Inline void operator()(prtlidx_t /* p */, list_t<real_t, N>& out) const {
       out[0] = charge;

@@ -36,21 +36,21 @@ namespace ntt {
       l_subdomain_indices().size() != 1,
       "Output for now is only supported for one subdomain per rank",
       HERE);
-    const auto write_fields = params.template get<bool>(
-                                "output.fields.enable") and
-                              g_writer.shouldWrite("fields",
-                                                   finished_step,
-                                                   finished_time);
+    const auto write_fields    = params.template get<bool>(
+                                   "output.fields.enable") and
+                                 g_writer.shouldWrite("fields",
+                                                      finished_step,
+                                                      finished_time);
     const auto write_particles = params.template get<bool>(
                                    "output.particles.enable") and
                                  g_writer.shouldWrite("particles",
                                                       finished_step,
                                                       finished_time);
-    const auto write_spectra = params.template get<bool>(
-                                 "output.spectra.enable") and
-                               g_writer.shouldWrite("spectra",
-                                                    finished_step,
-                                                    finished_time);
+    const auto write_spectra   = params.template get<bool>(
+                                   "output.spectra.enable") and
+                                 g_writer.shouldWrite("spectra",
+                                                      finished_step,
+                                                      finished_time);
     const auto extension = params.template get<std::string>("output.format");
     if (not(write_fields or write_particles or write_spectra) and
         extension != "disabled") {

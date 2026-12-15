@@ -20,8 +20,6 @@
 #include "framework/routines/moments.hpp"
 
 #include <Kokkos_Core.hpp>
-#include <Kokkos_ScatterView.hpp>
-#include <Kokkos_StdAlgorithms.hpp>
 
 #include <cstdint>
 #include <string>

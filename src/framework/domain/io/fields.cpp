@@ -158,10 +158,10 @@ namespace ntt {
       std::vector<idx_t>       addresses;
       if (fld.is_moment()) {
         const auto         output_species = OutputMomentSpecies(domain.species,
-                                                        fld.species);
-        const auto         n              = (fld.id() == FldsID::V)
-                                              ? 4u
-                                              : std::max<std::size_t>(fld.comp.size(), 1u);
+                                                                fld.species);
+        const auto         n = (fld.id() == FldsID::V)
+                                 ? 4u
+                                 : std::max<std::size_t>(fld.comp.size(), 1u);
         std::vector<idx_t> buff_indices(n);
         std::iota(buff_indices.begin(), buff_indices.end(), idx_t { 0 });
         DepositMomentByID<S, M>(fld.id(),

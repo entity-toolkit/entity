@@ -1,3 +1,15 @@
+/**
+ * @file framework/routines/moments.hpp
+ * @brief Routines for depositing and reducing particle distribution moments.
+ * @implements
+ *   - ntt::DepositMomentByID
+ *   - ntt::DepositMoment
+ *   - ntt::ReduceMoment
+ *   - ntt::NormalizeBulkVelocity
+ * @namespaces:
+ *   - ntt::
+ */
+
 #ifndef FRAMEWORK_ROUTINES_MOMENTS_HPP
 #define FRAMEWORK_ROUTINES_MOMENTS_HPP
 

@@ -187,7 +187,7 @@ namespace ntt {
         array_t<real_t*> xi { "xi", num_spatial_bins[d] + 1 };
         // # of cells per spatial bin in direction `d` (fractional)
         const auto       dncells = static_cast<real_t>(n_active[d]) /
-                             static_cast<real_t>(num_spatial_bins[d]);
+                                   static_cast<real_t>(num_spatial_bins[d]);
         if (d == 0) {
           GenerateSpatialBins<1>(xi, metric, dncells, num_spatial_bins[d]);
         } else if (d == 1) {

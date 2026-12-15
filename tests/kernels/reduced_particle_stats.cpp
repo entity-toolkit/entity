@@ -2,12 +2,14 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+#include "traits/metric.h"
 #include "utils/numeric.h"
 
 #include "metrics/minkowski.h"
 
 #include "framework/containers/particles.h"
-#include "kernels/reduced_stats.hpp"
+#include "kernels/deposition/moments/functors.h"
+#include "kernels/deposition/moments/kernel.hpp"
 
 #include <Kokkos_Core.hpp>
 
@@ -22,14 +24,30 @@
 #include <vector>
 
 using namespace ntt;
+namespace km = kernel::moments;
+
+int n_checks = 0;
 
 void check(real_t actual, double expected, const std::string& label) {
+  ++n_checks;
   const double tolerance = 64 * std::numeric_limits<real_t>::epsilon() *
                            std::max(1.0, std::abs(expected));
   if (!std::isfinite(actual) || std::abs(double(actual) - expected) > tolerance) {
     throw std::runtime_error(label + ": actual=" + std::to_string(actual) +
                              ", expected=" + std::to_string(expected));
   }
+}
+
+// sums the single-component moment `MF` over the first `npart` particles
+template <MetricClass M, km::MomentFunctor MF>
+auto reduce(const MF& functor, const M& metric, bool use_weights, npart_t npart)
+  -> real_t {
+  real_t sum = ZERO;
+  Kokkos::parallel_reduce("ReduceMoment",
+                          npart,
+                          km::Reduce_kernel<M, MF>(functor, metric, use_weights),
+                          sum);
+  return sum;
 }
 
 template <Dimension D>
@@ -39,11 +57,13 @@ void testParticleStats(float mass, bool unit_weights, bool use_weights) {
   const M                        metric(std::vector<ncells_t>(D, 8),
                                         boundaries_t<real_t>(D, { ZERO, FOUR }),
                                         {});
+  const float                    charge = mass == 0 ? 0 : -1;
+  const npart_t                  npart  = 4;
   Particles<D, Coord::Cartesian> particles(1,
                                            "stats",
                                            mass,
-                                           mass == 0 ? 0 : -1,
-                                           4,
+                                           charge,
+                                           npart,
                                            0,
                                            0,
                                            ParticlePusher::NONE,
@@ -55,7 +75,7 @@ void testParticleStats(float mass, bool unit_weights, bool use_weights) {
   const ParticleArrays&          arrays = particles;
   Kokkos::parallel_for(
     "InitializeStatsParticles",
-    4,
+    npart,
     Lambda(int p) {
       arrays.i1(p)  = 2;
       arrays.dx1(p) = HALF;
@@ -92,71 +112,64 @@ void testParticleStats(float mass, bool unit_weights, bool use_weights) {
                                  " mass=" + std::to_string(mass) +
                                  " unit=" + std::to_string(unit_weights) +
                                  " weighted=" + std::to_string(use_weights);
-  // All tensor components for unit-mass charges and photons. For other masses,
-  // only T00 is in scope here; spatial-component mass conventions are unchanged.
-  const int         components = mass > 1 ? 1 : 4;
-  for (auto a { 0 }; a < components; ++a) {
-    for (auto b { 0 }; b < components; ++b) {
+  // T^{ab} = m u^a u^b / u^0 (m -> 1 for photons) and N = sum of weights
+  const double      m_eff      = mass == 0 ? 1 : mass;
+  double            n_expected = 0;
+  for (const auto wei : weights) {
+    n_expected += use_weights && !unit_weights ? wei : 1;
+  }
+  for (auto a { 0 }; a < 4; ++a) {
+    for (auto b { 0 }; b < 4; ++b) {
       double expected = 0;
       for (int p = 0; p < 3; ++p) {
-        const double norm2  = u[p][0] * u[p][0] + u[p][1] * u[p][1] +
-                              u[p][2] * u[p][2];
-        const double energy = mass == 0 ? std::sqrt(norm2)
-                                        : mass * std::sqrt(1 + norm2);
-        const double weight = use_weights && !unit_weights ? weights[p] : 1;
-        if (a == 0 && b == 0) {
-          expected += weight * energy;
-        } else if (a == 0) {
-          expected += weight * u[p][b - 1];
-        } else if (b == 0) {
-          expected += weight * u[p][a - 1];
-        } else {
-          expected += weight * u[p][a - 1] * u[p][b - 1] / energy;
-        }
+        const double norm2 = u[p][0] * u[p][0] + u[p][1] * u[p][1] +
+                             u[p][2] * u[p][2];
+        const double u0 = mass == 0 ? std::sqrt(norm2) : std::sqrt(1 + norm2);
+        const double u4[4]   = { u0, u[p][0], u[p][1], u[p][2] };
+        const double weight  = use_weights && !unit_weights ? weights[p] : 1;
+        expected            += weight * m_eff * u4[a] * u4[b] / u0;
       }
-      real_t actual = ZERO;
-      Kokkos::parallel_reduce(
-        "ReducedParticleStressEnergy",
-        4,
-        kernel::ReducedParticleMoments_kernel<SimEngine::SRPIC, M, StatsID::T>(
-          { static_cast<std::uint8_t>(a), static_cast<std::uint8_t>(b) },
+      const auto actual = reduce(
+        km::StressEnergy<SimEngine::SRPIC, M, 1> {
           particles,
-          use_weights,
-          metric),
-        actual);
+          metric,
+          { { { static_cast<std::uint8_t>(a), static_cast<std::uint8_t>(b) } } } },
+        metric,
+        use_weights,
+        npart);
       check(actual,
             dV * expected,
             label + " T" + std::to_string(a) + std::to_string(b));
     }
   }
-  real_t count = ZERO;
-  Kokkos::parallel_reduce(
-    "ReducedMacroParticleCount",
-    4,
-    kernel::ReducedParticleMoments_kernel<SimEngine::SRPIC, M, StatsID::Npart>(
-      {},
-      particles,
-      use_weights,
-      metric),
-    count);
-  check(count, 3, label + " Npart");
+  check(reduce(km::Number { particles }, metric, use_weights, npart),
+        dV * n_expected,
+        label + " N");
+  check(reduce(km::Rho { particles }, metric, use_weights, npart),
+        dV * mass * n_expected,
+        label + " Rho");
+  check(reduce(km::Charge { particles }, metric, use_weights, npart),
+        dV * charge * n_expected,
+        label + " Charge");
+  // the macroparticle count is neither weighted nor normalized by the volume
+  check(reduce(km::Nppc { particles }, metric, use_weights, npart),
+        3,
+        label + " Npart");
 
   Kokkos::deep_copy(particles.tag, short(ParticleTag::dead));
-  real_t empty = ZERO;
-  Kokkos::parallel_reduce(
-    "ReducedDeadParticleEnergy",
-    4,
-    kernel::ReducedParticleMoments_kernel<SimEngine::SRPIC, M, StatsID::T>(
-      { 0, 0 },
-      particles,
-      use_weights,
-      metric),
-    empty);
-  check(empty, 0, label + " all dead");
+  check(reduce(km::StressEnergy<SimEngine::SRPIC, M, 1> { particles,
+                                                          metric,
+                                                          { { { 0, 0 } } } },
+               metric,
+               use_weights,
+               npart),
+        0,
+        label + " all dead");
 }
 
 int main(int argc, char* argv[]) {
-  Kokkos::initialize(argc, argv);
+  GlobalInitialize(argc, argv);
+
   int result = 0;
   try {
     for (float mass : { 0.0f, 1.0f, 3.0f }) {
@@ -168,12 +181,11 @@ int main(int argc, char* argv[]) {
         }
       }
     }
-    std::cout
-      << "PASS: 36 configurations, 396 tensor checks, 72 count/dead checks\n";
+    std::cout << "PASS: " << n_checks << " checks\n";
   } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';
     result = 1;
   }
-  Kokkos::finalize();
+  GlobalFinalize();
   return result;
 }

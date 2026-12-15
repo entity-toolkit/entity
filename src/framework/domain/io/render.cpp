@@ -45,7 +45,6 @@
 #include "output/render/slice2d.hpp"
 
 #include <Kokkos_Core.hpp>
-#include <Kokkos_ScatterView.hpp>
 
 #if defined(MPI_ENABLED)
   #include "arch/mpi_aliases.h"
@@ -118,9 +117,9 @@ namespace ntt {
                                   cell_range_t(src_base, src_base + 3));
       }
       // interpolate to cell centers + convert to physical basis -> bckp(3,4,5)
-      const PrepareOutputFlags prepare   = (S == SimEngine::SRPIC)
-                                             ? PrepareOutput::ConvertToHat
-                                             : PrepareOutput::ConvertToPhysCntrv;
+      const PrepareOutputFlags prepare = (S == SimEngine::SRPIC)
+                                           ? PrepareOutput::ConvertToHat
+                                           : PrepareOutput::ConvertToPhysCntrv;
       list_t<std::uint8_t, 3>  comp_from = { 0, 1, 2 };
       list_t<std::uint8_t, 3>  comp_to   = { 3, 4, 5 };
       Kokkos::parallel_for("RenderFLFieldsToPhys",
@@ -137,9 +136,9 @@ namespace ntt {
       auto bckp_h = Kokkos::create_mirror_view(bckp);
       Kokkos::deep_copy(bckp_h, bckp);
 
-      const std::size_t ncell = static_cast<std::size_t>(gnc[0]) *
-                                static_cast<std::size_t>(gnc[1]) *
-                                static_cast<std::size_t>(gnc[2]);
+      const std::size_t   ncell = static_cast<std::size_t>(gnc[0]) *
+                                  static_cast<std::size_t>(gnc[1]) *
+                                  static_cast<std::size_t>(gnc[2]);
       std::vector<real_t> sum(ncell * 3, ZERO);
       std::vector<real_t> cnt(ncell, ZERO);
 
@@ -170,14 +169,14 @@ namespace ntt {
               cc   = (cc < 0) ? 0 : ((cc > gnc[d] - 1) ? gnc[d] - 1 : cc);
               c[d] = cc;
             }
-            const std::size_t lin = (static_cast<std::size_t>(c[2]) * gnc[1] +
-                                     c[1]) *
-                                      gnc[0] +
-                                    c[0];
-            sum[lin * 3 + 0] += bckp_h(i + NG, j + NG, k + NG, 3);
-            sum[lin * 3 + 1] += bckp_h(i + NG, j + NG, k + NG, 4);
-            sum[lin * 3 + 2] += bckp_h(i + NG, j + NG, k + NG, 5);
-            cnt[lin]         += ONE;
+            const std::size_t lin  = (static_cast<std::size_t>(c[2]) * gnc[1] +
+                                      c[1]) *
+                                       gnc[0] +
+                                     c[0];
+            sum[lin * 3 + 0]      += bckp_h(i + NG, j + NG, k + NG, 3);
+            sum[lin * 3 + 1]      += bckp_h(i + NG, j + NG, k + NG, 4);
+            sum[lin * 3 + 2]      += bckp_h(i + NG, j + NG, k + NG, 5);
+            cnt[lin]              += ONE;
           }
         }
       }
@@ -245,9 +244,9 @@ namespace ntt {
                                   bckp,
                                   cell_range_t(src_base, src_base + 3));
       }
-      const PrepareOutputFlags prepare   = (S == SimEngine::SRPIC)
-                                             ? PrepareOutput::ConvertToHat
-                                             : PrepareOutput::ConvertToPhysCntrv;
+      const PrepareOutputFlags prepare = (S == SimEngine::SRPIC)
+                                           ? PrepareOutput::ConvertToHat
+                                           : PrepareOutput::ConvertToPhysCntrv;
       list_t<std::uint8_t, 3>  comp_from = { 0, 1, 2 };
       list_t<std::uint8_t, 3>  comp_to   = { 3, 4, 5 };
       Kokkos::parallel_for("RenderFL2DFieldsToPhys",
@@ -280,7 +279,7 @@ namespace ntt {
                                     llo[1] + (static_cast<real_t>(j) + HALF) *
                                                lsz[1] /
                                                static_cast<real_t>(nl[1]) };
-          int          c[2];
+          int c[2];
           for (int d = 0; d < 2; ++d) {
             int cc = static_cast<int>(std::floor((world[d] - gorigin[d]) / gdx[d]));
             cc   = (cc < 0) ? 0 : ((cc > gnc[d] - 1) ? gnc[d] - 1 : cc);
@@ -513,11 +512,11 @@ namespace ntt {
                                     cell_range_t(src_base, src_base + 3));
         }
         // interpolate to cell centers + convert to physical basis -> (3,4,5)
-        const PrepareOutputFlags prepare   = (S == SimEngine::SRPIC)
-                                               ? PrepareOutput::ConvertToHat
-                                               : PrepareOutput::ConvertToPhysCntrv;
-        list_t<std::uint8_t, 3>  comp_from = { 0, 1, 2 };
-        list_t<std::uint8_t, 3>  comp_to   = { 3, 4, 5 };
+        const PrepareOutputFlags prepare = (S == SimEngine::SRPIC)
+                                             ? PrepareOutput::ConvertToHat
+                                             : PrepareOutput::ConvertToPhysCntrv;
+        list_t<std::uint8_t, 3> comp_from = { 0, 1, 2 };
+        list_t<std::uint8_t, 3> comp_to   = { 3, 4, 5 };
         Kokkos::parallel_for("RenderFieldsToPhys",
                              mesh.rangeActiveCells(),
                              kernel::FieldsToPhys_kernel<M, 6, 6>(bckp,
@@ -607,7 +606,7 @@ namespace ntt {
       // does this domain intersect the region? if not, render nothing (but
       // still join the collective composite / field-line reduce below).
       const bool   in_region = (lo[0] < hi[0]) and (lo[1] < hi[1]) and
-                             (lo[2] < hi[2]);
+                               (lo[2] < hi[2]);
 
       // global extent (drives the field-line coarse grid, which spans the full
       // field regardless of the crop)
@@ -626,10 +625,10 @@ namespace ntt {
       const real_t march_len = (is_dome and cam.dome_radius > ZERO)
                                  ? cam.dome_radius
                                  : gdiag;
-      const real_t ds        = (g_renderer.stepSize() > ZERO)
-                                 ? g_renderer.stepSize()
-                                 : march_len / static_cast<real_t>(g_renderer.samples());
-      const int    max_steps = 2 * g_renderer.samples() + 16;
+      const real_t ds = (g_renderer.stepSize() > ZERO)
+                          ? g_renderer.stepSize()
+                          : march_len / static_cast<real_t>(g_renderer.samples());
+      const int max_steps = 2 * g_renderer.samples() + 16;
 
       // region box + depth-occluded spine (opaque box wireframe rendered inline
       // in the march so the volume covers its far edges). The visual width is
@@ -638,7 +637,7 @@ namespace ntt {
       real_t       glo[3] = { rlo[0], rlo[1], rlo[2] };
       real_t       ghi[3] = { rhi[0], rhi[1], rhi[2] };
       const real_t px_w   = (cam.half_h * static_cast<real_t>(2)) /
-                          static_cast<real_t>(H);
+                            static_cast<real_t>(H);
       const real_t spine_radius = g_renderer.axes()
                                     ? math::max(static_cast<real_t>(0.55) * ds,
                                                 HALF * g_renderer.spineWidth() * px_w)
@@ -696,12 +695,12 @@ namespace ntt {
         const char fb = static_cast<char>(
           std::toupper(flc.field.empty() ? 'B' : flc.field[0]));
         out::CoarseField cf  = buildCoarseFieldVec<S, M>(local_domain->mesh,
-                                                        local_domain->fields,
-                                                        bckp,
-                                                        fb,
-                                                        gorigin,
-                                                        gnc,
-                                                        gdx);
+                                                         local_domain->fields,
+                                                         bckp,
+                                                         fb,
+                                                         gorigin,
+                                                         gnc,
+                                                         gdx);
         // seed/tube scale: world units per screen pixel (orthographic frame)
         const real_t     wpp = (cam.half_h * TWO) / static_cast<real_t>(H);
         real_t           vlo, vhi;
@@ -765,8 +764,8 @@ namespace ntt {
         out::SubImage  sub;
         out::FragImage frag;
         if (on_screen) {
-          const std::size_t bnpix = static_cast<std::size_t>(bw) *
-                                    static_cast<std::size_t>(bh);
+          const std::size_t            bnpix = static_cast<std::size_t>(bw) *
+                                               static_cast<std::size_t>(bh);
           array_t<real_t* [4]>         image { "render_img", bnpix };
           array_t<real_t*>             depth { "render_depth", bnpix };
           randacc_ndfield_t<M::Dim, 6> Fld { bckp };
@@ -1039,7 +1038,7 @@ namespace ntt {
             theta = fr * dome.theta_max;
           }
           const real_t rho = (dome.theta_max > ZERO) ? (theta / dome.theta_max)
-                                                           : fr;
+                                                     : fr;
           const real_t phi = std::atan2(dy, dx);
           px               = cxp + rho * Rpx * std::cos(phi) - HALF;
           py               = cyp - rho * Rpx * std::sin(phi) - HALF;
@@ -1153,12 +1152,12 @@ namespace ntt {
         // coarse, replicated in-plane field: (Bx,By) for Cartesian, (Br,Bth) for
         // spherical (FieldsToPhys writes the physical components in axis order)
         out::CoarseField2D cf  = buildCoarseField2D<S, M>(local_domain->mesh,
-                                                         local_domain->fields,
-                                                         bckp,
-                                                         fb,
-                                                         gorigin,
-                                                         gnc,
-                                                         gdx);
+                                                          local_domain->fields,
+                                                          bckp,
+                                                          fb,
+                                                          gorigin,
+                                                          gnc,
+                                                          gdx);
         const real_t       wpp = (umax - umin) / static_cast<real_t>(W);
         if constexpr (M::CoordType == Coord::type::Cartesian) {
           std::vector<real_t> psi;
@@ -1240,12 +1239,12 @@ namespace ntt {
 
         out::SubImage sub;
         if (bw > 0 and bh > 0) {
-          sub.x0                  = bx0;
-          sub.y0                  = by0;
-          sub.w                   = bw;
-          sub.h                   = bh;
-          const std::size_t bnpix = static_cast<std::size_t>(bw) *
-                                    static_cast<std::size_t>(bh);
+          sub.x0                             = bx0;
+          sub.y0                             = by0;
+          sub.w                              = bw;
+          sub.h                              = bh;
+          const std::size_t            bnpix = static_cast<std::size_t>(bw) *
+                                               static_cast<std::size_t>(bh);
           array_t<real_t* [4]>         image { "render_img", bnpix };
           randacc_ndfield_t<M::Dim, 6> Fld { bckp };
           Kokkos::parallel_for(
