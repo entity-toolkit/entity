@@ -149,6 +149,11 @@ in
 
     packages =
       (with nixpkgs; [
+        # clangd, clang-format, clang-tidy; must precede `kokkosPkg`, which
+        # propagates older ones (the default `clang-tools` and, for HIP, ROCm's
+        # clang-format), since the first one on PATH wins
+        llvmPackages_23.clang-tools
+
         zlib
         cmake
 
