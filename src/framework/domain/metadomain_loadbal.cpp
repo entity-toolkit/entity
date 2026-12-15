@@ -11,6 +11,8 @@
 #include "framework/domain/metadomain.h"
 #include "framework/specialization_registry.h"
 
+#include "kernels/fields_shift.hpp"
+
 #if defined(MPI_ENABLED)
   #include "arch/mpi_aliases.h"
   #include "arch/mpi_tags.h"
@@ -30,80 +32,22 @@
 namespace ntt {
 
 #if defined(MPI_ENABLED)
-  // Copy old field into new (already-zero) field, applying a shift in the
-  // active-cell offset along each dimension.
-  // For new (with-ghost) index i, old (with-ghost) index = i + delta[d].
-  // Cells whose old index is out of bounds are left at 0 and will be filled
-  // by CommunicateFields() afterwards.
+  // Fill the new field from the old one, applying a shift in the active-cell
+  // offset along each dimension: for new (with-ghost) index i, the old
+  // (with-ghost) index is i + delta[d]. Cells whose old index is out of bounds
+  // are set to 0 and filled by CommunicateFields() afterwards.
   template <Dimension D, unsigned short NC>
-  void CopyShifted(const ndfield_mirror_t<D, NC>& src_h,
-                   ndfield_t<D, NC>&              dst_dev,
-                   const std::vector<int>&        delta) {
-    auto dst_h = Kokkos::create_mirror_view(dst_dev);
-    Kokkos::deep_copy(dst_h, ZERO);
-
-    if constexpr (D == Dim::_1D) {
-      const int new_n1 = static_cast<int>(dst_h.extent(0));
-      const int old_n1 = static_cast<int>(src_h.extent(0));
-      for (int i1 = 0; i1 < new_n1; ++i1) {
-        const int oi1 = i1 + delta[0];
-        if (oi1 < 0 or oi1 >= old_n1) {
-          continue;
-        }
-        for (auto c { 0u }; c < NC; ++c) {
-          dst_h(i1, c) = src_h(oi1, c);
-        }
-      }
-    } else if constexpr (D == Dim::_2D) {
-      const int new_n1 = static_cast<int>(dst_h.extent(0));
-      const int new_n2 = static_cast<int>(dst_h.extent(1));
-      const int old_n1 = static_cast<int>(src_h.extent(0));
-      const int old_n2 = static_cast<int>(src_h.extent(1));
-      for (int i1 = 0; i1 < new_n1; ++i1) {
-        const int oi1 = i1 + delta[0];
-        if (oi1 < 0 or oi1 >= old_n1) {
-          continue;
-        }
-        for (int i2 = 0; i2 < new_n2; ++i2) {
-          const int oi2 = i2 + delta[1];
-          if (oi2 < 0 or oi2 >= old_n2) {
-            continue;
-          }
-          for (auto c { 0u }; c < NC; ++c) {
-            dst_h(i1, i2, c) = src_h(oi1, oi2, c);
-          }
-        }
-      }
-    } else if constexpr (D == Dim::_3D) {
-      const int new_n1 = static_cast<int>(dst_h.extent(0));
-      const int new_n2 = static_cast<int>(dst_h.extent(1));
-      const int new_n3 = static_cast<int>(dst_h.extent(2));
-      const int old_n1 = static_cast<int>(src_h.extent(0));
-      const int old_n2 = static_cast<int>(src_h.extent(1));
-      const int old_n3 = static_cast<int>(src_h.extent(2));
-      for (int i1 = 0; i1 < new_n1; ++i1) {
-        const int oi1 = i1 + delta[0];
-        if (oi1 < 0 or oi1 >= old_n1) {
-          continue;
-        }
-        for (int i2 = 0; i2 < new_n2; ++i2) {
-          const int oi2 = i2 + delta[1];
-          if (oi2 < 0 or oi2 >= old_n2) {
-            continue;
-          }
-          for (int i3 = 0; i3 < new_n3; ++i3) {
-            const int oi3 = i3 + delta[2];
-            if (oi3 < 0 or oi3 >= old_n3) {
-              continue;
-            }
-            for (auto c { 0u }; c < NC; ++c) {
-              dst_h(i1, i2, i3, c) = src_h(oi1, oi2, oi3, c);
-            }
-          }
-        }
-      }
+  void CopyShifted(const ndfield_t<D, NC>& src,
+                   const ndfield_t<D, NC>& dst,
+                   const std::vector<int>& delta) {
+    tuple_t<ncells_t, D> imin, imax;
+    for (auto d { 0u }; d < static_cast<unsigned int>(D); ++d) {
+      imin[d] = 0;
+      imax[d] = static_cast<ncells_t>(dst.extent(d));
     }
-    Kokkos::deep_copy(dst_dev, dst_h);
+    Kokkos::parallel_for("RebalanceCopyShifted",
+                         CreateRangePolicy<D>(imin, imax),
+                         kernel::CopyShifted_kernel<D, NC> { src, dst, delta });
   }
 
   // Shift particle cell indices by dx_d after the local active-cell offset
@@ -355,19 +299,18 @@ namespace ntt {
       }
     }
 
-    /* --- 5. Save local em (and em0/cur0 for GRPIC) to host --------------- */
+    /* --- 5. Keep handles to the local em (and em0/cur0 for GRPIC) --------- */
+    // A View copy is shallow: it keeps the old allocation alive after step 7
+    // replaces local_dom.fields.
     auto&      local_dom         = g_subdomains[local_idx];
     const auto old_offset_ncells = local_dom.offset_ncells();
 
-    auto em_old_h = Kokkos::create_mirror_view(local_dom.fields.em);
-    Kokkos::deep_copy(em_old_h, local_dom.fields.em);
-    auto em0_old_h = decltype(Kokkos::create_mirror_view(local_dom.fields.em0)) {};
-    auto cur0_old_h = decltype(Kokkos::create_mirror_view(local_dom.fields.cur0)) {};
+    auto em_old   = local_dom.fields.em;
+    auto em0_old  = decltype(local_dom.fields.em0) {};
+    auto cur0_old = decltype(local_dom.fields.cur0) {};
     if constexpr (S == SimEngine::GRPIC) {
-      em0_old_h  = Kokkos::create_mirror_view(local_dom.fields.em0);
-      cur0_old_h = Kokkos::create_mirror_view(local_dom.fields.cur0);
-      Kokkos::deep_copy(em0_old_h, local_dom.fields.em0);
-      Kokkos::deep_copy(cur0_old_h, local_dom.fields.cur0);
+      em0_old  = local_dom.fields.em0;
+      cur0_old = local_dom.fields.cur0;
     }
 
     /* --- 6. Update bookkeeping for every g_subdomain --------------------- */
@@ -393,7 +336,7 @@ namespace ntt {
     }
     // Boundary conditions and neighbor topology are unchanged.
 
-    /* --- 7. Reallocate local fields, copy from saved buffer with shift --- */
+    /* --- 7. Reallocate local fields, copy from the old fields with shift -- */
     // delta[d] = new_offset[d] - old_offset[d] (in the with-ghost field
     // coordinate system the same delta applies).
     std::vector<int> delta(M::Dim);
@@ -403,11 +346,16 @@ namespace ntt {
     }
 
     local_dom.fields = Fields<M::Dim, S> { new_local_ncells };
-    CopyShifted<M::Dim, 6>(em_old_h, local_dom.fields.em, delta);
+    CopyShifted<M::Dim, 6>(em_old, local_dom.fields.em, delta);
     if constexpr (S == SimEngine::GRPIC) {
-      CopyShifted<M::Dim, 6>(em0_old_h, local_dom.fields.em0, delta);
-      CopyShifted<M::Dim, 3>(cur0_old_h, local_dom.fields.cur0, delta);
+      CopyShifted<M::Dim, 6>(em0_old, local_dom.fields.em0, delta);
+      CopyShifted<M::Dim, 3>(cur0_old, local_dom.fields.cur0, delta);
     }
+    Kokkos::fence("Rebalance: shifted fields");
+    // release the old allocations before the ghost and particle exchanges
+    em_old   = {};
+    em0_old  = {};
+    cur0_old = {};
 
     /* --- 8. Refill ghost zones from neighbors ---------------------------- */
     CommunicateFields(local_dom, Comm::E | Comm::B);

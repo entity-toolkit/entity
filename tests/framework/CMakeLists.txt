@@ -58,6 +58,7 @@ endif()
 
 if(${mpi})
   gen_test(comm-mpi true)
+  gen_test(particles_comm true)
 else()
   gen_test(comm-nompi false)
 endif()

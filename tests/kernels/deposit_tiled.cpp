@@ -632,6 +632,9 @@ auto main(int argc, char* argv[]) -> int {
     run_all_orders<12u>();
     run_all_orders<14u>();
     run_all_orders<16u>();
+    run_all_orders<18u>();
+    run_all_orders<20u>();
+    run_all_orders<24u>();
   } catch (std::exception& e) {
     std::cerr << e.what() << '\n';
     Kokkos::finalize();

@@ -25,6 +25,7 @@
 
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace ntt {
 
@@ -95,12 +96,49 @@ namespace ntt {
     logger::Checkpoint(fmt::format("Synchronizing %s\n", comms.c_str()), HERE);
 
     auto comp_range_cur = cell_range_t {};
+    ndfield_t<M::Dim, 6> bckp_recv;
+    ndfield_t<M::Dim, 3> buff_recv;
+#if defined(MPI_ENABLED)
+    // deposit tails of all fields of the call in one message per direction,
+    // all directions in flight at once; the contributions are summed into
+    // the accumulators one direction at a time, in direction order
+    std::vector<comm::HaloField> flds;
+    if (comm_j) {
+      // buff accumulates the received tails of cur (GRPIC: cur0) and is added
+      // to it once after the exchange, so it is zeroed exactly once here
+      comp_range_cur = cell_range_t(cur::jx1, cur::jx3 + 1);
+      Kokkos::deep_copy(Kokkos::DefaultExecutionSpace {}, domain.fields.buff, ZERO);
+      if constexpr (S == SimEngine::GRPIC) {
+        flds.push_back(comm::MakeHaloField<M::Dim, 3>(domain.fields.cur0,
+                                                      domain.fields.buff,
+                                                      comp_range_cur));
+      } else {
+        flds.push_back(comm::MakeHaloField<M::Dim, 3>(domain.fields.cur,
+                                                      domain.fields.buff,
+                                                      comp_range_cur));
+      }
+    }
+    if (comm_bckp) {
+      bckp_recv = g_halo.template Accumulator<6>(0, domain.fields.bckp);
+      flds.push_back(comm::MakeHaloField<M::Dim, 6>(domain.fields.bckp,
+                                                    bckp_recv,
+                                                    components));
+    }
+    if (comm_buff) {
+      buff_recv = g_halo.template Accumulator<3>(0, domain.fields.buff);
+      flds.push_back(comm::MakeHaloField<M::Dim, 3>(domain.fields.buff,
+                                                    buff_recv,
+                                                    components));
+    }
+    g_halo.Exchange(static_cast<int>(tags) | (1 << 16),
+                    HaloDirections(this, domain, g_mpi_rank, synchronize),
+                    flds,
+                    true);
+#else
     if (comm_j) {
       comp_range_cur = cell_range_t(cur::jx1, cur::jx3 + 1);
       Kokkos::deep_copy(domain.fields.buff, ZERO);
     }
-    ndfield_t<M::Dim, 6> bckp_recv;
-    ndfield_t<M::Dim, 3> buff_recv;
     if (comm_bckp) {
       if constexpr (M::Dim == Dim::_1D) {
         bckp_recv = ndfield_t<M::Dim, 6> { "bckp_recv",
@@ -196,6 +234,7 @@ namespace ntt {
                                           synchronize);
       }
     }
+#endif
     if (comm_j) {
       if constexpr (S == SimEngine::GRPIC) {
         AddBufferedFields<M::Dim, 3>(domain.fields.cur0,
