@@ -369,7 +369,7 @@ namespace out {
   template <Dimension D, int N>
   void Writer::writeField(const std::vector<std::string>& names,
                           const ndfield_t<D, N>&          fld,
-                          const std::vector<std::size_t>& addresses) {
+                          const std::vector<idx_t>&       addresses) {
     raise::ErrorIf(addresses.size() > N,
                    "addresses vector size must be less than N",
                    HERE);
@@ -485,7 +485,7 @@ namespace out {
     static_assert(N >= 2 and N <= 4, "writeSpectrumSpatial: N must be 2, 3 or 4");
     // host-resident copy, layout inherited from `counts`
     auto counts_h    = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(),
-                                                           counts);
+                                                        counts);
     using counts_h_t = decltype(counts_h);
     using layout_t   = counts_h_t::array_layout;
     if constexpr (std::is_same<layout_t, Kokkos::LayoutRight>::value) {
@@ -554,7 +554,7 @@ namespace out {
       std::is_same<ndfield_t<Dim::_3D, 6>::array_layout, Kokkos::LayoutRight>::value;
     const auto i_dwn   = layout_right ? static_cast<std::size_t>(dim)
                                       : (m_flds_g_shape.size() - 1u -
-                                         static_cast<std::size_t>(dim));
+                                       static_cast<std::size_t>(dim));
     const auto is_last = (m_flds_l_corner[dim] + m_flds_l_shape[dim] ==
                           m_flds_g_shape[dim]);
     varc.SetSelection(adios2::Box<adios2::Dims>({ m_flds_l_corner_dwn[i_dwn] },
@@ -647,7 +647,7 @@ namespace out {
 #define WRITE_FIELD(D, N)                                                      \
   template void Writer::writeField<D, N>(const std::vector<std::string>&,      \
                                          const ndfield_t<D, N>&,               \
-                                         const std::vector<std::size_t>&);     \
+                                         const std::vector<idx_t>&);           \
   template void WriteField<D, N>(adios2::IO&,                                  \
                                  adios2::Engine&,                              \
                                  std::vector<std::any>&,                       \

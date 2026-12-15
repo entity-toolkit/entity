@@ -1,10 +1,12 @@
 /**
  * @file kernels/deposition/moments/kernel.hpp
- * @brief Generic kernel that deposits per-particle quantities onto the grid
+ * @brief Generic kernels that deposit per-particle quantities onto the grid, or
+ * sum them over the domain
  * @implements
  *   - kernel::moments::MomentFunctor (concept)
  *   - kernel::moments::DepositOptions
  *   - kernel::moments::Deposit_kernel<>
+ *   - kernel::moments::Reduce_kernel<>
  *   - kernel::moments::NormalizeVectorByRho_kernel<>
  *   - kernel::moments::Normalize4VelocityByNorm_kernel<>
  *   - kernel::moments::Transform4VelocitySpatialToPhysical_kernel<>
@@ -48,9 +50,9 @@ namespace kernel::moments {
    *
    * Optional:
    *   - `static constexpr bool normalize`: if false, the contribution is
-   *     deposited as is, without dividing by the cell volume and n0 and
-   *     without multiplying by the particle weight (e.g., to count particles
-   *     per cell). Defaults to true.
+   *     deposited (or summed) as is, without the volume factor, n0 and the
+   *     particle weight (e.g., to count particles per cell, or in total).
+   *     Defaults to true.
    */
   template <class MF>
   concept MomentFunctor = requires {
@@ -306,6 +308,65 @@ namespace kernel::moments {
                     Idx... cell) const {
       for (auto c = 0u; c < MF::N; ++c) {
         buff(cell..., buff_indices[c]) += shape_weight * values[c];
+      }
+    }
+  };
+
+  /**
+   * @brief Sums the contribution of every alive particle, as given by the
+   * single-component functor `MF`, over the whole (local) domain.
+   *
+   * Each particle contributes `weight * sqrt(h) * out[0]`, i.e., its share of
+   * the volume integral of the moment, with `sqrt(h)` evaluated at the particle
+   * position. A functor that opts out of the normalization (see
+   * `MomentFunctor`) contributes `out[0]` as is (e.g., to count particles).
+   *
+   * @tparam M  Metric type
+   * @tparam MF Moment functor with a single component
+   */
+  template <MetricClass M, MomentFunctor MF>
+    requires(MF::N == 1)
+  class Reduce_kernel {
+    static constexpr auto D = M::Dim;
+
+    const MF   func;
+    const M    metric;
+    const bool use_weights;
+
+  public:
+    Reduce_kernel(const MF& func, const M& metric, bool use_weights)
+      : func { func }
+      , metric { metric }
+      , use_weights { use_weights } {}
+
+    Inline void operator()(prtlidx_t p, real_t& sum) const {
+      if (func.particles.tag(p) != ParticleTag::alive) {
+        return;
+      }
+      list_t<real_t, MF::N> value { ZERO };
+      func(p, value);
+      if constexpr (is_normalized<MF>()) {
+        coord_t<D> x_Cd { ZERO };
+        position(p, x_Cd);
+        const auto weight = use_weights ? func.particles.weight(p) : ONE;
+        sum += weight * metric.sqrt_det_h(x_Cd) * value[0];
+      } else {
+        sum += value[0];
+      }
+    }
+
+  private:
+    // code-unit position of the particle
+    Inline void position(prtlidx_t p, coord_t<D>& x_Cd) const {
+      x_Cd[0] = static_cast<real_t>(func.particles.i1(p)) +
+                static_cast<real_t>(func.particles.dx1(p));
+      if constexpr (D == Dim::_2D || D == Dim::_3D) {
+        x_Cd[1] = static_cast<real_t>(func.particles.i2(p)) +
+                  static_cast<real_t>(func.particles.dx2(p));
+      }
+      if constexpr (D == Dim::_3D) {
+        x_Cd[2] = static_cast<real_t>(func.particles.i3(p)) +
+                  static_cast<real_t>(func.particles.dx3(p));
       }
     }
   };

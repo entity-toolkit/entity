@@ -19,6 +19,7 @@
  *   - io/init.cpp
  *   - io/write.cpp
  *   - io/fields.cpp
+ *   - io/mesh.cpp
  *   - io/spectra.cpp
  *   - io/stats.cpp
  *   - io/render.cpp
@@ -180,14 +181,13 @@ namespace ntt {
                simtime_t,
                simtime_t,
                const custom_field_output_t& = nullptr) -> bool;
-    void WriteFields(const prm::Parameters&,
-                     Domain<S, M>*,
-                     timestep_t,
-                     timestep_t,
-                     simtime_t,
-                     simtime_t,
-                     const custom_field_output_t&);
-    void WriteSpectra(const prm::Parameters&, Domain<S, M>*, timestep_t, simtime_t);
+    void WriteMesh(const prm::Parameters&, Domain<S, M>&);
+    void WriteCustomFields(Domain<S, M>&,
+                           timestep_t,
+                           simtime_t,
+                           const custom_field_output_t&);
+    void WriteFields(const prm::Parameters&, Domain<S, M>&);
+    void WriteSpectra(const prm::Parameters&, Domain<S, M>*);
     void InitCheckpointWriter(adios2::ADIOS*, const prm::Parameters&);
     auto WriteCheckpoint(const SimulationParams&,
                          timestep_t,

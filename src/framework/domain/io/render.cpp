@@ -12,9 +12,9 @@
  * This is the templated counterpart of the (plain) out::Renderer: it owns the
  * per-(engine, metric, dim) field preparation, the device ray-march kernel
  * launch, and the device->host copy. It reuses the exact field-prep code paths
- * as Metadomain::Write (ComputeMoments / FieldsToPhys), then hands the per-rank
- * host image to out::Renderer for the MPI ordered composite and PNG write.
- * Active only for 3D Minkowski; a no-op otherwise (the structured-order
+ * as Metadomain::Write (DepositMomentByID / FieldsToPhys), then hands the
+ * per-rank host image to out::Renderer for the MPI ordered composite and PNG
+ * write. Active only for 3D Minkowski; a no-op otherwise (the structured-order
  * composite assumes an axis-aligned, affine code<->world map).
  */
 
@@ -29,17 +29,17 @@
 #include "utils/param_container.h"
 
 #include "framework/containers/fields.h"
-#include "framework/containers/particles.h"
 #include "framework/domain/domain.h"
+#include "framework/domain/io/moments.h"
 #include "framework/domain/mesh.h"
 #include "framework/domain/metadomain.h"
 #include "framework/specialization_registry.h"
 #include "kernels/fields_to_phys.hpp"
-#include "kernels/particle_moments.hpp"
 #include "output/render/composite.h"
 #include "output/render/fieldlines.h"
 #include "output/render/renderer.h"
 
+#include "framework/routines/moments.hpp"
 #include "output/render/raymarch.hpp"
 #include "output/render/reduce.hpp"
 #include "output/render/slice2d.hpp"
@@ -65,58 +65,6 @@
 namespace ntt {
 
   namespace {
-
-    // Mirror of Metadomain::Write's ComputeMoments, kept with internal linkage
-    // so it does not collide with the (identically-named) one in metadomain_io.
-    template <SimEngine::type S, MetricClass M, FldsID::type F>
-    void renderMoment(const prm::Parameters& params,
-                      const Mesh<M>&         mesh,
-                      const std::vector<Particles<M::Dim, M::CoordType>>& prtl_species,
-                      const std::vector<spidx_t>&      species,
-                      const std::vector<std::uint8_t>& components,
-                      ndfield_t<M::Dim, 6>&            buffer,
-                      idx_t                            buff_idx) {
-      std::vector<spidx_t> specs = species;
-      if (specs.empty()) {
-        // default: accumulate over all massive species
-        for (auto& sp : prtl_species) {
-          if (sp.mass() > 0) {
-            specs.push_back(sp.index());
-          }
-        }
-      }
-      for (const auto& sp : specs) {
-        raise::ErrorIf((sp > prtl_species.size()) or (sp == 0),
-                       "Invalid species index " + std::to_string(sp),
-                       HERE);
-      }
-      auto scatter_buff = Kokkos::Experimental::create_scatter_view(buffer);
-      const auto use_weights  = params.get<bool>("particles.use_weights");
-      const auto ni2          = mesh.n_active(in::x2);
-      const auto inv_n0       = ONE / params.get<real_t>("scales.n0");
-      const auto smooth_order = params.get<unsigned short>(
-        "output.fields.smoothing.order");
-      const auto smooth_method = OutputSmoothingType::from_string(
-        params.get<std::string>("output.fields.smoothing.method"));
-      for (const auto& sp : specs) {
-        auto& prtl_spec = prtl_species[sp - 1];
-        Kokkos::parallel_for(
-          "RenderComputeMoments",
-          prtl_spec.rangeActiveParticles(),
-          kernel::ParticleMoments_kernel<S, M, F, 6>(components,
-                                                     scatter_buff,
-                                                     buff_idx,
-                                                     prtl_spec,
-                                                     use_weights,
-                                                     mesh.metric,
-                                                     mesh.flds_bc(),
-                                                     ni2,
-                                                     inv_n0,
-                                                     smooth_order,
-                                                     smooth_method));
-      }
-      Kokkos::Experimental::contribute(buffer, scatter_buff);
-    }
 
     // Copy 3 contiguous components [from.first, from.first+3) of a source field
     // into bckp(:, 0..2). Dimension-generic (the subview arity depends on D).
@@ -170,9 +118,9 @@ namespace ntt {
                                   cell_range_t(src_base, src_base + 3));
       }
       // interpolate to cell centers + convert to physical basis -> bckp(3,4,5)
-      const PrepareOutputFlags prepare = (S == SimEngine::SRPIC)
-                                           ? PrepareOutput::ConvertToHat
-                                           : PrepareOutput::ConvertToPhysCntrv;
+      const PrepareOutputFlags prepare   = (S == SimEngine::SRPIC)
+                                             ? PrepareOutput::ConvertToHat
+                                             : PrepareOutput::ConvertToPhysCntrv;
       list_t<std::uint8_t, 3>  comp_from = { 0, 1, 2 };
       list_t<std::uint8_t, 3>  comp_to   = { 3, 4, 5 };
       Kokkos::parallel_for("RenderFLFieldsToPhys",
@@ -189,9 +137,9 @@ namespace ntt {
       auto bckp_h = Kokkos::create_mirror_view(bckp);
       Kokkos::deep_copy(bckp_h, bckp);
 
-      const std::size_t   ncell = static_cast<std::size_t>(gnc[0]) *
-                                  static_cast<std::size_t>(gnc[1]) *
-                                  static_cast<std::size_t>(gnc[2]);
+      const std::size_t ncell = static_cast<std::size_t>(gnc[0]) *
+                                static_cast<std::size_t>(gnc[1]) *
+                                static_cast<std::size_t>(gnc[2]);
       std::vector<real_t> sum(ncell * 3, ZERO);
       std::vector<real_t> cnt(ncell, ZERO);
 
@@ -222,14 +170,14 @@ namespace ntt {
               cc   = (cc < 0) ? 0 : ((cc > gnc[d] - 1) ? gnc[d] - 1 : cc);
               c[d] = cc;
             }
-            const std::size_t lin  = (static_cast<std::size_t>(c[2]) * gnc[1] +
-                                      c[1]) *
-                                       gnc[0] +
-                                     c[0];
-            sum[lin * 3 + 0]      += bckp_h(i + NG, j + NG, k + NG, 3);
-            sum[lin * 3 + 1]      += bckp_h(i + NG, j + NG, k + NG, 4);
-            sum[lin * 3 + 2]      += bckp_h(i + NG, j + NG, k + NG, 5);
-            cnt[lin]              += ONE;
+            const std::size_t lin = (static_cast<std::size_t>(c[2]) * gnc[1] +
+                                     c[1]) *
+                                      gnc[0] +
+                                    c[0];
+            sum[lin * 3 + 0] += bckp_h(i + NG, j + NG, k + NG, 3);
+            sum[lin * 3 + 1] += bckp_h(i + NG, j + NG, k + NG, 4);
+            sum[lin * 3 + 2] += bckp_h(i + NG, j + NG, k + NG, 5);
+            cnt[lin]         += ONE;
           }
         }
       }
@@ -297,9 +245,9 @@ namespace ntt {
                                   bckp,
                                   cell_range_t(src_base, src_base + 3));
       }
-      const PrepareOutputFlags prepare = (S == SimEngine::SRPIC)
-                                           ? PrepareOutput::ConvertToHat
-                                           : PrepareOutput::ConvertToPhysCntrv;
+      const PrepareOutputFlags prepare   = (S == SimEngine::SRPIC)
+                                             ? PrepareOutput::ConvertToHat
+                                             : PrepareOutput::ConvertToPhysCntrv;
       list_t<std::uint8_t, 3>  comp_from = { 0, 1, 2 };
       list_t<std::uint8_t, 3>  comp_to   = { 3, 4, 5 };
       Kokkos::parallel_for("RenderFL2DFieldsToPhys",
@@ -332,7 +280,7 @@ namespace ntt {
                                     llo[1] + (static_cast<real_t>(j) + HALF) *
                                                lsz[1] /
                                                static_cast<real_t>(nl[1]) };
-          int c[2];
+          int          c[2];
           for (int d = 0; d < 2; ++d) {
             int cc = static_cast<int>(std::floor((world[d] - gorigin[d]) / gdx[d]));
             cc   = (cc < 0) ? 0 : ((cc > gnc[d] - 1) ? gnc[d] - 1 : cc);
@@ -450,237 +398,71 @@ namespace ntt {
     const auto& mesh   = domain.mesh;
     const auto  metric = mesh.metric;
 
+    // deposits a particle moment into bckp(:, idx...), and sums the
+    // contributions deposited into the ghost cells back into the active ones
+    const auto deposit = [&](FldsID id,
+                             const std::vector<std::vector<std::uint8_t>>& comps,
+                             const std::vector<idx_t>& idx) {
+      DepositMomentByID<S, M>(id,
+                              comps,
+                              mesh,
+                              domain.species,
+                              OutputMomentSpecies(domain.species, species),
+                              bckp,
+                              idx,
+                              OutputMomentDepositOptions(params));
+      SynchronizeFields(domain, Comm::Bckp, { idx.front(), idx.back() + 1 });
+    };
+    // bulk velocity in bckp(:, 1..3): SR 3-velocity (tetrad basis); GR spatial
+    // part of the 4-velocity (physical basis), with u^0 = Gamma / alpha in bckp(:, 0)
+    const auto depositBulkVelocity = [&]() {
+      deposit(FldsID::V, {}, { 0, 1, 2, 3 });
+      NormalizeBulkVelocity<S, M>(mesh, bckp, { 0, 1, 2, 3 });
+    };
+
     if (base == "N" or base == "Nppc" or base == "Rho" or base == "Charge") {
       // scalar particle moments
-      if (base == "N") {
-        renderMoment<S, M, FldsID::N>(params, mesh, domain.species, species, {}, bckp, 0u);
-      } else if (base == "Nppc") {
-        renderMoment<S, M, FldsID::Nppc>(params,
-                                         mesh,
-                                         domain.species,
-                                         species,
-                                         {},
-                                         bckp,
-                                         0u);
-      } else if (base == "Rho") {
-        renderMoment<S, M, FldsID::Rho>(params,
-                                        mesh,
-                                        domain.species,
-                                        species,
-                                        {},
-                                        bckp,
-                                        0u);
-      } else {
-        renderMoment<S, M, FldsID::Charge>(params,
-                                           mesh,
-                                           domain.species,
-                                           species,
-                                           {},
-                                           bckp,
-                                           0u);
-      }
-      // sum boundary-crossing particle deposits back into active cells
-      SynchronizeFields(domain, Comm::Bckp, { 0, 1 });
+      const auto id = (base == "N")      ? FldsID::N
+                      : (base == "Nppc") ? FldsID::Nppc
+                      : (base == "Rho")  ? FldsID::Rho
+                                         : FldsID::Charge;
+      deposit(id, {}, { 0 });
       return true;
     } else if (base.size() == 3 and base[0] == 'T') {
-      // a single stress-energy tensor component "T<i><j>" (same for SR & GR;
-      // the moment kernel branches on the engine internally)
+      // a single stress-energy tensor component "T<i><j>"
       const int i = axisIdx(base[1]);
       const int j = axisIdx(base[2]);
       if (i >= 0 and j >= 0) {
-        const std::vector<std::uint8_t> comps { static_cast<std::uint8_t>(i),
-                                                static_cast<std::uint8_t>(j) };
-        renderMoment<S, M, FldsID::T>(params,
-                                      mesh,
-                                      domain.species,
-                                      species,
-                                      comps,
-                                      bckp,
-                                      0u);
-        SynchronizeFields(domain, Comm::Bckp, { 0, 1 });
+        deposit(FldsID::T,
+                {
+                  { static_cast<std::uint8_t>(i), static_cast<std::uint8_t>(j) }
+        },
+                { 0 });
         return true;
       }
     } else if (base == "Vmag") {
       // bulk-velocity magnitude |V| = sqrt(V1^2 + V2^2 + V3^2)
-      if constexpr (S == SimEngine::GRPIC) {
-        // GR: Eckart-frame 4-velocity; need all 4 components for the norm
-        renderMoment<S, M, FldsID::V>(params,
-                                      mesh,
-                                      domain.species,
-                                      species,
-                                      { 0u },
-                                      bckp,
-                                      0u);
-        renderMoment<S, M, FldsID::V>(params,
-                                      mesh,
-                                      domain.species,
-                                      species,
-                                      { 1u },
-                                      bckp,
-                                      1u);
-        renderMoment<S, M, FldsID::V>(params,
-                                      mesh,
-                                      domain.species,
-                                      species,
-                                      { 2u },
-                                      bckp,
-                                      2u);
-        renderMoment<S, M, FldsID::V>(params,
-                                      mesh,
-                                      domain.species,
-                                      species,
-                                      { 3u },
-                                      bckp,
-                                      3u);
-        SynchronizeFields(domain, Comm::Bckp, { 0, 4 });
-        Kokkos::parallel_for(
-          "RenderNormalize4Vel",
-          mesh.rangeActiveCells(),
-          kernel::Normalize4VelocityByNorm_kernel<M::Dim, M, 6>(bckp,
-                                                                bckp,
-                                                                0,
-                                                                1,
-                                                                2,
-                                                                3,
-                                                                metric));
-        Kokkos::parallel_for(
-          "RenderTransform4Vel",
-          mesh.rangeActiveCells(),
-          kernel::Transform4VelocitySpatialToPhysical_kernel<M::Dim, M, 6>(bckp,
-                                                                           1,
-                                                                           2,
-                                                                           3,
-                                                                           metric));
-        // |spatial physical 4-velocity| -> bckp(0)
-        Kokkos::parallel_for(
-          "RenderVmagGR",
-          mesh.rangeActiveCells(),
-          render::RenderMagnitude3_kernel<M::Dim, 6>(bckp, 1, 2, 3, 0));
-      } else {
-        // SR: mass-weighted bulk 3-velocity, normalized by Rho
-        renderMoment<S, M, FldsID::V>(params,
-                                      mesh,
-                                      domain.species,
-                                      species,
-                                      { 1u },
-                                      bckp,
-                                      0u);
-        renderMoment<S, M, FldsID::V>(params,
-                                      mesh,
-                                      domain.species,
-                                      species,
-                                      { 2u },
-                                      bckp,
-                                      1u);
-        renderMoment<S, M, FldsID::V>(params,
-                                      mesh,
-                                      domain.species,
-                                      species,
-                                      { 3u },
-                                      bckp,
-                                      2u);
-        renderMoment<S, M, FldsID::Rho>(params,
-                                        mesh,
-                                        domain.species,
-                                        species,
-                                        {},
-                                        bckp,
-                                        3u);
-        SynchronizeFields(domain, Comm::Bckp, { 0, 4 });
-        Kokkos::parallel_for(
-          "RenderVmagSR",
-          mesh.rangeActiveCells(),
-          render::RenderVmagByRho_kernel<M::Dim, 6>(bckp, 0, 1, 2, 3, 0));
-      }
+      depositBulkVelocity();
+      Kokkos::parallel_for(
+        "RenderVmag",
+        mesh.rangeActiveCells(),
+        render::RenderMagnitude3_kernel<M::Dim, 6>(bckp, 1, 2, 3, 0));
       return true;
     } else if (base.size() == 2 and base[0] == 'V') {
-      // a single bulk-velocity component "V<i>"
-      const int c = axisIdx(base[1]);
-      if constexpr (S == SimEngine::GRPIC) {
-        // GR: 4-velocity component (t/0 = u^0 = Gamma/alpha; x,y,z spatial)
-        if (c >= 0 and c <= 3) {
-          renderMoment<S, M, FldsID::V>(params,
-                                        mesh,
-                                        domain.species,
-                                        species,
-                                        { 0u },
-                                        bckp,
-                                        0u);
-          renderMoment<S, M, FldsID::V>(params,
-                                        mesh,
-                                        domain.species,
-                                        species,
-                                        { 1u },
-                                        bckp,
-                                        1u);
-          renderMoment<S, M, FldsID::V>(params,
-                                        mesh,
-                                        domain.species,
-                                        species,
-                                        { 2u },
-                                        bckp,
-                                        2u);
-          renderMoment<S, M, FldsID::V>(params,
-                                        mesh,
-                                        domain.species,
-                                        species,
-                                        { 3u },
-                                        bckp,
-                                        3u);
-          SynchronizeFields(domain, Comm::Bckp, { 0, 4 });
+      // a single bulk-velocity component "V<i>": x, y, z (and t = u^0 in GR)
+      const int  c     = axisIdx(base[1]);
+      const auto c_min = (S == SimEngine::GRPIC) ? 0 : 1;
+      if (c >= c_min and c <= 3) {
+        depositBulkVelocity();
+        if (c != 0) {
           Kokkos::parallel_for(
-            "RenderNormalize4Vel",
+            "RenderPickV",
             mesh.rangeActiveCells(),
-            kernel::Normalize4VelocityByNorm_kernel<M::Dim, M, 6>(bckp,
-                                                                  bckp,
-                                                                  0,
-                                                                  1,
-                                                                  2,
-                                                                  3,
-                                                                  metric));
-          Kokkos::parallel_for(
-            "RenderTransform4Vel",
-            mesh.rangeActiveCells(),
-            kernel::Transform4VelocitySpatialToPhysical_kernel<M::Dim, M, 6>(
-              bckp,
-              1,
-              2,
-              3,
-              metric));
-          if (c != 0) {
-            Kokkos::parallel_for("RenderPickV",
-                                 mesh.rangeActiveCells(),
-                                 render::RenderPickComp_kernel<M::Dim, 6>(
-                                   bckp,
-                                   static_cast<std::uint8_t>(c),
-                                   0));
-          }
-          return true;
+            render::RenderPickComp_kernel<M::Dim, 6>(bckp,
+                                                     static_cast<std::uint8_t>(c),
+                                                     0));
         }
-      } else {
-        // SR: spatial bulk velocity (x,y,z), normalized by Rho
-        if (c >= 1 and c <= 3) {
-          renderMoment<S, M, FldsID::V>(params,
-                                        mesh,
-                                        domain.species,
-                                        species,
-                                        { static_cast<std::uint8_t>(c) },
-                                        bckp,
-                                        0u);
-          renderMoment<S, M, FldsID::Rho>(params,
-                                          mesh,
-                                          domain.species,
-                                          species,
-                                          {},
-                                          bckp,
-                                          1u);
-          SynchronizeFields(domain, Comm::Bckp, { 0, 2 });
-          Kokkos::parallel_for(
-            "RenderNormalizeV",
-            mesh.rangeActiveCells(),
-            render::RenderDivideComp_kernel<M::Dim, 6>(bckp, 0, 1));
-          return true;
-        }
+        return true;
       }
     } else {
       // Vector field as a scalar: "<base><selector>" with base in {E, B, J}
@@ -731,11 +513,11 @@ namespace ntt {
                                     cell_range_t(src_base, src_base + 3));
         }
         // interpolate to cell centers + convert to physical basis -> (3,4,5)
-        const PrepareOutputFlags prepare = (S == SimEngine::SRPIC)
-                                             ? PrepareOutput::ConvertToHat
-                                             : PrepareOutput::ConvertToPhysCntrv;
-        list_t<std::uint8_t, 3> comp_from = { 0, 1, 2 };
-        list_t<std::uint8_t, 3> comp_to   = { 3, 4, 5 };
+        const PrepareOutputFlags prepare   = (S == SimEngine::SRPIC)
+                                               ? PrepareOutput::ConvertToHat
+                                               : PrepareOutput::ConvertToPhysCntrv;
+        list_t<std::uint8_t, 3>  comp_from = { 0, 1, 2 };
+        list_t<std::uint8_t, 3>  comp_to   = { 3, 4, 5 };
         Kokkos::parallel_for("RenderFieldsToPhys",
                              mesh.rangeActiveCells(),
                              kernel::FieldsToPhys_kernel<M, 6, 6>(bckp,
@@ -825,7 +607,7 @@ namespace ntt {
       // does this domain intersect the region? if not, render nothing (but
       // still join the collective composite / field-line reduce below).
       const bool   in_region = (lo[0] < hi[0]) and (lo[1] < hi[1]) and
-                               (lo[2] < hi[2]);
+                             (lo[2] < hi[2]);
 
       // global extent (drives the field-line coarse grid, which spans the full
       // field regardless of the crop)
@@ -844,10 +626,10 @@ namespace ntt {
       const real_t march_len = (is_dome and cam.dome_radius > ZERO)
                                  ? cam.dome_radius
                                  : gdiag;
-      const real_t ds = (g_renderer.stepSize() > ZERO)
-                          ? g_renderer.stepSize()
-                          : march_len / static_cast<real_t>(g_renderer.samples());
-      const int max_steps = 2 * g_renderer.samples() + 16;
+      const real_t ds        = (g_renderer.stepSize() > ZERO)
+                                 ? g_renderer.stepSize()
+                                 : march_len / static_cast<real_t>(g_renderer.samples());
+      const int    max_steps = 2 * g_renderer.samples() + 16;
 
       // region box + depth-occluded spine (opaque box wireframe rendered inline
       // in the march so the volume covers its far edges). The visual width is
@@ -856,7 +638,7 @@ namespace ntt {
       real_t       glo[3] = { rlo[0], rlo[1], rlo[2] };
       real_t       ghi[3] = { rhi[0], rhi[1], rhi[2] };
       const real_t px_w   = (cam.half_h * static_cast<real_t>(2)) /
-                            static_cast<real_t>(H);
+                          static_cast<real_t>(H);
       const real_t spine_radius = g_renderer.axes()
                                     ? math::max(static_cast<real_t>(0.55) * ds,
                                                 HALF * g_renderer.spineWidth() * px_w)
@@ -914,12 +696,12 @@ namespace ntt {
         const char fb = static_cast<char>(
           std::toupper(flc.field.empty() ? 'B' : flc.field[0]));
         out::CoarseField cf  = buildCoarseFieldVec<S, M>(local_domain->mesh,
-                                                         local_domain->fields,
-                                                         bckp,
-                                                         fb,
-                                                         gorigin,
-                                                         gnc,
-                                                         gdx);
+                                                        local_domain->fields,
+                                                        bckp,
+                                                        fb,
+                                                        gorigin,
+                                                        gnc,
+                                                        gdx);
         // seed/tube scale: world units per screen pixel (orthographic frame)
         const real_t     wpp = (cam.half_h * TWO) / static_cast<real_t>(H);
         real_t           vlo, vhi;
@@ -983,8 +765,8 @@ namespace ntt {
         out::SubImage  sub;
         out::FragImage frag;
         if (on_screen) {
-          const std::size_t            bnpix = static_cast<std::size_t>(bw) *
-                                               static_cast<std::size_t>(bh);
+          const std::size_t bnpix = static_cast<std::size_t>(bw) *
+                                    static_cast<std::size_t>(bh);
           array_t<real_t* [4]>         image { "render_img", bnpix };
           array_t<real_t*>             depth { "render_depth", bnpix };
           randacc_ndfield_t<M::Dim, 6> Fld { bckp };
@@ -1257,7 +1039,7 @@ namespace ntt {
             theta = fr * dome.theta_max;
           }
           const real_t rho = (dome.theta_max > ZERO) ? (theta / dome.theta_max)
-                                                     : fr;
+                                                           : fr;
           const real_t phi = std::atan2(dy, dx);
           px               = cxp + rho * Rpx * std::cos(phi) - HALF;
           py               = cyp - rho * Rpx * std::sin(phi) - HALF;
@@ -1371,12 +1153,12 @@ namespace ntt {
         // coarse, replicated in-plane field: (Bx,By) for Cartesian, (Br,Bth) for
         // spherical (FieldsToPhys writes the physical components in axis order)
         out::CoarseField2D cf  = buildCoarseField2D<S, M>(local_domain->mesh,
-                                                          local_domain->fields,
-                                                          bckp,
-                                                          fb,
-                                                          gorigin,
-                                                          gnc,
-                                                          gdx);
+                                                         local_domain->fields,
+                                                         bckp,
+                                                         fb,
+                                                         gorigin,
+                                                         gnc,
+                                                         gdx);
         const real_t       wpp = (umax - umin) / static_cast<real_t>(W);
         if constexpr (M::CoordType == Coord::type::Cartesian) {
           std::vector<real_t> psi;
@@ -1458,12 +1240,12 @@ namespace ntt {
 
         out::SubImage sub;
         if (bw > 0 and bh > 0) {
-          sub.x0                             = bx0;
-          sub.y0                             = by0;
-          sub.w                              = bw;
-          sub.h                              = bh;
-          const std::size_t            bnpix = static_cast<std::size_t>(bw) *
-                                               static_cast<std::size_t>(bh);
+          sub.x0                  = bx0;
+          sub.y0                  = by0;
+          sub.w                   = bw;
+          sub.h                   = bh;
+          const std::size_t bnpix = static_cast<std::size_t>(bw) *
+                                    static_cast<std::size_t>(bh);
           array_t<real_t* [4]>         image { "render_img", bnpix };
           randacc_ndfield_t<M::Dim, 6> Fld { bckp };
           Kokkos::parallel_for(

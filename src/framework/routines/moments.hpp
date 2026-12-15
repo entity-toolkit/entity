@@ -115,6 +115,51 @@ namespace ntt {
   }
 
   /**
+   * @brief Sums the single-component moment specified by the functor `MF` over
+   * all particles of the given species (see `kernel::moments::Reduce_kernel`).
+   *
+   * @tparam MF Moment functor type with a single component (must satisfy the
+   * `kernel::moments::MomentFunctor` concept)
+   * @tparam M Metric type
+   * @tparam Args Additional arguments to pass to the functor constructor
+   *
+   * @param mesh Mesh object
+   * @param prtl_species Vector of particle species objects
+   * @param species Vector of species indices to include in the calculation
+   * @param use_weights Whether to multiply the contributions by the particle weights
+   * @param functor_args Additional arguments to pass to the functor constructor
+   * @returns The sum over the local domain (not reduced across MPI ranks)
+   */
+  template <kernel::moments::MomentFunctor MF, MetricClass M, class... Args>
+    requires(MF::N == 1) &&
+            std::constructible_from<MF, const Particles<M::Dim, M::CoordType>&, const Args&...>
+  auto ReduceMoment(const Mesh<M>& mesh,
+                    const std::vector<Particles<M::Dim, M::CoordType>>& prtl_species,
+                    const std::vector<spidx_t>& species,
+                    bool                        use_weights,
+                    const Args&... functor_args) -> real_t {
+    real_t total = ZERO;
+    for (const auto& species_idx : species) {
+      raise::ErrorIf(species_idx == 0 or species_idx > prtl_species.size(),
+                     "Invalid species index",
+                     HERE);
+      const auto& prtls = prtl_species[species_idx - 1];
+      if (prtls.npart() == 0) {
+        continue;
+      }
+      MF     functor { prtls, functor_args... };
+      real_t partial = ZERO;
+      Kokkos::parallel_reduce(
+        "ReduceMoment",
+        prtls.rangeActiveParticles(),
+        kernel::moments::Reduce_kernel<M, MF>(functor, mesh.metric, use_weights),
+        partial);
+      total += partial;
+    }
+    return total;
+  }
+
+  /**
    * @brief Converts the mass flux N^μ deposited by `MassFlux` (at buff_indices[0..3])
    * into the bulk velocity, in place. Call it after the ghost cells have been synchronized.
    *   SR: V^i = N^i / N^0 (3-velocity, tetrad basis); N^0 = rho stays at buff_indices[0]
@@ -181,7 +226,7 @@ namespace ntt {
    * @param opts Deposit options (smoothing, normalization, etc.)
    */
   template <SimEngine::type S, MetricClass M, class Buffer>
-  void DepositMomentByID(FldsID::type                                  id,
+  void DepositMomentByID(FldsID                                        id,
                          const std::vector<std::vector<std::uint8_t>>& comps,
                          const Mesh<M>&                                mesh,
                          const std::vector<Particles<M::Dim, M::CoordType>>& particles,
@@ -208,7 +253,7 @@ namespace ntt {
               mesh.metric,
               moments_hidden::toComponentPairs<NC>(comps));
     };
-    switch (id) {
+    switch (id.val) {
       case FldsID::Rho:
         deposit(std::type_identity<kernel::moments::Rho> {});
         break;

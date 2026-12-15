@@ -36,21 +36,21 @@ namespace ntt {
       l_subdomain_indices().size() != 1,
       "Output for now is only supported for one subdomain per rank",
       HERE);
-    const auto write_fields    = params.template get<bool>(
-                                   "output.fields.enable") and
-                                 g_writer.shouldWrite("fields",
-                                                      finished_step,
-                                                      finished_time);
+    const auto write_fields = params.template get<bool>(
+                                "output.fields.enable") and
+                              g_writer.shouldWrite("fields",
+                                                   finished_step,
+                                                   finished_time);
     const auto write_particles = params.template get<bool>(
                                    "output.particles.enable") and
                                  g_writer.shouldWrite("particles",
                                                       finished_step,
                                                       finished_time);
-    const auto write_spectra   = params.template get<bool>(
-                                   "output.spectra.enable") and
-                                 g_writer.shouldWrite("spectra",
-                                                      finished_step,
-                                                      finished_time);
+    const auto write_spectra = params.template get<bool>(
+                                 "output.spectra.enable") and
+                               g_writer.shouldWrite("spectra",
+                                                    finished_step,
+                                                    finished_time);
     const auto extension = params.template get<std::string>("output.format");
     if (not(write_fields or write_particles or write_spectra) and
         extension != "disabled") {
@@ -62,13 +62,11 @@ namespace ntt {
                    HERE);
     logger::Checkpoint("Writing output", HERE);
     if (write_fields) {
-      WriteFields(params,
-                  local_domain,
-                  current_step,
-                  finished_step,
-                  current_time,
-                  finished_time,
-                  CustomFieldOutput);
+      g_writer.beginWriting(WriteMode::Fields, current_step, current_time);
+      WriteMesh(params, *local_domain);
+      WriteFields(params, *local_domain);
+      WriteCustomFields(*local_domain, finished_step, finished_time, CustomFieldOutput);
+      g_writer.endWriting(WriteMode::Fields);
     } // end shouldWrite("fields", step, time)
 
     if (write_particles) {
@@ -88,7 +86,9 @@ namespace ntt {
     } // end shouldWrite("particles", step, time)
 
     if (write_spectra) {
-      WriteSpectra(params, local_domain, current_step, current_time);
+      g_writer.beginWriting(WriteMode::Spectra, current_step, current_time);
+      WriteSpectra(params, local_domain);
+      g_writer.endWriting(WriteMode::Spectra);
     } // end shouldWrite("spectra", step, time)
 
     return true;
