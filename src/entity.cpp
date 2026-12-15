@@ -1,7 +1,6 @@
 #include "enums.h"
 #include "global.h"
 
-#include "arch/traits.h"
 #include "traits/metric.h"
 #include "traits/pgen.h"
 #include "utils/error.h"
@@ -46,6 +45,9 @@ static constexpr bool should_compile {
   is_compatible<D>(user::PGen<S, M<D>>::dimensions)
 };
 
+template <typename>
+struct always_false : std::false_type {};
+
 template <ntt::SimEngine::type S, template <Dimension> class M, Dimension D>
 void dispatch_engine(ntt::Simulation& sim) {
   if constexpr (S == SimEngine::SRPIC) {
@@ -53,7 +55,7 @@ void dispatch_engine(ntt::Simulation& sim) {
   } else if constexpr (S == SimEngine::GRPIC) {
     sim.run<ntt::EngineSelector<S>::template type, M, D>();
   } else {
-    static_assert(::traits::always_false<std::integral_constant<SimEngine, S>>::value,
+    static_assert(always_false<std::integral_constant<SimEngine, S>>::value,
                   "Unsupported engine");
   }
 }

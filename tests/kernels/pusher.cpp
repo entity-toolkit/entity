@@ -3,10 +3,12 @@
 
 #include "arch/kokkos_aliases.h"
 #include "utils/error.h"
+#include "utils/formatting.h"
 #include "utils/numeric.h"
 
 #include "metrics/minkowski.h"
 
+#include "framework/containers/particles.h"
 #include "kernels/pushers/context.h"
 #include "kernels/pushers/sr.hpp"
 
@@ -18,8 +20,10 @@
 #include <plog/Init.h>
 #include <plog/Log.h>
 
+#include <exception>
 #include <iostream>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 using namespace ntt;
@@ -58,7 +62,9 @@ void testPusher(const std::vector<ncells_t>& res) {
 
   M metric {
     res,
-    { { 0.0, (real_t)(res[0]) }, { 0.0, (real_t)(res[1]) }, { 0.0, (real_t)(res[2]) } },
+    { { 0.0, static_cast<real_t>(res[0]) },
+      { 0.0, static_cast<real_t>(res[1]) },
+      { 0.0, static_cast<real_t>(res[2]) } },
     {}
   };
 
@@ -114,23 +120,23 @@ void testPusher(const std::vector<ncells_t>& res) {
   array_t<real_t*>   weight { "weight", 2 };
   array_t<short*>    tag { "tag", 2 };
 
-  put_value<int>(i1, (int)(x1_0), 0);
-  put_value<int>(i2, (int)(x2_0), 0);
-  put_value<int>(i3, (int)(x3_0), 0);
-  put_value<prtldx_t>(dx1, (prtldx_t)(x1_0 - math::floor(x1_0)), 0);
-  put_value<prtldx_t>(dx2, (prtldx_t)(x2_0 - math::floor(x2_0)), 0);
-  put_value<prtldx_t>(dx3, (prtldx_t)(x3_0 - math::floor(x3_0)), 0);
+  put_value<int>(i1, static_cast<int>(x1_0), 0);
+  put_value<int>(i2, static_cast<int>(x2_0), 0);
+  put_value<int>(i3, static_cast<int>(x3_0), 0);
+  put_value<prtldx_t>(dx1, static_cast<prtldx_t>(x1_0 - math::floor(x1_0)), 0);
+  put_value<prtldx_t>(dx2, static_cast<prtldx_t>(x2_0 - math::floor(x2_0)), 0);
+  put_value<prtldx_t>(dx3, static_cast<prtldx_t>(x3_0 - math::floor(x3_0)), 0);
   put_value<real_t>(ux1, ux1_0, 0);
   put_value<real_t>(ux2, ux2_0, 0);
   put_value<real_t>(ux3, ux3_0, 0);
   put_value<short>(tag, ParticleTag::alive, 0);
 
-  put_value<int>(i1, (int)(x1_0), 1);
-  put_value<int>(i2, (int)(x2_0), 1);
-  put_value<int>(i3, (int)(x3_0), 1);
-  put_value<prtldx_t>(dx1, (prtldx_t)(x1_0 - math::floor(x1_0)), 1);
-  put_value<prtldx_t>(dx2, (prtldx_t)(x2_0 - math::floor(x2_0)), 1);
-  put_value<prtldx_t>(dx3, (prtldx_t)(x3_0 - math::floor(x3_0)), 1);
+  put_value<int>(i1, static_cast<int>(x1_0), 1);
+  put_value<int>(i2, static_cast<int>(x2_0), 1);
+  put_value<int>(i3, static_cast<int>(x3_0), 1);
+  put_value<prtldx_t>(dx1, static_cast<prtldx_t>(x1_0 - math::floor(x1_0)), 1);
+  put_value<prtldx_t>(dx2, static_cast<prtldx_t>(x2_0 - math::floor(x2_0)), 1);
+  put_value<prtldx_t>(dx3, static_cast<prtldx_t>(x3_0 - math::floor(x3_0)), 1);
   put_value<real_t>(ux1, ux1_0, 1);
   put_value<real_t>(ux2, ux2_0, 1);
   put_value<real_t>(ux3, ux3_0, 1);
@@ -252,7 +258,7 @@ void testPusher(const std::vector<ncells_t>& res) {
     check_value(t, gamma1, gamma_0, eps, "Particle #1 Lorentz factor");
     check_value(t, gamma2, gamma_0, eps, "Particle #2 Lorentz factor");
 
-    const real_t arg        = (b_mag * omegaB0 * (time + dt)) / gamma_0;
+    const real_t arg = (b_mag * omegaB0 * (time + dt)) / gamma_0;
     const real_t ux1_expect = (bx1 / b_mag) * u0_dot_b +
                               (-(bx1 / b_mag) * u0_dot_b + ux1_0) * math::cos(arg) +
                               u0_cross_b_x1 * math::sin(arg);

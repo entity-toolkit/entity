@@ -10,16 +10,21 @@
  *   - OUTPUT_ENABLED
  */
 
-#ifndef ENGINES_ENGINE_H
-#define ENGINES_ENGINE_H
+#ifndef ENGINES_ENGINE_HPP
+#define ENGINES_ENGINE_HPP
 
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
 #include "arch/mpi_aliases.h"
 #include "traits/metric.h"
 #include "traits/pgen.h"
 #include "utils/diag.h"
+#include "utils/error.h"
+#include "utils/log.h"
+#include "utils/param_container.h"
+#include "utils/progressbar.h"
 #include "utils/reporter.h"
 #include "utils/timer.h"
 
@@ -40,6 +45,7 @@
 
 #include <Kokkos_Core.hpp>
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -130,6 +136,7 @@ namespace ntt {
       auto parameters = prm::Parameters {};
       parameters.set("dt", static_cast<real_t>(dt));
       parameters.set("time", static_cast<simtime_t>(time));
+      parameters.set("step", static_cast<timestep_t>(step));
       parameters.set("tiled_deposit_team_size",
                      static_cast<std::size_t>(tiled_deposit_team_size));
       return parameters;
@@ -193,7 +200,7 @@ namespace ntt {
       [&](auto& metadomain, auto& params) {
         report += reporter::Backend();
 
-        report               += ReportSimulationConfig(params,
+        report += ReportSimulationConfig(params,
                                          S,
                                          Metric(M::MetricType),
                                          dt,
@@ -201,12 +208,12 @@ namespace ntt {
                                          max_steps,
                                          metadomain.ndomains_per_dim(),
                                          metadomain.ndomains());
-        const auto pgen_name  = std::string(PGEN);
+        const auto pgen_name = std::string(PGEN);
         report += ReportPgenConfig<decltype(m_pgen), M::Dim, Domain<S, M>>(
           m_pgen,
           pgen_name);
         if (metadomain.species_params().size() > 0) {
-          report += "\n";
+          report += '\n';
           reporter::AddCategory(report, 4, "Particles");
         }
         for (const auto& species : metadomain.species_params()) {
@@ -218,8 +225,8 @@ namespace ntt {
       m_params);
     info::Print(report, colored_stdout);
 
-    report = "\n";
-    CallOnce([&]() {
+    report = '\n';
+    CallOnce([&] {
       reporter::AddCategory(report, 4, "Domains");
       report.pop_back();
     });
@@ -234,7 +241,8 @@ namespace ntt {
         const auto& domain = m_metadomain.subdomain(idx);
         report             = domain.Report();
         if (idx == m_metadomain.ndomains() - 1) {
-          report += "\n\n";
+          report += '\n';
+          report += '\n';
         }
         info::Print(report, colored_stdout, true, false);
       }
@@ -254,10 +262,11 @@ namespace ntt {
        "ParticlePusher", "FieldBoundaries",
        "ParticleBoundaries", "Communications",
        "Injector", "Custom",
+       "TwoBodyInteractions", "ParticleSort",
        "LoadBalance", "ParticleSort",
        "Output", "Render",
        "Checkpoint" },
-      []() {
+      [] {
         Kokkos::fence();
        },
       m_params.get<bool>("diagnostics.blocking_timers")
@@ -412,4 +421,4 @@ namespace ntt {
 
 } // namespace ntt
 
-#endif // ENGINES_ENGINE_H
+#endif // ENGINES_ENGINE_HPP

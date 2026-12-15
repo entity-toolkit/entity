@@ -127,7 +127,7 @@ namespace ntt {
     set("grid.boundaries.particles", prtl_bc);
 
     /* [particles] ---------------------------------------------------------- */
-    const auto species_tab               = toml::find_or<toml::array>(toml_data,
+    const auto species_tab = toml::find_or<toml::array>(toml_data,
                                                         "particles",
                                                         "species",
                                                         toml::array {});
@@ -184,7 +184,7 @@ namespace ntt {
     auto walltime_str = toml::find_or(toml_data,
                                       "checkpoint",
                                       "walltime",
-                                      defaults::checkpoint::walltime);
+                                      std::string(defaults::checkpoint::walltime));
     if (walltime_str.empty()) {
       walltime_str = defaults::checkpoint::walltime;
     }
@@ -194,7 +194,7 @@ namespace ntt {
       toml_data,
       "checkpoint",
       "write_path",
-      fmt::format(defaults::checkpoint::write_path.c_str(),
+      fmt::format(std::string(defaults::checkpoint::write_path).c_str(),
                   get<std::string>("simulation.name").c_str()));
     set("checkpoint.write_path", checkpoint_write_path);
     set("checkpoint.read_path",
@@ -207,15 +207,15 @@ namespace ntt {
                            "aggregators_per_node",
                            defaults::adios2::aggregators_per_node));
     set("adios2.max_shm_size",
-        toml::find_or<size_t>(toml_data,
-                              "adios2",
-                              "max_shm_size",
-                              defaults::adios2::max_shm_size));
+        toml::find_or<std::size_t>(toml_data,
+                                   "adios2",
+                                   "max_shm_size",
+                                   defaults::adios2::max_shm_size));
     set("adios2.buffer_chunk_size",
-        toml::find_or<size_t>(toml_data,
-                              "adios2",
-                              "buffer_chunk_size",
-                              defaults::adios2::buffer_chunk_size));
+        toml::find_or<std::size_t>(toml_data,
+                                   "adios2",
+                                   "buffer_chunk_size",
+                                   defaults::adios2::buffer_chunk_size));
 
     /* [diagnostics] -------------------------------------------------------- */
     set("diagnostics.interval",
@@ -225,7 +225,10 @@ namespace ntt {
     set("diagnostics.colored_stdout",
         toml::find_or(toml_data, "diagnostics", "colored_stdout", false));
     set("diagnostics.log_level",
-        toml::find_or(toml_data, "diagnostics", "log_level", defaults::diag::log_level));
+        toml::find_or(toml_data,
+                      "diagnostics",
+                      "log_level",
+                      std::string(defaults::diag::log_level)));
 
     /* inferred variables --------------------------------------------------- */
     params::Boundaries boundaries_params {
@@ -271,13 +274,13 @@ namespace ntt {
                                     static_cast<unsigned int>(N_GHOSTS)));
     {
       // dimensions: list of 1/2/3 mapped to a bitmask
-      const auto   dim_ints = toml::find_or<std::vector<int>>(toml_data,
+      const auto dim_ints = toml::find_or<std::vector<int>>(toml_data,
                                                             "simulation",
                                                             "domain",
                                                             "load_balance",
                                                             "dimensions",
                                                             std::vector<int> { 1 });
-      unsigned int mask     = 0u;
+      unsigned int mask = 0u;
       for (const auto& d : dim_ints) {
         if (d == 1 or d == 2 or d == 3) {
           mask |= 1u << (d - 1);
@@ -313,13 +316,13 @@ namespace ntt {
     const auto setup = toml::find_or(toml_data, "setup", toml::table {});
     for (const auto& [key, val] : setup) {
       if (val.is_boolean()) {
-        set("setup." + key, (bool)(val.as_boolean()));
+        set("setup." + key, static_cast<bool>(val.as_boolean()));
       } else if (val.is_integer()) {
-        set("setup." + key, (int)(val.as_integer()));
+        set("setup." + key, static_cast<int>(val.as_integer()));
       } else if (val.is_floating()) {
-        set("setup." + key, (real_t)(val.as_floating()));
+        set("setup." + key, static_cast<real_t>(val.as_floating()));
       } else if (val.is_string()) {
-        set("setup." + key, (std::string)(val.as_string()));
+        set("setup." + key, static_cast<std::string>(val.as_string()));
       } else if (val.is_array()) {
         const auto val_arr = val.as_array();
         if (val_arr.empty()) {
@@ -418,7 +421,7 @@ namespace ntt {
   }
 
   void SimulationParams::saveTOML(const std::string& path, simtime_t time) const {
-    CallOnce([&]() {
+    CallOnce([&] {
       std::ofstream metadata;
       metadata.open(path);
       metadata << fmt::format("[metadata]\n  time = %f\n\n", time) << data()

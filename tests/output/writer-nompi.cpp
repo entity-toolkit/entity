@@ -1,6 +1,9 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
+#include "utils/comparators.h"
+#include "utils/error.h"
 #include "utils/formatting.h"
 
 #include "output/writer.h"
@@ -9,9 +12,12 @@
 #include <adios2.h>
 #include <adios2/cxx/KokkosView.h>
 
+#include <cstddef>
+#include <exception>
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace ntt;
@@ -130,8 +136,8 @@ auto main(int argc, char* argv[]) -> int {
                      &time_read,
                      adios2::Mode::Sync);
           raise::ErrorIf(step_read != time, "Step is not correct", HERE);
-          raise::ErrorIf((float)time_read !=
-                           123 + ((float)(time) / 10.0f - 1.0f) * 0.4f,
+          raise::ErrorIf(static_cast<float>(time_read) !=
+                           123 + (static_cast<float>(time) / 10.0f - 1.0f) * 0.4f,
                          "Time is not correct",
                          HERE);
 

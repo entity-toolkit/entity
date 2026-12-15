@@ -6,6 +6,7 @@
 
 #include "arch/kokkos_aliases.h"
 #include "traits/pgen.h"
+#include "utils/numeric.h"
 
 #include "archetypes/energy_dist.h"
 #include "archetypes/moving_window.h"

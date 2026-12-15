@@ -1,9 +1,12 @@
 #include "enums.h"
 
+#include "global.h"
+
 #include "utils/error.h"
 
 #include <string>
 #include <type_traits>
+#include <vector>
 
 using enum_str_t = const std::vector<std::string>;
 

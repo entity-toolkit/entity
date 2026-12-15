@@ -21,9 +21,9 @@ namespace ntt {
 
     {
       // update metadomain g_mesh
-      auto       new_extent  = g_mesh.extent();
-      const auto delta_shift = static_cast<real_t>(n_cells) *
-                               g_mesh.metric.get_dx();
+      auto       new_extent                     = g_mesh.extent();
+      const auto delta_shift                    = static_cast<real_t>(n_cells) *
+                                                  g_mesh.metric.get_dx();
       new_extent[static_cast<int>(dir)].first  += delta_shift;
       new_extent[static_cast<int>(dir)].second += delta_shift;
 
@@ -32,10 +32,10 @@ namespace ntt {
 
     // update individual subdomain meshes
     for (auto& subdomain : g_subdomains) {
-      auto       new_extent  = subdomain.mesh.extent();
-      const auto delta_shift = static_cast<real_t>(n_cells) *
-                               subdomain.mesh.metric.get_dx();
-      new_extent[static_cast<int>(dir)].first  += delta_shift;
+      auto       new_extent                    = subdomain.mesh.extent();
+      const auto delta_shift                   = static_cast<real_t>(n_cells) *
+                                                 subdomain.mesh.metric.get_dx();
+      new_extent[static_cast<int>(dir)].first += delta_shift;
       new_extent[static_cast<int>(dir)].second += delta_shift;
 
       subdomain.mesh.set_extent(new_extent);

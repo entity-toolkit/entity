@@ -62,9 +62,9 @@ namespace kernel::sr {
    */
   template <SRMetricClass M, class P = PusherPolicy<M>>
   struct Pusher_kernel {
-    using E                   = typename P::EmissionPolicy;
-    using PUPD                = typename P::CustomParticleUpdatePolicy;
-    using F                   = typename P::ExternalFieldsPolicy;
+    using E                   = P::EmissionPolicy;
+    using PUPD                = P::CustomParticleUpdatePolicy;
+    using F                   = P::ExternalFieldsPolicy;
     static constexpr auto Atm = P::ApplyAtmosphere;
 
     static constexpr auto D         = M::Dim;
@@ -419,11 +419,11 @@ namespace kernel::sr {
       auto COEFF2 { ONE + NORM_SQR(u1[0], u1[1], u1[2]) -
                     NORM_SQR(b0[0], b0[1], b0[2]) };
 
-      COEFF = ONE /
-              math::sqrt(
-                INV_2 * (COEFF2 + math::sqrt(SQR(COEFF2) +
-                                             FOUR * (SQR(b0[0]) + SQR(b0[1]) +
-                                                     SQR(b0[2]) + SQR(COEFF)))));
+      COEFF  = ONE /
+               math::sqrt(
+                 INV_2 * (COEFF2 + math::sqrt(SQR(COEFF2) +
+                                              FOUR * (SQR(b0[0]) + SQR(b0[1]) +
+                                                      SQR(b0[2]) + SQR(COEFF)))));
       COEFF2 = ONE / (ONE + SQR(b0[0] * COEFF) + SQR(b0[1] * COEFF) +
                       SQR(b0[2] * COEFF));
 
@@ -549,8 +549,8 @@ namespace kernel::sr {
                                 xp,
                                 particles.ux1(p)) *
                               dt_inv_energy;
-          particles.i1(p) += static_cast<int>(particles.dx1(p) >= ONE) -
-                             static_cast<int>(particles.dx1(p) < ZERO);
+          particles.i1(p)  += static_cast<int>(particles.dx1(p) >= ONE) -
+                              static_cast<int>(particles.dx1(p) < ZERO);
           particles.dx1(p) -= (particles.dx1(p) >= ONE);
           particles.dx1(p) += (particles.dx1(p) < ZERO);
         }
@@ -561,8 +561,8 @@ namespace kernel::sr {
                                 xp,
                                 particles.ux2(p)) *
                               dt_inv_energy;
-          particles.i2(p) += static_cast<int>(particles.dx2(p) >= ONE) -
-                             static_cast<int>(particles.dx2(p) < ZERO);
+          particles.i2(p)  += static_cast<int>(particles.dx2(p) >= ONE) -
+                              static_cast<int>(particles.dx2(p) < ZERO);
           particles.dx2(p) -= (particles.dx2(p) >= ONE);
           particles.dx2(p) += (particles.dx2(p) < ZERO);
         }
@@ -573,8 +573,8 @@ namespace kernel::sr {
                                 xp,
                                 particles.ux3(p)) *
                               dt_inv_energy;
-          particles.i3(p) += static_cast<int>(particles.dx3(p) >= ONE) -
-                             static_cast<int>(particles.dx3(p) < ZERO);
+          particles.i3(p)  += static_cast<int>(particles.dx3(p) >= ONE) -
+                              static_cast<int>(particles.dx3(p) < ZERO);
           particles.dx3(p) -= (particles.dx3(p) >= ONE);
           particles.dx3(p) += (particles.dx3(p) < ZERO);
         }
@@ -588,8 +588,8 @@ namespace kernel::sr {
                                SQR(particles.ux3(p)))
         };
         vec_t<Dim::_3D>     vp_Cart { particles.ux1(p) * inv_energy,
-                                  particles.ux2(p) * inv_energy,
-                                  particles.ux3(p) * inv_energy };
+                                      particles.ux2(p) * inv_energy,
+                                      particles.ux3(p) * inv_energy };
         // get cartesian position
         coord_t<M::PrtlDim> xp_Cart { ZERO };
         metric.template convert_xyz<Crd::Cd, Crd::XYZ>(xp, xp_Cart);
@@ -1382,8 +1382,8 @@ namespace kernel::sr {
                                 const vec_t<Dim::_3D>& e0,
                                 const vec_t<Dim::_3D>& b0) const {
       real_t gamma_prime_sqr  = ONE / math::sqrt(ONE + NORM_SQR(u_prime[0],
-                                                               u_prime[1],
-                                                               u_prime[2]));
+                                                                u_prime[1],
+                                                                u_prime[2]));
       u_prime[0]             *= gamma_prime_sqr;
       u_prime[1]             *= gamma_prime_sqr;
       u_prime[2]             *= gamma_prime_sqr;
@@ -1501,8 +1501,8 @@ namespace kernel::sr {
 
     Inline void inverseComptonDrag(prtlidx_t p, vec_t<Dim::_3D>& u_prime) const {
       real_t gamma_prime_sqr  = ONE / math::sqrt(ONE + NORM_SQR(u_prime[0],
-                                                               u_prime[1],
-                                                               u_prime[2]));
+                                                                u_prime[1],
+                                                                u_prime[2]));
       u_prime[0]             *= gamma_prime_sqr;
       u_prime[1]             *= gamma_prime_sqr;
       u_prime[2]             *= gamma_prime_sqr;
@@ -1540,8 +1540,8 @@ namespace kernel::sr {
       if (emission_response.first) {
         vec_t<Dim::_3D> direction { ZERO };
         const auto      delta_u_Ph_mag = NORM(delta_u_Ph[0],
-                                         delta_u_Ph[1],
-                                         delta_u_Ph[2]);
+                                              delta_u_Ph[1],
+                                              delta_u_Ph[2]);
         direction[0]                   = -delta_u_Ph[0] / delta_u_Ph_mag;
         direction[1]                   = -delta_u_Ph[1] / delta_u_Ph_mag;
         direction[2]                   = -delta_u_Ph[2] / delta_u_Ph_mag;

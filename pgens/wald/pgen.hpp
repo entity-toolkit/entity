@@ -12,10 +12,12 @@
 #include "utils/numeric.h"
 
 #include "framework/domain/metadomain.h"
+#include "framework/parameters/parameters.h"
 
+#include <cstdint>
 #include <string>
 
-enum class InitFieldGeometry : uint8_t {
+enum class InitFieldGeometry : std::uint8_t {
   Wald,
   Vertical,
 };

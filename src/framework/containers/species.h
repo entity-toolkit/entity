@@ -12,7 +12,9 @@
 #define FRAMEWORK_CONTAINERS_SPECIES_H
 
 #include "enums.h"
+#include "global.h"
 
+#include "utils/error.h"
 #include "utils/formatting.h"
 #include "utils/reporter.h"
 

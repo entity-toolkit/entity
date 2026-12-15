@@ -6,8 +6,6 @@
  * as well as pointers to neighboring domains.
  * @implements
  *   - ntt::Domain<>
- * @cpp:
- *   - domain.cpp
  * @namespaces:
  *   - ntt::
  * @macros:
@@ -47,7 +45,9 @@
 #include "global.h"
 
 #include "arch/directions.h"
+#include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
+#include "utils/error.h"
 #include "utils/formatting.h"
 #include "utils/numeric.h"
 #include "utils/reporter.h"
@@ -57,9 +57,13 @@
 #include "framework/containers/species.h"
 #include "framework/domain/mesh.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <iomanip>
+#include <ios>
 #include <map>
 #include <optional>
+#include <ostream>
 #include <string>
 #include <vector>
 
@@ -253,19 +257,19 @@ namespace ntt {
 #if defined(MPI_ENABLED)
     os << " [MPI rank: " << domain.mpi_rank() << "]";
 #endif
-    os << ":\n";
+    os << ':' << '\n';
     os << std::setw(19) << std::left << "  engine: " << SimEngine(S).to_string()
-       << "\n";
+       << '\n';
     os << std::setw(19) << std::left << "  global offset: ";
     for (auto& off_nd : domain.offset_ndomains()) {
       os << std::setw(15) << std::left << off_nd;
     }
-    os << "\n";
+    os << '\n';
     os << std::setw(19) << std::left << "  cells offset: ";
     for (auto& off_nc : domain.offset_ncells()) {
       os << std::setw(15) << std::left << off_nc;
     }
-    os << "\n";
+    os << '\n';
     os << std::setw(19) << std::left << "  physical extent: ";
     for (auto dim { 0u }; dim < M::Dim; ++dim) {
       os << std::setw(15) << std::left
@@ -276,17 +280,17 @@ namespace ntt {
     os << "\n  neighbors:\n";
     for (auto& direction : dir::Directions<M::Dim>::all) {
       auto neighbor_idx = domain.neighbor_idx_in(direction);
-      os << "   " << direction << " -> #" << neighbor_idx << "\n";
+      os << "   " << direction << " -> #" << neighbor_idx << '\n';
     }
     os << "  field boundaries:\n";
     for (auto& direction : dir::Directions<M::Dim>::orth) {
       os << "   " << direction;
-      os << " -> " << domain.mesh.flds_bc_in(direction).to_string() << "\n";
+      os << " -> " << domain.mesh.flds_bc_in(direction).to_string() << '\n';
     }
     os << "  particle boundaries:\n";
     for (auto& direction : dir::Directions<M::Dim>::orth) {
       os << "   " << direction;
-      os << " -> " << domain.mesh.prtl_bc_in(direction).to_string() << "\n";
+      os << " -> " << domain.mesh.prtl_bc_in(direction).to_string() << '\n';
     }
     return os;
   }

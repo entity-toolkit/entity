@@ -12,6 +12,7 @@
  * The behavior of this function is determined with the
  * PrepareOutput:: flags, which can be chained together to
  * perform multiple operations.
+ *
  * @example
  * PrepareOutput::InterpToCellCenterFromEdges | PrepareOutput::ConvertToHat
  * will both interpolate the fields to the cell center and convert them
@@ -28,6 +29,8 @@
 #include "utils/error.h"
 #include "utils/numeric.h"
 
+#include <cstdint>
+
 namespace kernel {
   using namespace ntt;
 
@@ -41,14 +44,14 @@ namespace kernel {
     const PrepareOutputFlags flags;
     const M                  metric;
 
-    const uint8_t cf1, cf2, cf3;
-    const uint8_t ct1, ct2, ct3;
+    const std::uint8_t cf1, cf2, cf3;
+    const std::uint8_t ct1, ct2, ct3;
 
   public:
     FieldsToPhys_kernel(const ndfield_t<D, N1>&   from,
                         ndfield_t<D, N2>&         to,
-                        list_t<uint8_t, 3>        comps_from,
-                        list_t<uint8_t, 3>        comps_to,
+                        list_t<std::uint8_t, 3>   comps_from,
+                        list_t<std::uint8_t, 3>   comps_to,
                         const PrepareOutputFlags& flags,
                         const M&                  metric)
       : Ffrom { from }
@@ -126,9 +129,9 @@ namespace kernel {
         vec_t<Dim::_3D> f_int { ZERO }, f_fin { ZERO };
         auto            cell_center = false;
         if (flags & PrepareOutput::InterpToCellCenterFromEdges) {
-          f_int[0]    = INV_2 * (Ffrom(i1, i2, cf1) + Ffrom(i1, i2 + 1, cf1));
-          f_int[1]    = INV_2 * (Ffrom(i1, i2, cf2) + Ffrom(i1 + 1, i2, cf2));
-          f_int[2]    = INV_4 * (Ffrom(i1, i2, cf3) + Ffrom(i1 + 1, i2, cf3) +
+          f_int[0] = INV_2 * (Ffrom(i1, i2, cf1) + Ffrom(i1, i2 + 1, cf1));
+          f_int[1] = INV_2 * (Ffrom(i1, i2, cf2) + Ffrom(i1 + 1, i2, cf2));
+          f_int[2] = INV_4 * (Ffrom(i1, i2, cf3) + Ffrom(i1 + 1, i2, cf3) +
                               Ffrom(i1, i2 + 1, cf3) + Ffrom(i1 + 1, i2 + 1, cf3));
           cell_center = true;
         } else if (flags & PrepareOutput::InterpToCellCenterFromFaces) {

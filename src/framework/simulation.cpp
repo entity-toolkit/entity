@@ -32,10 +32,11 @@ namespace ntt {
 
     const auto raw_params = toml::parse(inputfname);
     const auto sim_name = toml::find<std::string>(raw_params, "simulation", "name");
-    const auto log_level = toml::find_or<std::string>(raw_params,
-                                                      "diagnostics",
-                                                      "log_level",
-                                                      defaults::diag::log_level);
+    const auto log_level = toml::find_or<std::string>(
+      raw_params,
+      "diagnostics",
+      "log_level",
+      std::string(defaults::diag::log_level));
     logger::initPlog<files::LogFile, files::InfoFile, files::ErrFile>(sim_name,
                                                                       sim_name,
                                                                       log_level);
@@ -61,7 +62,8 @@ namespace ntt {
         raw_params,
         "checkpoint",
         "write_path",
-        fmt::format(defaults::checkpoint::write_path.c_str(), sim_name.c_str()));
+        fmt::format(std::string(defaults::checkpoint::write_path).c_str(),
+                    sim_name.c_str()));
       const path_t checkpoint_read_path = toml::find_or<std::string>(
         raw_params,
         "checkpoint",

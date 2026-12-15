@@ -3,6 +3,7 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
 #include "traits/archetypes.h"
 #include "utils/numeric.h"
 
@@ -12,7 +13,13 @@
 
 #include <Kokkos_Core.hpp>
 
+#include <cstdint>
+#include <exception>
 #include <iostream>
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <utility>
 
 using namespace ntt;
 
@@ -88,7 +95,7 @@ struct CustomPgen {
 
   void CustomFieldOutput(const std::string&,
                          ndfield_t<M::Dim, 6>&,
-                         uint32_t,
+                         std::uint32_t,
                          timestep_t,
                          simtime_t,
                          const Domain<S, M>&) {}

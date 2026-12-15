@@ -5,9 +5,11 @@
 
 #include "arch/kokkos_aliases.h"
 #include "utils/error.h"
+#include "utils/numeric.h"
 
 #include "metrics/minkowski.h"
 
+#include <exception>
 #include <iostream>
 #include <limits>
 #include <string>
@@ -205,46 +207,46 @@ void testReducedStats(const std::vector<ncells_t>& res,
 
   check("Ex_Sq",
         compute_field_stat<S, M, StatsID::E2, 1>(metric, EM, J, cell_range),
-        (real_t)(1),
+        static_cast<real_t>(1),
         tol);
   check("Ey_Sq",
         compute_field_stat<S, M, StatsID::E2, 2>(metric, EM, J, cell_range),
-        (real_t)(4),
+        static_cast<real_t>(4),
         tol);
   check("Ez_Sq",
         compute_field_stat<S, M, StatsID::E2, 3>(metric, EM, J, cell_range),
-        (real_t)(9),
+        static_cast<real_t>(9),
         tol);
 
   check("Bx_Sq",
         compute_field_stat<S, M, StatsID::B2, 1>(metric, EM, J, cell_range),
-        (real_t)(1),
+        static_cast<real_t>(1),
         tol);
   check("By_Sq",
         compute_field_stat<S, M, StatsID::B2, 2>(metric, EM, J, cell_range),
-        (real_t)(4),
+        static_cast<real_t>(4),
         tol);
   check("Bz_Sq",
         compute_field_stat<S, M, StatsID::B2, 3>(metric, EM, J, cell_range),
-        (real_t)(9),
+        static_cast<real_t>(9),
         tol);
 
   check("ExB_x",
         compute_field_stat<S, M, StatsID::ExB, 1>(metric, EM, J, cell_range),
-        (real_t)(12),
+        static_cast<real_t>(12),
         tol);
   check("ExB_y",
         compute_field_stat<S, M, StatsID::ExB, 2>(metric, EM, J, cell_range),
-        (real_t)(-6),
+        static_cast<real_t>(-6),
         tol);
   check("ExB_z",
         compute_field_stat<S, M, StatsID::ExB, 3>(metric, EM, J, cell_range),
-        (real_t)(0),
+        static_cast<real_t>(0),
         tol);
 
   check("JdotE",
         compute_field_stat<S, M, StatsID::JdotE>(metric, EM, J, cell_range),
-        (real_t)(11),
+        static_cast<real_t>(11),
         tol);
 }
 

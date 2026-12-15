@@ -17,8 +17,8 @@ auto main() -> int {
 
     short i0 = 0;
     for (const auto& dir : dir1D::all) {
-      auto iold  = i0;
-      i0        += dir[0];
+      auto iold = i0;
+      i0        = static_cast<short>(i0 + dir[0]);
       raise::ErrorIf(i0 == iold, "Wrong ::all in 1D", HERE);
     }
     raise::ErrorIf(i0 != 0, "Wrong ::all in 1D", HERE);
@@ -46,8 +46,8 @@ auto main() -> int {
     short i0 = 0, j0 = 0;
     for (const auto& dir : dir2D::all) {
       auto iold = i0, jold = j0;
-      i0 += dir[0];
-      j0 += dir[1];
+      i0 = static_cast<short>(i0 + dir[0]);
+      j0 = static_cast<short>(j0 + dir[1]);
       raise::ErrorIf((i0 == iold) && (j0 == jold), "Wrong ::all in 2D", HERE);
     }
     raise::ErrorIf((i0 != 0) || (j0 != 0), "Wrong ::all in 2D", HERE);
@@ -75,9 +75,9 @@ auto main() -> int {
     short i0 = 0, j0 = 0, k0 = 0;
     for (const auto& dir : dir3D::all) {
       auto iold = i0, jold = j0, kold = k0;
-      i0 += dir[0];
-      j0 += dir[1];
-      k0 += dir[2];
+      i0 = static_cast<short>(i0 + dir[0]);
+      j0 = static_cast<short>(j0 + dir[1]);
+      k0 = static_cast<short>(k0 + dir[2]);
       raise::ErrorIf((i0 == iold) && (j0 == jold) && (k0 == kold),
                      "Wrong ::all in 3D",
                      HERE);

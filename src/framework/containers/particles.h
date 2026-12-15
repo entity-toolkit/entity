@@ -40,7 +40,10 @@
   #include <adios2.h>
 #endif
 
+#include <cstddef>
+#include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ntt {
@@ -86,9 +89,9 @@ namespace ntt {
     bool    m_is_sorted { false };
 
 #if !defined(MPI_ENABLED)
-    const uint8_t m_ntags { 2u };
+    const std::uint8_t m_ntags { 2u };
 #else // MPI_ENABLED
-    const uint8_t m_ntags { (uint8_t)(2 + math::pow(3, (int)D) - 1) };
+    const std::uint8_t m_ntags { (std::uint8_t)(2 + math::pow(3, (int)D) - 1) };
 #endif
 
     // tiled_deposit: tile metadata produced by SortSpatially
@@ -116,14 +119,14 @@ namespace ntt {
     // double-buffer dispatch keeps using fresh transients (it may hand back
     // a different buffer). The per-type gather scratch is reused on every
     // vendor backend.
-    array_t<ncells_t*> m_sort_keys {};
-    prtl_perm_t        m_sort_perm {};
-    array_t<int*>      m_sort_scratch_int {};
-    array_t<prtldx_t*> m_sort_scratch_prtldx {};
-    array_t<real_t*>   m_sort_scratch_real {};
-    array_t<short*>    m_sort_scratch_tag {};
-    array_t<real_t**>  m_sort_scratch_pld_r {};
-    array_t<npart_t**> m_sort_scratch_pld_i {};
+    array_t<ncells_t*> m_sort_keys;
+    prtl_perm_t        m_sort_perm;
+    array_t<int*>      m_sort_scratch_int;
+    array_t<prtldx_t*> m_sort_scratch_prtldx;
+    array_t<real_t*>   m_sort_scratch_real;
+    array_t<short*>    m_sort_scratch_tag;
+    array_t<real_t**>  m_sort_scratch_pld_r;
+    array_t<npart_t**> m_sort_scratch_pld_i;
 #endif
 
   public:
@@ -230,7 +233,7 @@ namespace ntt {
      * @brief Get the number of distinct tags possible
      */
     [[nodiscard]]
-    auto ntags() const -> uint8_t {
+    auto ntags() const -> std::uint8_t {
       return m_ntags;
     }
 

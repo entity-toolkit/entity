@@ -19,12 +19,14 @@
 #ifndef GLOBAL_UTILS_ERROR_H
 #define GLOBAL_UTILS_ERROR_H
 
+#include "global.h"
+
 #include "arch/kokkos_aliases.h"
 
 #include <Kokkos_Core.hpp>
 #include <plog/Log.h>
 
-#include <cstdio>
+#include <stdexcept>
 #include <string>
 
 #if defined(MPI_ENABLED)

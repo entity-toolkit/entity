@@ -12,25 +12,23 @@
 #define FRAMEWORK_PARAMETERS_PARTICLES_H
 
 #include "enums.h"
+#include "global.h"
+
+#include "utils/param_container.h"
 
 #include "framework/containers/species.h"
-#include "framework/parameters/parameters.h"
 
 #include <toml11/toml.hpp>
 
-namespace ntt {
+namespace ntt::params {
 
-  namespace params {
+  auto GetParticleSpecies(prm::Parameters*,
+                          const SimEngine&,
+                          spidx_t,
+                          const toml::value&,
+                          timestep_t,
+                          timestep_t) -> ParticleSpecies;
 
-    auto GetParticleSpecies(SimulationParams*,
-                            const SimEngine&,
-                            spidx_t,
-                            const toml::value&,
-                            timestep_t,
-                            timestep_t) -> ParticleSpecies;
+} // namespace ntt::params
 
-  } // namespace params
-
-} // namespace ntt
-
-#endif
+#endif // FRAMEWORK_PARAMETERS_PARTICLES_H

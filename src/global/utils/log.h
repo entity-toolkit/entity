@@ -15,8 +15,8 @@
  *   - DEBUG
  */
 
-#ifndef GLOBAL_LOG_H
-#define GLOBAL_LOG_H
+#ifndef GLOBAL_UTILS_LOG_H
+#define GLOBAL_UTILS_LOG_H
 
 #include "global.h"
 
@@ -25,6 +25,7 @@
 
 #include <Kokkos_Core.hpp>
 #include <plog/Log.h>
+#include <plog/Severity.h>
 
 #include <iostream>
 #include <string>
@@ -160,4 +161,4 @@ namespace info {
 
 } // namespace info
 
-#endif // GLOBAL_LOG_H
+#endif // GLOBAL_UTILS_LOG_H

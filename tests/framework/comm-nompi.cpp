@@ -2,11 +2,15 @@
 
 #include "arch/directions.h"
 #include "arch/kokkos_aliases.h"
+#include "utils/error.h"
 #include "utils/numeric.h"
 
 #include "framework/domain/comm/fields_nompi.hpp"
 
+#include <cstdlib>
+#include <exception>
 #include <iostream>
+#include <vector>
 
 auto main(int argc, char* argv[]) -> int {
   using namespace ntt;

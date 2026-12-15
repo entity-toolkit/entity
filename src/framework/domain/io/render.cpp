@@ -25,17 +25,20 @@
 #include "traits/metric.h"
 #include "utils/error.h"
 #include "utils/log.h"
+#include "utils/numeric.h"
+#include "utils/param_container.h"
 
+#include "framework/containers/fields.h"
 #include "framework/containers/particles.h"
 #include "framework/domain/domain.h"
 #include "framework/domain/mesh.h"
 #include "framework/domain/metadomain.h"
-#include "framework/parameters/parameters.h"
 #include "framework/specialization_registry.h"
 #include "kernels/fields_to_phys.hpp"
 #include "kernels/particle_moments.hpp"
 #include "output/render/composite.h"
 #include "output/render/fieldlines.h"
+#include "output/render/renderer.h"
 
 #include "output/render/raymarch.hpp"
 #include "output/render/reduce.hpp"
@@ -54,6 +57,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -65,13 +69,13 @@ namespace ntt {
     // Mirror of Metadomain::Write's ComputeMoments, kept with internal linkage
     // so it does not collide with the (identically-named) one in metadomain_io.
     template <SimEngine::type S, MetricClass M, FldsID::type F>
-    void renderMoment(const SimulationParams& params,
-                      const Mesh<M>&          mesh,
+    void renderMoment(const prm::Parameters& params,
+                      const Mesh<M>&         mesh,
                       const std::vector<Particles<M::Dim, M::CoordType>>& prtl_species,
-                      const std::vector<spidx_t>& species,
-                      const std::vector<uint8_t>& components,
-                      ndfield_t<M::Dim, 6>&       buffer,
-                      idx_t                       buff_idx) {
+                      const std::vector<spidx_t>&      species,
+                      const std::vector<std::uint8_t>& components,
+                      ndfield_t<M::Dim, 6>&            buffer,
+                      idx_t                            buff_idx) {
       std::vector<spidx_t> specs = species;
       if (specs.empty()) {
         // default: accumulate over all massive species
@@ -145,7 +149,7 @@ namespace ntt {
                              const real_t gdx[3]) -> out::CoarseField {
       const auto         metric   = mesh.metric;
       // raw vector components -> bckp(0,1,2)
-      uint8_t            src_base = em::bx1;
+      std::uint8_t       src_base = em::bx1;
       PrepareOutputFlags interp   = PrepareOutput::InterpToCellCenterFromFaces;
       bool               is_current = false;
       if (fbase == 'E') {
@@ -166,11 +170,11 @@ namespace ntt {
                                   cell_range_t(src_base, src_base + 3));
       }
       // interpolate to cell centers + convert to physical basis -> bckp(3,4,5)
-      const PrepareOutputFlags prepare   = (S == SimEngine::SRPIC)
-                                             ? PrepareOutput::ConvertToHat
-                                             : PrepareOutput::ConvertToPhysCntrv;
-      list_t<uint8_t, 3>       comp_from = { 0, 1, 2 };
-      list_t<uint8_t, 3>       comp_to   = { 3, 4, 5 };
+      const PrepareOutputFlags prepare = (S == SimEngine::SRPIC)
+                                           ? PrepareOutput::ConvertToHat
+                                           : PrepareOutput::ConvertToPhysCntrv;
+      list_t<std::uint8_t, 3>  comp_from = { 0, 1, 2 };
+      list_t<std::uint8_t, 3>  comp_to   = { 3, 4, 5 };
       Kokkos::parallel_for("RenderFLFieldsToPhys",
                            mesh.rangeActiveCells(),
                            kernel::FieldsToPhys_kernel<M, 6, 6>(bckp,
@@ -185,9 +189,9 @@ namespace ntt {
       auto bckp_h = Kokkos::create_mirror_view(bckp);
       Kokkos::deep_copy(bckp_h, bckp);
 
-      const std::size_t ncell = static_cast<std::size_t>(gnc[0]) *
-                                static_cast<std::size_t>(gnc[1]) *
-                                static_cast<std::size_t>(gnc[2]);
+      const std::size_t   ncell = static_cast<std::size_t>(gnc[0]) *
+                                  static_cast<std::size_t>(gnc[1]) *
+                                  static_cast<std::size_t>(gnc[2]);
       std::vector<real_t> sum(ncell * 3, ZERO);
       std::vector<real_t> cnt(ncell, ZERO);
 
@@ -218,14 +222,14 @@ namespace ntt {
               cc   = (cc < 0) ? 0 : ((cc > gnc[d] - 1) ? gnc[d] - 1 : cc);
               c[d] = cc;
             }
-            const std::size_t lin = (static_cast<std::size_t>(c[2]) * gnc[1] +
-                                     c[1]) *
-                                      gnc[0] +
-                                    c[0];
-            sum[lin * 3 + 0] += bckp_h(i + NG, j + NG, k + NG, 3);
-            sum[lin * 3 + 1] += bckp_h(i + NG, j + NG, k + NG, 4);
-            sum[lin * 3 + 2] += bckp_h(i + NG, j + NG, k + NG, 5);
-            cnt[lin]         += ONE;
+            const std::size_t lin  = (static_cast<std::size_t>(c[2]) * gnc[1] +
+                                      c[1]) *
+                                       gnc[0] +
+                                     c[0];
+            sum[lin * 3 + 0]      += bckp_h(i + NG, j + NG, k + NG, 3);
+            sum[lin * 3 + 1]      += bckp_h(i + NG, j + NG, k + NG, 4);
+            sum[lin * 3 + 2]      += bckp_h(i + NG, j + NG, k + NG, 5);
+            cnt[lin]              += ONE;
           }
         }
       }
@@ -273,7 +277,7 @@ namespace ntt {
                             const int                gnc[2],
                             const real_t gdx[2]) -> out::CoarseField2D {
       const auto         metric   = mesh.metric;
-      uint8_t            src_base = em::bx1;
+      std::uint8_t       src_base = em::bx1;
       PrepareOutputFlags interp   = PrepareOutput::InterpToCellCenterFromFaces;
       bool               is_current = false;
       if (fbase == 'E') {
@@ -293,11 +297,11 @@ namespace ntt {
                                   bckp,
                                   cell_range_t(src_base, src_base + 3));
       }
-      const PrepareOutputFlags prepare   = (S == SimEngine::SRPIC)
-                                             ? PrepareOutput::ConvertToHat
-                                             : PrepareOutput::ConvertToPhysCntrv;
-      list_t<uint8_t, 3>       comp_from = { 0, 1, 2 };
-      list_t<uint8_t, 3>       comp_to   = { 3, 4, 5 };
+      const PrepareOutputFlags prepare = (S == SimEngine::SRPIC)
+                                           ? PrepareOutput::ConvertToHat
+                                           : PrepareOutput::ConvertToPhysCntrv;
+      list_t<std::uint8_t, 3>  comp_from = { 0, 1, 2 };
+      list_t<std::uint8_t, 3>  comp_to   = { 3, 4, 5 };
       Kokkos::parallel_for("RenderFL2DFieldsToPhys",
                            mesh.rangeActiveCells(),
                            kernel::FieldsToPhys_kernel<M, 6, 6>(bckp,
@@ -328,7 +332,7 @@ namespace ntt {
                                     llo[1] + (static_cast<real_t>(j) + HALF) *
                                                lsz[1] /
                                                static_cast<real_t>(nl[1]) };
-          int          c[2];
+          int c[2];
           for (int d = 0; d < 2; ++d) {
             int cc = static_cast<int>(std::floor((world[d] - gorigin[d]) / gdx[d]));
             cc   = (cc < 0) ? 0 : ((cc > gnc[d] - 1) ? gnc[d] - 1 : cc);
@@ -374,10 +378,10 @@ namespace ntt {
   } // namespace
 
   template <SimEngine::type S, MetricClass M>
-  auto Metadomain<S, M>::prepareRenderScalar(const SimulationParams& params,
-                                             Domain<S, M>&           domain,
-                                             const std::string&      field_name,
-                                             ndfield_t<M::Dim, 6>&   bckp) const
+  auto Metadomain<S, M>::prepareRenderScalar(const prm::Parameters& params,
+                                             Domain<S, M>&          domain,
+                                             const std::string&     field_name,
+                                             ndfield_t<M::Dim, 6>&  bckp) const
     -> bool {
     // Parse an optional trailing per-species suffix "<base>_<s1>_<s2>...";
     // species apply to particle moments only (N, Nppc, Rho, Charge, T, V).
@@ -484,8 +488,8 @@ namespace ntt {
       const int i = axisIdx(base[1]);
       const int j = axisIdx(base[2]);
       if (i >= 0 and j >= 0) {
-        const std::vector<uint8_t> comps { static_cast<uint8_t>(i),
-                                           static_cast<uint8_t>(j) };
+        const std::vector<std::uint8_t> comps { static_cast<std::uint8_t>(i),
+                                                static_cast<std::uint8_t>(j) };
         renderMoment<S, M, FldsID::T>(params,
                                       mesh,
                                       domain.species,
@@ -644,12 +648,12 @@ namespace ntt {
               3,
               metric));
           if (c != 0) {
-            Kokkos::parallel_for(
-              "RenderPickV",
-              mesh.rangeActiveCells(),
-              render::RenderPickComp_kernel<M::Dim, 6>(bckp,
-                                                       static_cast<uint8_t>(c),
-                                                       0));
+            Kokkos::parallel_for("RenderPickV",
+                                 mesh.rangeActiveCells(),
+                                 render::RenderPickComp_kernel<M::Dim, 6>(
+                                   bckp,
+                                   static_cast<std::uint8_t>(c),
+                                   0));
           }
           return true;
         }
@@ -660,7 +664,7 @@ namespace ntt {
                                         mesh,
                                         domain.species,
                                         species,
-                                        { static_cast<uint8_t>(c) },
+                                        { static_cast<std::uint8_t>(c) },
                                         bckp,
                                         0u);
           renderMoment<S, M, FldsID::Rho>(params,
@@ -686,7 +690,7 @@ namespace ntt {
       const char fbase = f.empty() ? '?' : static_cast<char>(std::toupper(f[0]));
       bool               ok         = true;
       bool               is_current = false;
-      uint8_t            src_base   = 0; // first component of the source field
+      std::uint8_t       src_base   = 0; // first component of the source field
       PrepareOutputFlags interp     = PrepareOutput::None;
       if (fbase == 'B') {
         src_base = em::bx1;
@@ -727,11 +731,11 @@ namespace ntt {
                                     cell_range_t(src_base, src_base + 3));
         }
         // interpolate to cell centers + convert to physical basis -> (3,4,5)
-        const PrepareOutputFlags prepare   = (S == SimEngine::SRPIC)
-                                               ? PrepareOutput::ConvertToHat
-                                               : PrepareOutput::ConvertToPhysCntrv;
-        list_t<uint8_t, 3>       comp_from = { 0, 1, 2 };
-        list_t<uint8_t, 3>       comp_to   = { 3, 4, 5 };
+        const PrepareOutputFlags prepare = (S == SimEngine::SRPIC)
+                                             ? PrepareOutput::ConvertToHat
+                                             : PrepareOutput::ConvertToPhysCntrv;
+        list_t<std::uint8_t, 3> comp_from = { 0, 1, 2 };
+        list_t<std::uint8_t, 3> comp_to   = { 3, 4, 5 };
         Kokkos::parallel_for("RenderFieldsToPhys",
                              mesh.rangeActiveCells(),
                              kernel::FieldsToPhys_kernel<M, 6, 6>(bckp,
@@ -751,7 +755,7 @@ namespace ntt {
                                mesh.rangeActiveCells(),
                                render::RenderPickComp_kernel<M::Dim, 6>(
                                  bckp,
-                                 static_cast<uint8_t>(3 + comp),
+                                 static_cast<std::uint8_t>(3 + comp),
                                  0));
         }
         return true;
@@ -766,11 +770,11 @@ namespace ntt {
   }
 
   template <SimEngine::type S, MetricClass M>
-  auto Metadomain<S, M>::Render(const SimulationParams& params,
-                                timestep_t              current_step,
-                                timestep_t              finished_step,
-                                simtime_t               current_time,
-                                simtime_t               finished_time) -> bool {
+  auto Metadomain<S, M>::Render(const prm::Parameters& params,
+                                timestep_t             current_step,
+                                timestep_t             finished_step,
+                                simtime_t              current_time,
+                                simtime_t              finished_time) -> bool {
     (void)current_time;
     if constexpr (M::Dim == Dim::_3D and M::CoordType == Coord::type::Cartesian) {
       // ---- 3D volume ray-march (Minkowski only) ----------------------- //
@@ -821,7 +825,7 @@ namespace ntt {
       // does this domain intersect the region? if not, render nothing (but
       // still join the collective composite / field-line reduce below).
       const bool   in_region = (lo[0] < hi[0]) and (lo[1] < hi[1]) and
-                             (lo[2] < hi[2]);
+                               (lo[2] < hi[2]);
 
       // global extent (drives the field-line coarse grid, which spans the full
       // field regardless of the crop)
@@ -840,10 +844,10 @@ namespace ntt {
       const real_t march_len = (is_dome and cam.dome_radius > ZERO)
                                  ? cam.dome_radius
                                  : gdiag;
-      const real_t ds        = (g_renderer.stepSize() > ZERO)
-                                 ? g_renderer.stepSize()
-                                 : march_len / static_cast<real_t>(g_renderer.samples());
-      const int    max_steps = 2 * g_renderer.samples() + 16;
+      const real_t ds = (g_renderer.stepSize() > ZERO)
+                          ? g_renderer.stepSize()
+                          : march_len / static_cast<real_t>(g_renderer.samples());
+      const int max_steps = 2 * g_renderer.samples() + 16;
 
       // region box + depth-occluded spine (opaque box wireframe rendered inline
       // in the march so the volume covers its far edges). The visual width is
@@ -852,7 +856,7 @@ namespace ntt {
       real_t       glo[3] = { rlo[0], rlo[1], rlo[2] };
       real_t       ghi[3] = { rhi[0], rhi[1], rhi[2] };
       const real_t px_w   = (cam.half_h * static_cast<real_t>(2)) /
-                          static_cast<real_t>(H);
+                            static_cast<real_t>(H);
       const real_t spine_radius = g_renderer.axes()
                                     ? math::max(static_cast<real_t>(0.55) * ds,
                                                 HALF * g_renderer.spineWidth() * px_w)
@@ -865,7 +869,7 @@ namespace ntt {
       const real_t spine_rgb[3] = { sc, sc, sc };
 
       // composite order key (depends on the current decomposition offsets)
-      const uint64_t order_key = out::compositeOrderKey(
+      const std::uint64_t order_key = out::compositeOrderKey(
         local_domain->offset_ndomains(),
         ndomains_per_dim(),
         cam.forward);
@@ -910,12 +914,12 @@ namespace ntt {
         const char fb = static_cast<char>(
           std::toupper(flc.field.empty() ? 'B' : flc.field[0]));
         out::CoarseField cf  = buildCoarseFieldVec<S, M>(local_domain->mesh,
-                                                        local_domain->fields,
-                                                        bckp,
-                                                        fb,
-                                                        gorigin,
-                                                        gnc,
-                                                        gdx);
+                                                         local_domain->fields,
+                                                         bckp,
+                                                         fb,
+                                                         gorigin,
+                                                         gnc,
+                                                         gdx);
         // seed/tube scale: world units per screen pixel (orthographic frame)
         const real_t     wpp = (cam.half_h * TWO) / static_cast<real_t>(H);
         real_t           vlo, vhi;
@@ -979,8 +983,8 @@ namespace ntt {
         out::SubImage  sub;
         out::FragImage frag;
         if (on_screen) {
-          const std::size_t bnpix = static_cast<std::size_t>(bw) *
-                                    static_cast<std::size_t>(bh);
+          const std::size_t            bnpix = static_cast<std::size_t>(bw) *
+                                               static_cast<std::size_t>(bh);
           array_t<real_t* [4]>         image { "render_img", bnpix };
           array_t<real_t*>             depth { "render_depth", bnpix };
           randacc_ndfield_t<M::Dim, 6> Fld { bckp };
@@ -1253,7 +1257,7 @@ namespace ntt {
             theta = fr * dome.theta_max;
           }
           const real_t rho = (dome.theta_max > ZERO) ? (theta / dome.theta_max)
-                                                           : fr;
+                                                     : fr;
           const real_t phi = std::atan2(dy, dx);
           px               = cxp + rho * Rpx * std::cos(phi) - HALF;
           py               = cyp - rho * Rpx * std::sin(phi) - HALF;
@@ -1331,8 +1335,8 @@ namespace ntt {
 
       // disjoint tiling -> any consistent total order composites correctly;
       // a lexicographic key over the decomposition offsets is unique per rank.
-      const real_t   fwd2d[3]  = { ONE, ONE, ZERO };
-      const uint64_t order_key = out::compositeOrderKey(
+      const real_t        fwd2d[3]  = { ONE, ONE, ZERO };
+      const std::uint64_t order_key = out::compositeOrderKey(
         local_domain->offset_ndomains(),
         ndomains_per_dim(),
         fwd2d);
@@ -1367,12 +1371,12 @@ namespace ntt {
         // coarse, replicated in-plane field: (Bx,By) for Cartesian, (Br,Bth) for
         // spherical (FieldsToPhys writes the physical components in axis order)
         out::CoarseField2D cf  = buildCoarseField2D<S, M>(local_domain->mesh,
-                                                         local_domain->fields,
-                                                         bckp,
-                                                         fb,
-                                                         gorigin,
-                                                         gnc,
-                                                         gdx);
+                                                          local_domain->fields,
+                                                          bckp,
+                                                          fb,
+                                                          gorigin,
+                                                          gnc,
+                                                          gdx);
         const real_t       wpp = (umax - umin) / static_cast<real_t>(W);
         if constexpr (M::CoordType == Coord::type::Cartesian) {
           std::vector<real_t> psi;
@@ -1454,12 +1458,12 @@ namespace ntt {
 
         out::SubImage sub;
         if (bw > 0 and bh > 0) {
-          sub.x0                  = bx0;
-          sub.y0                  = by0;
-          sub.w                   = bw;
-          sub.h                   = bh;
-          const std::size_t bnpix = static_cast<std::size_t>(bw) *
-                                    static_cast<std::size_t>(bh);
+          sub.x0                             = bx0;
+          sub.y0                             = by0;
+          sub.w                              = bw;
+          sub.h                              = bh;
+          const std::size_t            bnpix = static_cast<std::size_t>(bw) *
+                                               static_cast<std::size_t>(bh);
           array_t<real_t* [4]>         image { "render_img", bnpix };
           randacc_ndfield_t<M::Dim, 6> Fld { bckp };
           Kokkos::parallel_for(
@@ -1526,13 +1530,13 @@ namespace ntt {
 
   // NOLINTBEGIN(bugprone-macro-parentheses)
 #define METADOMAIN_RENDER(S, M, D)                                             \
-  template auto Metadomain<S, M<D>>::Render(const SimulationParams&,           \
+  template auto Metadomain<S, M<D>>::Render(const prm::Parameters&,            \
                                             timestep_t,                        \
                                             timestep_t,                        \
                                             simtime_t,                         \
                                             simtime_t) -> bool;                \
   template auto Metadomain<S, M<D>>::prepareRenderScalar(                      \
-    const SimulationParams&,                                                   \
+    const prm::Parameters&,                                                    \
     Domain<S, M<D>>&,                                                          \
     const std::string&,                                                        \
     ndfield_t<M<D>::Dim, 6>&) const -> bool;

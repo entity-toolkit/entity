@@ -9,7 +9,9 @@
 #include <Kokkos_Core.hpp>
 #include <mpi.h>
 
+#include <exception>
 #include <iostream>
+#include <vector>
 
 auto main(int argc, char* argv[]) -> int {
   Kokkos::initialize(argc, argv);
@@ -53,7 +55,7 @@ auto main(int argc, char* argv[]) -> int {
         { N_GHOSTS, nx2 + N_GHOSTS }
       };
       const cell_range_t comp_slice { 0, 3 };
-      comm::CommunicateField<Dim::_2D, 3>((unsigned int)(rank),
+      comm::CommunicateField<Dim::_2D, 3>(static_cast<unsigned int>(rank),
                                           fld,
                                           fld,
                                           send_idx,
@@ -81,7 +83,7 @@ auto main(int argc, char* argv[]) -> int {
         {       N_GHOSTS,     nx2 + N_GHOSTS }
       };
       const cell_range_t comp_slice { 0, 3 };
-      comm::CommunicateField<Dim::_2D, 3>((unsigned int)(rank),
+      comm::CommunicateField<Dim::_2D, 3>(static_cast<unsigned int>(rank),
                                           fld,
                                           fld,
                                           send_idx,
@@ -156,7 +158,7 @@ auto main(int argc, char* argv[]) -> int {
         { N_GHOSTS, nx2 + N_GHOSTS }
       };
       const cell_range_t comp_slice { 0, 3 };
-      comm::CommunicateField<Dim::_2D, 3>((unsigned int)(rank),
+      comm::CommunicateField<Dim::_2D, 3>(static_cast<unsigned int>(rank),
                                           fld,
                                           fld,
                                           send_idx,
@@ -184,7 +186,7 @@ auto main(int argc, char* argv[]) -> int {
         { N_GHOSTS, nx2 + N_GHOSTS }
       };
       const cell_range_t comp_slice { 0, 3 };
-      comm::CommunicateField<Dim::_2D, 3>((unsigned int)(rank),
+      comm::CommunicateField<Dim::_2D, 3>(static_cast<unsigned int>(rank),
                                           fld,
                                           fld,
                                           send_idx,

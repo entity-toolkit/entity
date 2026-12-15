@@ -5,6 +5,7 @@
 
 #include "utils/error.h"
 
+#include <exception>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -97,7 +98,7 @@ auto main(int argc, char* argv[]) -> int {
     raise::ErrorIf(!p.contains("enum3"), "Failed to find key enum3", HERE);
 
   } catch (std::exception& exc) {
-    std::cerr << exc.what() << "\n";
+    std::cerr << exc.what() << '\n';
     GlobalFinalize();
     return 1;
   }

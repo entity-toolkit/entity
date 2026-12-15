@@ -17,10 +17,11 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
-#include "utils/comparators.h"
+#include "utils/numeric.h"
 
 #include "metrics/minkowski.h"
 
+#include "framework/containers/particles.h"
 #include "kernels/deposition/currents/global.hpp"
 #include "kernels/deposition/currents/tiled.hpp"
 
@@ -28,6 +29,7 @@
 #include <Kokkos_ScatterView.hpp>
 
 #include <cmath>
+#include <exception>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -210,9 +212,9 @@ namespace {
     using metric_t               = metric::Minkowski<Dim::_2D>;
     constexpr unsigned short nx1 = 50u, nx2 = 50u;
     metric_t                 metric {
-                      { nx1, nx2 },
-                      { { 0.0, 55.0 }, { 0.0, 55.0 } },
-                      {}
+      { nx1, nx2 },
+      { { 0.0, 55.0 }, { 0.0, 55.0 } },
+      {}
     };
 
     // Particle setup (mirrors deposit.cpp).
@@ -426,9 +428,9 @@ namespace {
     using metric_t               = metric::Minkowski<Dim::_2D>;
     constexpr unsigned short nx1 = 50u, nx2 = 50u;
     metric_t                 metric {
-                      { nx1, nx2 },
-                      { { 0.0, 55.0 }, { 0.0, 55.0 } },
-                      {}
+      { nx1, nx2 },
+      { { 0.0, 55.0 }, { 0.0, 55.0 } },
+      {}
     };
 
     constexpr int n_slots       = 64;
@@ -462,12 +464,12 @@ namespace {
     auto h_w    = Kokkos::create_mirror_view(weight);
     auto h_tag  = Kokkos::create_mirror_view(tag);
     int  p      = 0;
-    for (int a = 0; a < n_base; ++a) {
-      for (int b = 0; b < n_base; ++b, ++p) {
-        h_i1p(p)  = bases[a];
-        h_i1(p)   = bases[a] - 1;
-        h_i2p(p)  = bases[b];
-        h_i2(p)   = bases[b] - 1;
+    for (const auto& base_a : bases) {
+      for (const auto& base_b : bases) {
+        h_i1p(p)  = base_a;
+        h_i1(p)   = base_a - 1;
+        h_i2p(p)  = base_b;
+        h_i2(p)   = base_b - 1;
         h_dx1p(p) = static_cast<prtldx_t>(0.65);
         h_dx1(p)  = static_cast<prtldx_t>(0.99);
         h_dx2p(p) = static_cast<prtldx_t>(0.65);
@@ -475,6 +477,7 @@ namespace {
         h_ux3(p)  = static_cast<real_t>(2.5);
         h_w(p)    = static_cast<real_t>(1.0);
         h_tag(p)  = ParticleTag::alive;
+        p++;
       }
     }
     Kokkos::deep_copy(i1, h_i1);

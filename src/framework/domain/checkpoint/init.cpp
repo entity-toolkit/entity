@@ -5,9 +5,9 @@
 #include "traits/metric.h"
 #include "utils/error.h"
 #include "utils/formatting.h"
+#include "utils/param_container.h"
 
 #include "framework/domain/metadomain.h"
-#include "framework/parameters/parameters.h"
 #include "framework/specialization_registry.h"
 #include "output/checkpoint.h"
 
@@ -22,8 +22,8 @@
 namespace ntt {
 
   template <SimEngine::type S, MetricClass M>
-  void Metadomain<S, M>::InitCheckpointWriter(adios2::ADIOS*          ptr_adios,
-                                              const SimulationParams& params) {
+  void Metadomain<S, M>::InitCheckpointWriter(adios2::ADIOS*         ptr_adios,
+                                              const prm::Parameters& params) {
     raise::ErrorIf(ptr_adios == nullptr, "adios == nullptr", HERE);
     raise::ErrorIf(
       l_subdomain_indices().size() != 1,
@@ -62,10 +62,10 @@ namespace ntt {
       params.template get<std::string>("checkpoint.walltime"),
       { params.template get<int>("adios2.aggregators_per_node",
                                  defaults::adios2::aggregators_per_node),
-        params.template get<size_t>("adios2.max_shm_size",
-                                    defaults::adios2::max_shm_size),
-        params.template get<size_t>("adios2.buffer_chunk_size",
-                                    defaults::adios2::buffer_chunk_size) });
+        params.template get<std::size_t>("adios2.max_shm_size",
+                                         defaults::adios2::max_shm_size),
+        params.template get<std::size_t>("adios2.buffer_chunk_size",
+                                         defaults::adios2::buffer_chunk_size) });
     if (g_checkpoint_writer.enabled()) {
       local_domain->fields.CheckpointDeclare(g_checkpoint_writer.io(),
                                              loc_shape_with_ghosts,
@@ -96,9 +96,8 @@ namespace ntt {
 
   // NOLINTBEGIN(bugprone-macro-parentheses)
 #define METADOMAIN_CHECKPOINTS(S, M, D)                                        \
-  template void Metadomain<S, M<D>>::InitCheckpointWriter(                     \
-    adios2::ADIOS*,                                                            \
-    const SimulationParams&);
+  template void Metadomain<S, M<D>>::InitCheckpointWriter(adios2::ADIOS*,      \
+                                                          const prm::Parameters&);
 
   NTT_FOREACH_SPECIALIZATION(METADOMAIN_CHECKPOINTS)
 #undef METADOMAIN_CHECKPOINTS

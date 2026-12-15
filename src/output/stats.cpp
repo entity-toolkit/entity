@@ -6,6 +6,7 @@
 #include "arch/mpi_aliases.h"
 #include "utils/error.h"
 #include "utils/formatting.h"
+#include "utils/tools.h"
 
 #include "output/utils/interpret_prompt.h"
 

@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <any>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <filesystem>
 #include <memory>
@@ -93,8 +94,8 @@ namespace out {
       m_flds_l_first.push_back(static_cast<ncells_t>(f));
       m_flds_l_shape_dwn.push_back(static_cast<ncells_t>(math::ceil((n - f) / d)));
     }
-    if constexpr (not std::is_same<typename ndfield_t<Dim::_3D, 6>::array_layout,
-                                   Kokkos::LayoutRight>::value) {
+    if constexpr (
+      not std::is_same<ndfield_t<Dim::_3D, 6>::array_layout, Kokkos::LayoutRight>::value) {
       std::reverse(m_flds_l_corner_dwn.begin(), m_flds_l_corner_dwn.end());
       std::reverse(m_flds_l_shape_dwn.begin(), m_flds_l_shape_dwn.end());
     }
@@ -158,8 +159,8 @@ namespace out {
         { static_cast<unsigned long>(2) });
     }
 
-    if constexpr (std::is_same<typename ndfield_t<Dim::_3D, 6>::array_layout,
-                               Kokkos::LayoutRight>::value) {
+    if constexpr (
+      std::is_same<ndfield_t<Dim::_3D, 6>::array_layout, Kokkos::LayoutRight>::value) {
       m_io.DefineAttribute("LayoutRight", 1);
     } else {
       std::reverse(m_flds_g_shape_dwn.begin(), m_flds_g_shape_dwn.end());
@@ -200,8 +201,9 @@ namespace out {
     }
   }
 
-  void Writer::defineSpectraOutputs(const std::vector<spidx_t>& specs,
-                                    const std::vector<size_t>& num_spatial_bins) {
+  void Writer::defineSpectraOutputs(
+    const std::vector<spidx_t>&     specs,
+    const std::vector<std::size_t>& num_spatial_bins) {
     m_spectra_writers.clear();
     for (const auto& s : specs) {
       m_spectra_writers.emplace_back(s);
@@ -367,7 +369,7 @@ namespace out {
   template <Dimension D, int N>
   void Writer::writeField(const std::vector<std::string>& names,
                           const ndfield_t<D, N>&          fld,
-                          const std::vector<size_t>&      addresses) {
+                          const std::vector<std::size_t>& addresses) {
     raise::ErrorIf(addresses.size() > N,
                    "addresses vector size must be less than N",
                    HERE);
@@ -403,7 +405,7 @@ namespace out {
     m_keepalive.emplace_back(array_h);
   }
 
-  template <uint8_t N, class HostView>
+  template <std::uint8_t N, class HostView>
   void PutSpectrumSpatial(adios2::IO&            io,
                           adios2::Engine&        writer,
                           std::vector<std::any>& keepalive,
@@ -477,15 +479,15 @@ namespace out {
 #endif
   }
 
-  template <uint8_t N>
+  template <std::uint8_t N>
   void Writer::writeSpectrumSpatial(const nddata_t<N, real_t>& counts,
                                     const std::string&         varname) {
     static_assert(N >= 2 and N <= 4, "writeSpectrumSpatial: N must be 2, 3 or 4");
     // host-resident copy, layout inherited from `counts`
     auto counts_h    = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(),
-                                                        counts);
+                                                           counts);
     using counts_h_t = decltype(counts_h);
-    using layout_t   = typename counts_h_t::array_layout;
+    using layout_t   = counts_h_t::array_layout;
     if constexpr (std::is_same<layout_t, Kokkos::LayoutRight>::value) {
       PutSpectrumSpatial<N>(m_io, m_writer, m_keepalive, varname, counts_h);
     } else {
@@ -548,11 +550,11 @@ namespace out {
     // m_flds_l_corner_dwn / m_flds_l_shape_dwn are reversed for non-LayoutRight
     // (see defineMeshLayout / setLocalLayout); m_flds_l_corner / m_flds_l_shape
     // / m_flds_g_shape are not. Map the dim-order index to the dwn-array index.
-    constexpr bool layout_right = std::is_same<typename ndfield_t<Dim::_3D, 6>::array_layout,
-                                               Kokkos::LayoutRight>::value;
+    constexpr bool layout_right =
+      std::is_same<ndfield_t<Dim::_3D, 6>::array_layout, Kokkos::LayoutRight>::value;
     const auto i_dwn   = layout_right ? static_cast<std::size_t>(dim)
                                       : (m_flds_g_shape.size() - 1u -
-                                       static_cast<std::size_t>(dim));
+                                         static_cast<std::size_t>(dim));
     const auto is_last = (m_flds_l_corner[dim] + m_flds_l_shape[dim] ==
                           m_flds_g_shape[dim]);
     varc.SetSelection(adios2::Box<adios2::Dims>({ m_flds_l_corner_dwn[i_dwn] },

@@ -6,6 +6,7 @@
 #include "arch/kokkos_aliases.h"
 #include "utils/comparators.h"
 #include "utils/formatting.h"
+#include "utils/numeric.h"
 
 #include "metrics/kerr_schild.h"
 #include "metrics/kerr_schild_0.h"
@@ -16,6 +17,8 @@
 
 #include <Kokkos_Core.hpp>
 
+#include <cstddef>
+#include <exception>
 #include <iostream>
 #include <map>
 #include <stdexcept>
@@ -37,13 +40,13 @@ void testFilter(const std::vector<ncells_t>&         res,
   using namespace ntt;
 
   auto boundaries = boundaries_t<FldsBC> {};
-  auto extents    = ext;
+  auto extents    = ext; // NOLINT(performance-unnecessary-copy-initialization)
   if constexpr (M::CoordType != Coord::Cartesian) {
     boundaries = {
       { FldsBC::CUSTOM, FldsBC::CUSTOM },
       {   FldsBC::AXIS,   FldsBC::AXIS }
     };
-    extents.emplace_back(ZERO, (real_t)(constant::PI));
+    extents.emplace_back(ZERO, static_cast<real_t>(constant::PI));
   } else {
     boundaries = {
       { FldsBC::PERIODIC, FldsBC::PERIODIC },
@@ -100,8 +103,10 @@ void testFilter(const std::vector<ncells_t>&         res,
 
   for (auto i1 = 4; i1 < 7; ++i1) {
     for (auto i2 = 4; i2 < 7; ++i2) {
-      const real_t expect = math::pow(0.5, math::abs(i1 - 5) + 1) *
-                            math::pow(0.5, math::abs(i2 - 5) + 1);
+      const real_t expect = math::pow(HALF,
+                                      static_cast<real_t>(math::abs(i1 - 5) + 1)) *
+                            math::pow(HALF,
+                                      static_cast<real_t>(math::abs(i2 - 5) + 1));
       errorIf(not cmp::AlmostEqual(J_h(i1 + N_GHOSTS, i2 + N_GHOSTS, cur::jx1),
                                    expect),
               fmt::format("J_h(%d, %d, cur::jx1) == %f != %f",

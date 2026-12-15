@@ -1,7 +1,11 @@
 #include "framework/simulation.h"
 
+#include "global.h"
+
 #include "utils/error.h"
 #include "utils/log.h"
+
+#include <plog/Log.h>
 
 auto main(int argc, char* argv[]) -> int {
   using namespace ntt;

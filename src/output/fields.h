@@ -17,6 +17,9 @@
 
 #include "utils/error.h"
 
+#include <cctype>
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -33,8 +36,8 @@ namespace out {
     PrepareOutputFlags prepare_flag { PrepareOutput::None };
     PrepareOutputFlags interp_flag { PrepareOutput::None };
 
-    std::vector<std::vector<uint8_t>> comp;
-    std::vector<spidx_t>              species;
+    std::vector<std::vector<std::uint8_t>> comp;
+    std::vector<spidx_t>                   species;
 
     OutputField(const SimEngine& S, const std::string&);
 
@@ -93,15 +96,15 @@ namespace out {
         if (id() == FldsID::T) {
           tmp += m_name.substr(1, 2);
         } else if (id() == FldsID::A) {
-          tmp += "3";
+          tmp += '3';
         } else if (is_field() || id() == FldsID::V) {
-          tmp += "i";
+          tmp += 'i';
         }
         if (not species.empty()) {
-          tmp += "_";
+          tmp += '_';
           for (auto& s : species) {
             tmp += std::to_string(s);
-            tmp += "_";
+            tmp += '_';
           }
           tmp.pop_back();
         }
@@ -135,10 +138,10 @@ namespace out {
         tmp += std::to_string(c);
       }
       if (not species.empty()) {
-        tmp += "_";
+        tmp += '_';
         for (auto& s : species) {
           tmp += std::to_string(s);
-          tmp += "_";
+          tmp += '_';
         }
         tmp.pop_back();
       }

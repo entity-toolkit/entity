@@ -5,6 +5,7 @@
 
 #include "utils/error.h"
 
+#include <exception>
 #include <iostream>
 #include <string>
 

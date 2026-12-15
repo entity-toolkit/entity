@@ -1,31 +1,30 @@
 #include "enums.h"
 #include "global.h"
 
-#include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
-#include "utils/error.h"
-#include "utils/log.h"
-#include "utils/numeric.h"
 
-#include "framework/containers/fields.h"
 #include "framework/domain/metadomain.h"
 #include "framework/specialization_registry.h"
 
 #if defined(MPI_ENABLED)
+  #include "arch/kokkos_aliases.h"
   #include "arch/mpi_aliases.h"
   #include "arch/mpi_tags.h"
+  #include "utils/error.h"
+  #include "utils/log.h"
+  #include "utils/numeric.h"
 
+  #include "framework/containers/fields.h"
+
+  #include <Kokkos_Core.hpp>
   #include <mpi.h>
+
+  #include <algorithm>
+  #include <cmath>
+  #include <limits>
+  #include <utility>
+  #include <vector>
 #endif
-
-#include <Kokkos_Core.hpp>
-
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <limits>
-#include <utility>
-#include <vector>
 
 namespace ntt {
 
@@ -190,7 +189,6 @@ namespace ntt {
     (void)dim_mask;
     (void)tolerance;
     (void)max_shift_cells;
-    return;
 #else
     raise::ErrorIf(l_subdomain_indices().size() != 1,
                    "Rebalance assumes one local subdomain per rank",
@@ -281,15 +279,15 @@ namespace ntt {
       std::vector<int> bnd_shift(N + 1, 0);
       const int        cap = static_cast<int>(max_shift_cells);
       for (auto k { 1u }; k < N; ++k) {
-        const auto l_load      = load_per_pos[d][k - 1];
-        const auto r_load      = load_per_pos[d][k];
-        const auto l_density   = (ncells_per_pos[d][k - 1] > 0)
-                                   ? l_load /
+        const auto l_load = load_per_pos[d][k - 1];
+        const auto r_load = load_per_pos[d][k];
+        const auto l_density = (ncells_per_pos[d][k - 1] > 0)
+                                 ? l_load /
                                      static_cast<double>(ncells_per_pos[d][k - 1])
-                                   : 0.0;
+                                 : 0.0;
         const auto r_density   = (ncells_per_pos[d][k] > 0)
                                    ? r_load /
-                                     static_cast<double>(ncells_per_pos[d][k])
+                                       static_cast<double>(ncells_per_pos[d][k])
                                    : 0.0;
         const auto avg_density = std::max(0.5 * (l_density + r_density), 1.0);
         // Move boundary towards the lighter side. Halve the gradient so that

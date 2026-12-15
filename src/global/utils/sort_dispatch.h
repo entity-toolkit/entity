@@ -33,6 +33,7 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+#include "utils/error.h"
 #include "utils/sorting.h"
 
 #include <Kokkos_Core.hpp>
@@ -58,10 +59,16 @@
   #include <oneapi/dpl/execution>
 #endif
 #if defined(CUDA_ENABLED) && defined(THRUST_ENABLED)
+  #include <driver_types.h>
+
   #include <cub/device/device_radix_sort.cuh>
+  #include <cub/util_type.cuh>
 #endif
 #if defined(HIP_ENABLED) && defined(ROCTHRUST_ENABLED)
+  #include <hip/amd_detail/amd_hip_runtime.h>
+  #include <rocprim/device/device_radix_sort.hpp>
   #include <rocprim/rocprim.hpp>
+  #include <rocprim/types/double_buffer.hpp>
 #endif
 
 #pragma pop_macro("ClassLambda")
@@ -70,6 +77,7 @@
 #pragma pop_macro("Function")
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <numeric>
 
@@ -103,11 +111,10 @@ namespace ntt::sort_helpers {
     auto bin_op       = sorter_op_t { static_cast<int>(n_bins), 0u, n_bins };
     auto sorter       = sorter_t { keys, bin_op, false };
     sorter.create_permute_vector();
-    auto perm_v = perm;
     Kokkos::parallel_for(
       "PermInitIota",
       n,
-      KOKKOS_LAMBDA(const npart_t i) { perm_v(i) = i; });
+      Lambda(const npart_t i) { perm(i) = i; });
     Kokkos::fence("sort_by_key_dispatch BinSort: pre-sort");
     sorter.sort(perm);
     Kokkos::fence("sort_by_key_dispatch BinSort: post-sort");
@@ -130,11 +137,10 @@ namespace ntt::sort_helpers {
     auto* keys_ptr = keys.data();
     auto* perm_ptr = perm.data();
     auto  exec     = Kokkos::DefaultExecutionSpace();
-    auto  perm_v   = perm;
     Kokkos::parallel_for(
       "PermInitIota",
       n,
-      KOKKOS_LAMBDA(const npart_t i) { perm_v(i) = i; });
+      Lambda(const npart_t i) { perm(i) = i; });
     // Drain Kokkos's queue so oneDPL's policy sees the iota'd perm even
     // if oneDPL submits to a different SYCL queue internally.
     exec.fence("sort_by_key_dispatch OneDPL: pre-sort");
@@ -154,12 +160,11 @@ namespace ntt::sort_helpers {
     if (n == 0u) {
       return;
     }
-    auto exec   = Kokkos::DefaultExecutionSpace();
-    auto perm_v = perm;
+    auto exec = Kokkos::DefaultExecutionSpace();
     Kokkos::parallel_for(
       "PermInitIota",
       n,
-      KOKKOS_LAMBDA(const npart_t i) { perm_v(i) = i; });
+      Lambda(const npart_t i) { perm(i) = i; });
 
     // Radix sort bounded to the significant key bits. The _out buffers and
     // temp storage are transient (freed at scope exit).
@@ -181,13 +186,13 @@ namespace ntt::sort_helpers {
 
     std::size_t temp_bytes = 0;
     auto        err        = cub::DeviceRadixSort::SortPairs(nullptr,
-                                               temp_bytes,
-                                               d_keys,
-                                               d_perm,
-                                               n,
-                                               0,
-                                               end_bit,
-                                               stream);
+                                                             temp_bytes,
+                                                             d_keys,
+                                                             d_perm,
+                                                             n,
+                                                             0,
+                                                             end_bit,
+                                                             stream);
     raise::ErrorIf(err != cudaSuccess,
                    "cub::DeviceRadixSort::SortPairs (size query) failed",
                    HERE);
@@ -208,8 +213,7 @@ namespace ntt::sort_helpers {
     // the pass count): copy sorted keys back into `keys`' storage if they
     // ended up in the alternate, and point `perm` at its current buffer.
     if (d_keys.Current() != keys.data()) {
-      auto keys_nc = keys; // non-const handle aliasing the same storage
-      Kokkos::deep_copy(keys_nc, keys_out);
+      Kokkos::deep_copy(keys, keys_out);
     }
     if (d_perm.Current() == perm_out.data()) {
       perm = perm_out;
@@ -229,12 +233,11 @@ namespace ntt::sort_helpers {
     if (n == 0u) {
       return;
     }
-    auto exec   = Kokkos::DefaultExecutionSpace();
-    auto perm_v = perm;
+    auto exec = Kokkos::DefaultExecutionSpace();
     Kokkos::parallel_for(
       "PermInitIota",
       n,
-      KOKKOS_LAMBDA(const npart_t i) { perm_v(i) = i; });
+      Lambda(const npart_t i) { perm(i) = i; });
 
     array_t<ncells_t*> keys_out("tile_keys_sorted", n);
     prtl_perm_t        perm_out("tile_perm_sorted", n);
@@ -253,14 +256,14 @@ namespace ntt::sort_helpers {
     rocprim::double_buffer<npart_t>  d_perm(perm.data(), perm_out.data());
 
     std::size_t temp_bytes = 0;
-    auto        err        = rocprim::radix_sort_pairs(nullptr,
-                                         temp_bytes,
-                                         d_keys,
-                                         d_perm,
-                                         static_cast<std::size_t>(n),
-                                         0u,
-                                         end_bit,
-                                         stream);
+    auto        err = rocprim::radix_sort_pairs(nullptr,
+                                                temp_bytes,
+                                                d_keys,
+                                                d_perm,
+                                                static_cast<std::size_t>(n),
+                                                0u,
+                                                end_bit,
+                                                stream);
     raise::ErrorIf(err != hipSuccess,
                    "rocprim::radix_sort_pairs (size query) failed",
                    HERE);
@@ -282,8 +285,7 @@ namespace ntt::sort_helpers {
     // alternate, copy them back into `keys`' storage so downstream
     // (compute_tile_offsets) sees them; point `perm` at its current buffer.
     if (d_keys.current() != keys.data()) {
-      auto keys_nc = keys; // non-const handle aliasing the same storage
-      Kokkos::deep_copy(keys_nc, keys_out);
+      Kokkos::deep_copy(keys, keys_out);
     }
     if (d_perm.current() == perm_out.data()) {
       perm = perm_out;

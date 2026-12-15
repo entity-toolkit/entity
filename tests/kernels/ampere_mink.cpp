@@ -1,17 +1,19 @@
 #include "kernels/ampere_mink.hpp"
 
-#include "enums.h"
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+#include "utils/numeric.h"
 
 #include "metrics/minkowski.h"
 
 #include <Kokkos_Core.hpp>
 
+#include <exception>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 using namespace ntt;
 using namespace kernel::mink;
@@ -210,8 +212,8 @@ void testAmpere<Dim::_3D>(const std::vector<ncells_t>& res) {
 
   using namespace ntt;
   const real_t sx = constant::TWO_PI, sy = 4.0 * constant::PI,
-               sz   = constant::TWO_PI;
-  const auto metric = Minkowski<Dim::_3D> {
+               sz     = constant::TWO_PI;
+  const auto   metric = Minkowski<Dim::_3D> {
     res,
     { { ZERO, sx }, { ZERO, sy }, { ZERO, sz } }
   };

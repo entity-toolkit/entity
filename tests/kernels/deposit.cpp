@@ -3,6 +3,7 @@
 
 #include "arch/kokkos_aliases.h"
 #include "utils/comparators.h"
+#include "utils/numeric.h"
 
 #include "metrics/kerr_schild.h"
 #include "metrics/kerr_schild_0.h"
@@ -11,15 +12,18 @@
 #include "metrics/qspherical.h"
 #include "metrics/spherical.h"
 
+#include "framework/containers/particles.h"
 #include "kernels/deposition/currents/global.hpp"
 
 #include <Kokkos_Core.hpp>
 #include <Kokkos_ScatterView.hpp>
 
+#include <exception>
 #include <iostream>
 #include <map>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 void errorIf(bool condition, const std::string& message) {
   if (condition) {
@@ -55,9 +59,9 @@ void testDeposit(const std::vector<ncells_t>&         res,
   errorIf(res.size() != M::Dim, "res.size() != M::Dim");
   using namespace ntt;
 
-  auto extents = ext;
+  auto extents = ext; // NOLINT(performance-unnecessary-copy-initialization)
   if constexpr (M::CoordType != Coord::Cartesian) {
-    extents.emplace_back(ZERO, (real_t)(constant::PI));
+    extents.emplace_back(ZERO, static_cast<real_t>(constant::PI));
   }
 
   M metric { res, extents, params };

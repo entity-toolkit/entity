@@ -5,12 +5,12 @@
 #include "traits/metric.h"
 #include "utils/error.h"
 #include "utils/numeric.h"
+#include "utils/param_container.h"
 
 #include "framework/containers/particles.h"
 #include "framework/domain/domain.h"
 #include "framework/domain/mesh.h"
 #include "framework/domain/metadomain.h"
-#include "framework/parameters/parameters.h"
 #include "framework/specialization_registry.h"
 #include "kernels/divergences.hpp"
 #include "kernels/fields_to_phys.hpp"
@@ -32,13 +32,13 @@
 namespace ntt {
 
   template <SimEngine::type S, MetricClass M, FldsID::type F>
-  void ComputeMoments(const SimulationParams& params,
-                      const Mesh<M>&          mesh,
+  void ComputeMoments(const prm::Parameters& params,
+                      const Mesh<M>&         mesh,
                       const std::vector<Particles<M::Dim, M::CoordType>>& prtl_species,
-                      const std::vector<spidx_t>& species,
-                      const std::vector<uint8_t>& components,
-                      ndfield_t<M::Dim, 6>&       buffer,
-                      idx_t                       buff_idx) {
+                      const std::vector<spidx_t>&      species,
+                      const std::vector<std::uint8_t>& components,
+                      ndfield_t<M::Dim, 6>&            buffer,
+                      idx_t                            buff_idx) {
     std::vector<spidx_t> specs = species;
     if (specs.empty()) {
       // if no species specified, take all massive species
@@ -97,7 +97,7 @@ namespace ntt {
         Lambda(cellidx_t i1, cellidx_t i2) {
           const real_t   i1_ { COORD(i1) };
           const ncells_t k_min = 0;
-          const ncells_t k_max = (i2 - (N_GHOSTS));
+          const ncells_t k_max = i2 - N_GHOSTS;
           real_t         A3    = ZERO;
           for (auto k { k_min }; k <= k_max; ++k) {
             const real_t k_ = static_cast<real_t>(k);
@@ -173,12 +173,12 @@ namespace ntt {
   }
 
   template <SimEngine::type S, MetricClass M>
-  void Metadomain<S, M>::WriteFields(const SimulationParams& params,
-                                     Domain<S, M>*           local_domain,
-                                     timestep_t              current_step,
-                                     timestep_t              finished_step,
-                                     simtime_t               current_time,
-                                     simtime_t               finished_time,
+  void Metadomain<S, M>::WriteFields(const prm::Parameters& params,
+                                     Domain<S, M>*          local_domain,
+                                     timestep_t             current_step,
+                                     timestep_t             finished_step,
+                                     simtime_t              current_time,
+                                     simtime_t              finished_time,
                                      const custom_field_output_t& CustomFieldOutput) {
     g_writer.beginWriting(WriteMode::Fields, current_step, current_time);
     const auto incl_ghosts = params.template get<bool>("output.debug.ghosts");
@@ -258,7 +258,7 @@ namespace ntt {
     for (auto& fld : g_writer.fieldWriters()) {
       Kokkos::deep_copy(local_domain->fields.bckp, ZERO);
       std::vector<std::string> names;
-      std::vector<size_t>      addresses;
+      std::vector<std::size_t> addresses;
       if (fld.comp.empty() || fld.comp.size() == 1) { // scalar
         names.push_back(fld.name());
         addresses.push_back(0);
@@ -335,7 +335,7 @@ namespace ntt {
           }
         } else if (fld.is_vpotential()) {
           if constexpr (S == SimEngine::GRPIC && M::Dim == Dim::_2D) {
-            const auto c = static_cast<uint8_t>(addresses.back());
+            const auto c = static_cast<std::uint8_t>(addresses.back());
             ComputeVectorPotential<S, M>(local_domain->fields.bckp,
                                          local_domain->fields.em,
                                          c,
@@ -466,8 +466,8 @@ namespace ntt {
           if (not output_asis) {
             // copy fields from bckp(:, 0, 1, 2) -> bckp(:, 3, 4, 5)
             // converting to proper basis and properly interpolating
-            list_t<uint8_t, 3> comp_from = { 0, 1, 2 };
-            list_t<uint8_t, 3> comp_to   = { 3, 4, 5 };
+            list_t<std::uint8_t, 3> comp_from = { 0, 1, 2 };
+            list_t<std::uint8_t, 3> comp_to   = { 3, 4, 5 };
             DeepCopyFields<M::Dim, 6, 6>(local_domain->fields.bckp,
                                          local_domain->fields.bckp,
                                          { 0, 3 },
@@ -570,7 +570,7 @@ namespace ntt {
 
   // NOLINTBEGIN(bugprone-macro-parentheses)
 #define METADOMAIN_OUTPUT(S, M, D)                                             \
-  template void Metadomain<S, M<D>>::WriteFields(const SimulationParams&,      \
+  template void Metadomain<S, M<D>>::WriteFields(const prm::Parameters&,       \
                                                  Domain<S, M<D>>*,             \
                                                  timestep_t,                   \
                                                  timestep_t,                   \

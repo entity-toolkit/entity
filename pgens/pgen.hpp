@@ -8,6 +8,7 @@
 #include "utils/formatting.h"
 
 #include "framework/domain/metadomain.h"
+#include "framework/parameters/parameters.h"
 
 #include <plog/Log.h>
 

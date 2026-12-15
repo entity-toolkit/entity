@@ -6,6 +6,7 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/mpi_aliases.h"
 #include "utils/comparators.h"
 #include "utils/error.h"
 
@@ -22,15 +23,17 @@
   #include <mpi.h>
 #endif
 
+#include <exception>
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace ntt;
 using namespace metric;
 
-const std::string CHECKPOINT_DIR = "test_checkpoint_extents";
+constexpr std::string_view CHECKPOINT_DIR = "test_checkpoint_extents";
 
 void cleanup() {
   std::filesystem::remove_all(CHECKPOINT_DIR);
@@ -41,7 +44,7 @@ auto extents_match(const boundaries_t<real_t>& a, const boundaries_t<real_t>& b)
   if (a.size() != b.size()) {
     return false;
   }
-  for (std::size_t d { 0 }; d < a.size(); ++d) {
+  for (auto d { 0u }; d < a.size(); ++d) {
     if (not cmp::AlmostEqual(a[d].first, b[d].first) or
         not cmp::AlmostEqual(a[d].second, b[d].second)) {
       return false;
@@ -58,7 +61,7 @@ auto main(int argc, char* argv[]) -> int {
 
     const std::vector<ncells_t> res { 64 };
     const boundaries_t<real_t>  init_extent {
-       { static_cast<real_t>(0.0), static_cast<real_t>(10.0) }
+      { static_cast<real_t>(0.0), static_cast<real_t>(10.0) }
     };
     const boundaries_t<FldsBC> fldsbc {
       { FldsBC::PERIODIC, FldsBC::PERIODIC }

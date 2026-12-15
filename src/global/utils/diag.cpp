@@ -124,7 +124,7 @@ namespace diag {
     const auto c_reset  = color::get_color("reset");
 
     // basic info
-    CallOnce([&]() {
+    CallOnce([&] {
       ss << fmt::alignedTable(
         { "Step:", fmt::format("%lu", step), fmt::format("[of %lu]", tot_steps) },
         { c_reset, c_bgreen, c_bblack },
@@ -148,7 +148,7 @@ namespace diag {
                                                species_npart.end(),
                                                static_cast<npart_t>(0));
       const auto timer_diag = timers.printAll(timer_flags, total_npart, ncells);
-      CallOnce([&]() {
+      CallOnce([&] {
         ss << '\n' << timer_diag << '\n';
       });
     }
@@ -156,7 +156,7 @@ namespace diag {
     // particle counts
     if (diag_flags & Diag::Species) {
 #if defined(MPI_ENABLED)
-      CallOnce([&]() {
+      CallOnce([&] {
         ss << fmt::alignedTable(
           { "[PARTICLE SPECIES]", "[TOTAL]", "[% MIN", "MAX]", "[MIN", "MAX]" },
           { c_bblack, c_bblack, c_bblack, c_bblack, c_bblack, c_bblack },
@@ -166,7 +166,7 @@ namespace diag {
           c_reset);
       });
 #else
-      CallOnce([&]() {
+      CallOnce([&] {
         ss << fmt::alignedTable({ "[PARTICLE SPECIES]", "[TOTAL]", "[% TOT]" },
                                 { c_bblack, c_bblack, c_bblack },
                                 { 0, 37, 45 },
@@ -230,7 +230,7 @@ namespace diag {
           c_reset);
 #endif
       }
-      CallOnce([&]() {
+      CallOnce([&] {
         ss << '\n';
       });
     }
@@ -238,13 +238,13 @@ namespace diag {
     // progress bar
     if (diag_flags & Diag::Progress) {
       const auto progbar = pbar::ProgressBar(time_history, step, tot_steps, diag_flags);
-      CallOnce([&]() {
+      CallOnce([&] {
         ss << progbar;
       });
     }
 
     // separator
-    CallOnce([&]() {
+    CallOnce([&] {
       ss << std::setw(80) << std::setfill('.') << "" << '\n' << '\n';
     });
 

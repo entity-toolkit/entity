@@ -3,6 +3,7 @@
 
 #include "arch/kokkos_aliases.h"
 #include "utils/error.h"
+#include "utils/formatting.h"
 #include "utils/numeric.h"
 
 #include "metrics/minkowski.h"
@@ -19,8 +20,10 @@
 #include <plog/Init.h>
 #include <plog/Log.h>
 
+#include <exception>
 #include <iostream>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 using namespace ntt;
@@ -59,7 +62,9 @@ void testPusher(const std::vector<ncells_t>& res) {
 
   M metric {
     res,
-    { { 0.0, (real_t)(res[0]) }, { 0.0, (real_t)(res[1]) }, { 0.0, (real_t)(res[2]) } },
+    { { 0.0, static_cast<real_t>(res[0]) },
+      { 0.0, static_cast<real_t>(res[1]) },
+      { 0.0, static_cast<real_t>(res[2]) } },
     {}
   };
 
@@ -85,9 +90,9 @@ void testPusher(const std::vector<ncells_t>& res) {
   const real_t b_mag  = math::sqrt(NORM_SQR(bx1, bx2, bx3));
   const real_t upar_0 = DOT(ux1_0, ux2_0, ux3_0, bx1, bx2, bx3) / b_mag;
 
-  const real_t ux1_expect = bx1 * upar_0 / (b_mag);
-  const real_t ux2_expect = bx2 * upar_0 / (b_mag);
-  const real_t ux3_expect = bx3 * upar_0 / (b_mag);
+  const real_t ux1_expect = bx1 * upar_0 / b_mag;
+  const real_t ux2_expect = bx2 * upar_0 / b_mag;
+  const real_t ux3_expect = bx3 * upar_0 / b_mag;
 
   Kokkos::parallel_for(
     "init 3D",
@@ -120,9 +125,9 @@ void testPusher(const std::vector<ncells_t>& res) {
   array_t<real_t*>   weight { "weight", 2 };
   array_t<short*>    tag { "tag", 2 };
 
-  put_value<int>(i1, (int)(x1_0), 0);
-  put_value<int>(i2, (int)(x2_0), 0);
-  put_value<int>(i3, (int)(x3_0), 0);
+  put_value<int>(i1, static_cast<int>(x1_0), 0);
+  put_value<int>(i2, static_cast<int>(x2_0), 0);
+  put_value<int>(i3, static_cast<int>(x3_0), 0);
   put_value<prtldx_t>(dx1, (prtldx_t)(x1_0 - math::floor(x1_0)), 0);
   put_value<prtldx_t>(dx2, (prtldx_t)(x2_0 - math::floor(x2_0)), 0);
   put_value<prtldx_t>(dx3, (prtldx_t)(x3_0 - math::floor(x3_0)), 0);
@@ -131,9 +136,9 @@ void testPusher(const std::vector<ncells_t>& res) {
   put_value<real_t>(ux3, ux3_0, 0);
   put_value<short>(tag, ParticleTag::alive, 0);
 
-  put_value<int>(i1, (int)(x1_0), 1);
-  put_value<int>(i2, (int)(x2_0), 1);
-  put_value<int>(i3, (int)(x3_0), 1);
+  put_value<int>(i1, static_cast<int>(x1_0), 1);
+  put_value<int>(i2, static_cast<int>(x2_0), 1);
+  put_value<int>(i3, static_cast<int>(x3_0), 1);
   put_value<prtldx_t>(dx1, (prtldx_t)(x1_0 - math::floor(x1_0)), 1);
   put_value<prtldx_t>(dx2, (prtldx_t)(x2_0 - math::floor(x2_0)), 1);
   put_value<prtldx_t>(dx3, (prtldx_t)(x3_0 - math::floor(x3_0)), 1);

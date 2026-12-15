@@ -12,7 +12,9 @@
 #include "archetypes/particle_injector.h"
 #include "archetypes/spatial_dist.h"
 #include "archetypes/utils.h"
+#include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
+#include "framework/parameters/parameters.h"
 
 namespace user {
   using namespace ntt;
@@ -43,7 +45,7 @@ namespace user {
       , cs_y { cs_y } {}
 
     Inline auto bx1(const coord_t<D>& x_Ph) const -> real_t {
-      return bg_B * (math::tanh((x_Ph[1] - cs_y) / cs_width));
+      return bg_B * math::tanh((x_Ph[1] - cs_y) / cs_width);
     }
 
     Inline auto bx3(const coord_t<D>&) const -> real_t {
@@ -70,11 +72,11 @@ namespace user {
       , cs_y { cs_y } {}
 
     Inline auto bx1(const coord_t<D>& x_Ph) const -> real_t {
-      return bg_B * (math::tanh((x_Ph[1] - cs_y) / cs_width));
+      return bg_B * math::tanh((x_Ph[1] - cs_y) / cs_width);
     }
 
     Inline auto bx2(const coord_t<D>& x_Ph) const -> real_t {
-      return beta_rec * bg_B * (math::tanh((x_Ph[0] - cs_x) / cs_width));
+      return beta_rec * bg_B * math::tanh((x_Ph[0] - cs_x) / cs_width);
     }
 
     Inline auto bx3(const coord_t<D>&) const -> real_t {
@@ -106,7 +108,7 @@ namespace user {
       , cs_y { cs_y } {}
 
     Inline auto bx1(const coord_t<D>& x_Ph) const -> real_t {
-      return bg_B * (math::tanh((x_Ph[1] - cs_y) / cs_width));
+      return bg_B * math::tanh((x_Ph[1] - cs_y) / cs_width);
     }
 
     Inline auto bx2(const coord_t<D>&) const -> real_t {
@@ -199,8 +201,8 @@ namespace user {
 
       const auto sigma = params.template get<real_t>("scales.sigma0");
       const auto c_omp = params.template get<real_t>("scales.skindepth0");
-      const auto cs_drift_beta = math::sqrt(sigma) * c_omp /
-                                 (cs_width * cs_overdensity);
+      const auto cs_drift_beta  = math::sqrt(sigma) * c_omp /
+                                  (cs_width * cs_overdensity);
       const auto cs_drift_gamma = ONE / math::sqrt(ONE - SQR(cs_drift_beta));
       const auto cs_drift_u     = cs_drift_beta * cs_drift_gamma;
       const auto cs_temperature = HALF * sigma / cs_overdensity;

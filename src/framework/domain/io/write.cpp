@@ -4,11 +4,11 @@
 #include "traits/metric.h"
 #include "utils/error.h"
 #include "utils/log.h"
+#include "utils/param_container.h"
 
 #include "framework/domain/domain.h"
 #include "framework/domain/mesh.h"
 #include "framework/domain/metadomain.h"
-#include "framework/parameters/parameters.h"
 #include "framework/specialization_registry.h"
 
 #include <Kokkos_Core.hpp>
@@ -25,7 +25,7 @@
 namespace ntt {
 
   template <SimEngine::type S, MetricClass M>
-  auto Metadomain<S, M>::Write(const SimulationParams&      params,
+  auto Metadomain<S, M>::Write(const prm::Parameters&       params,
                                timestep_t                   current_step,
                                timestep_t                   finished_step,
                                simtime_t                    current_time,
@@ -36,21 +36,21 @@ namespace ntt {
       l_subdomain_indices().size() != 1,
       "Output for now is only supported for one subdomain per rank",
       HERE);
-    const auto write_fields = params.template get<bool>(
-                                "output.fields.enable") and
-                              g_writer.shouldWrite("fields",
-                                                   finished_step,
-                                                   finished_time);
+    const auto write_fields    = params.template get<bool>(
+                                   "output.fields.enable") and
+                                 g_writer.shouldWrite("fields",
+                                                      finished_step,
+                                                      finished_time);
     const auto write_particles = params.template get<bool>(
                                    "output.particles.enable") and
                                  g_writer.shouldWrite("particles",
                                                       finished_step,
                                                       finished_time);
-    const auto write_spectra = params.template get<bool>(
-                                 "output.spectra.enable") and
-                               g_writer.shouldWrite("spectra",
-                                                    finished_step,
-                                                    finished_time);
+    const auto write_spectra   = params.template get<bool>(
+                                   "output.spectra.enable") and
+                                 g_writer.shouldWrite("spectra",
+                                                      finished_step,
+                                                      finished_time);
     const auto extension = params.template get<std::string>("output.format");
     if (not(write_fields or write_particles or write_spectra) and
         extension != "disabled") {
@@ -96,7 +96,7 @@ namespace ntt {
 
   // NOLINTBEGIN(bugprone-macro-parentheses)
 #define METADOMAIN_OUTPUT(S, M, D)                                             \
-  template auto Metadomain<S, M<D>>::Write(const SimulationParams&,            \
+  template auto Metadomain<S, M<D>>::Write(const prm::Parameters&,             \
                                            timestep_t,                         \
                                            timestep_t,                         \
                                            simtime_t,                          \

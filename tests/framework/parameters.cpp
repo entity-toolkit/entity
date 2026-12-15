@@ -11,12 +11,19 @@
 
 #include <toml11/toml.hpp>
 
+#include <cmath>
 #include <cstdio>
+#include <exception>
 #include <iostream>
+#include <map>
+#include <string>
+#include <type_traits>
+#include <vector>
 
 using namespace toml::literals::toml_literals;
 
-const auto mink_1d = u8R"(
+auto mink_1d() -> toml::value {
+  return u8R"(
 [simulation]
   name = "mink1d"
   engine = "srpic"
@@ -103,8 +110,10 @@ const auto mink_1d = u8R"(
     stride = 100
     interval_time = 0.01
 )"_toml;
+}
 
-const auto sph_2d = u8R"(
+auto sph_2d() -> toml::value {
+  return u8R"(
 [simulation]
   name = "sph2d"
   engine = "srpic"
@@ -192,8 +201,10 @@ const auto sph_2d = u8R"(
 [setup]
 
 )"_toml;
+}
 
-const auto qks_2d = u8R"(
+auto qks_2d() -> toml::value {
+  return u8R"(
 [simulation]
   name = "qks2d"
   engine = "grpic"
@@ -244,6 +255,7 @@ const auto qks_2d = u8R"(
 
 [setup]
 )"_toml;
+}
 
 template <typename T>
 void assert_equal(const T& a, const T& b, const std::string& msg) {
@@ -275,10 +287,11 @@ auto main(int argc, char* argv[]) -> int {
     using namespace ntt;
 
     {
-      auto params_mink_1d = SimulationParams();
-      params_mink_1d.setImmutableParams(mink_1d);
-      params_mink_1d.setMutableParams(mink_1d);
-      params_mink_1d.setSetupParams(mink_1d);
+      auto       params_mink_1d = SimulationParams();
+      const auto mink_1d_toml   = mink_1d();
+      params_mink_1d.setImmutableParams(mink_1d_toml);
+      params_mink_1d.setMutableParams(mink_1d_toml);
+      params_mink_1d.setSetupParams(mink_1d_toml);
       params_mink_1d.checkPromises();
 
       assert_equal<Metric>(params_mink_1d.get<Metric>("grid.metric.metric"),
@@ -290,10 +303,10 @@ auto main(int argc, char* argv[]) -> int {
         "simulation.engine");
 
       assert_equal(params_mink_1d.get<real_t>("scales.dx0"),
-                   (real_t)0.0078125,
+                   static_cast<real_t>(0.0078125),
                    "scales.dx0");
       assert_equal(params_mink_1d.get<real_t>("scales.V0"),
-                   (real_t)0.0078125,
+                   static_cast<real_t>(0.0078125),
                    "scales.V0");
       boundaries_t<FldsBC> fbc = {
         { FldsBC::MATCH, FldsBC::MATCH }
@@ -312,11 +325,11 @@ auto main(int argc, char* argv[]) -> int {
         "grid.boundaries.fields.size()");
       assert_equal(
         params_mink_1d.get<boundaries_t<real_t>>("grid.boundaries.match.ds")[0].first,
-        (real_t)0.025,
+        static_cast<real_t>(0.025),
         "grid.boundaries.match.ds[0].first");
       assert_equal(
         params_mink_1d.get<boundaries_t<real_t>>("grid.boundaries.match.ds")[0].second,
-        (real_t)0.1,
+        static_cast<real_t>(0.1),
         "grid.boundaries.match.ds[0].first");
 
       const auto species = params_mink_1d.get<std::vector<ParticleSpecies>>(
@@ -359,7 +372,7 @@ auto main(int argc, char* argv[]) -> int {
       assert_equal<unsigned short>(species[1].npld_r(), 0, "species[1].npld_r");
 
       assert_equal<real_t>(params_mink_1d.get<real_t>("setup.myfloat"),
-                           (real_t)(1e-2),
+                           static_cast<real_t>(1e-2),
                            "setup.myfloat");
       assert_equal<int>(params_mink_1d.get<int>("setup.myint"), 123, "setup.myint");
       assert_equal<bool>(params_mink_1d.get<bool>("setup.mybool"),
@@ -382,47 +395,48 @@ auto main(int argc, char* argv[]) -> int {
 
       assert_equal<real_t>(
         params_mink_1d.get<real_t>("algorithms.fieldsolver.delta_x"),
-        (real_t)(1.0),
+        static_cast<real_t>(1.0),
         "algorithms.fieldsolver.delta_x");
       assert_equal<real_t>(
         params_mink_1d.get<real_t>("algorithms.fieldsolver.delta_y"),
-        (real_t)(2.0),
+        static_cast<real_t>(2.0),
         "algorithms.fieldsolver.delta_y");
       assert_equal<real_t>(
         params_mink_1d.get<real_t>("algorithms.fieldsolver.delta_z"),
-        (real_t)(3.0),
+        static_cast<real_t>(3.0),
         "algorithms.fieldsolver.delta_z");
       assert_equal<real_t>(
         params_mink_1d.get<real_t>("algorithms.fieldsolver.beta_xy"),
-        (real_t)(4.0),
+        static_cast<real_t>(4.0),
         "algorithms.fieldsolver.beta_xy");
       assert_equal<real_t>(
         params_mink_1d.get<real_t>("algorithms.fieldsolver.beta_yx"),
-        (real_t)(5.0),
+        static_cast<real_t>(5.0),
         "algorithms.fieldsolver.beta_yx");
       assert_equal<real_t>(
         params_mink_1d.get<real_t>("algorithms.fieldsolver.beta_xz"),
-        (real_t)(6.0),
+        static_cast<real_t>(6.0),
         "algorithms.fieldsolver.beta_xz");
       assert_equal<real_t>(
         params_mink_1d.get<real_t>("algorithms.fieldsolver.beta_zx"),
-        (real_t)(7.0),
+        static_cast<real_t>(7.0),
         "algorithms.fieldsolver.beta_zx");
       assert_equal<real_t>(
         params_mink_1d.get<real_t>("algorithms.fieldsolver.beta_yz"),
-        (real_t)(8.0),
+        static_cast<real_t>(8.0),
         "algorithms.fieldsolver.beta_yz");
       assert_equal<real_t>(
         params_mink_1d.get<real_t>("algorithms.fieldsolver.beta_zy"),
-        (real_t)(9.0),
+        static_cast<real_t>(9.0),
         "algorithms.fieldsolver.beta_zy");
     }
 
     {
-      auto params_sph_2d = SimulationParams();
-      params_sph_2d.setImmutableParams(sph_2d);
-      params_sph_2d.setMutableParams(sph_2d);
-      params_sph_2d.setSetupParams(sph_2d);
+      auto       params_sph_2d = SimulationParams();
+      const auto sph_2d_toml   = sph_2d();
+      params_sph_2d.setImmutableParams(sph_2d_toml);
+      params_sph_2d.setMutableParams(sph_2d_toml);
+      params_sph_2d.setSetupParams(sph_2d_toml);
       params_sph_2d.checkPromises();
 
       assert_equal<Metric>(params_sph_2d.get<Metric>("grid.metric.metric"),
@@ -439,13 +453,13 @@ auto main(int argc, char* argv[]) -> int {
       };
 
       assert_equal<real_t>(params_sph_2d.get<real_t>("scales.B0"),
-                           (real_t)(100.0),
+                           static_cast<real_t>(100.0),
                            "scales.B0");
       assert_equal<real_t>(params_sph_2d.get<real_t>("scales.sigma0"),
-                           (real_t)(1.0),
+                           static_cast<real_t>(1.0),
                            "scales.sigma0");
       assert_equal<real_t>(params_sph_2d.get<real_t>("scales.omegaB0"),
-                           (real_t)(100.0),
+                           static_cast<real_t>(100.0),
                            "scales.omegaB0");
 
       assert_equal<FldsBC>(
@@ -472,7 +486,7 @@ auto main(int argc, char* argv[]) -> int {
 
       assert_equal<real_t>(
         params_sph_2d.get<boundaries_t<real_t>>("grid.boundaries.match.ds")[0].second,
-        (real_t)(defaults::bc::match::ds_frac * 19.0),
+        static_cast<real_t>(defaults::bc::match::ds_frac * 19.0),
         "grid.boundaries.match.ds");
 
       assert_equal(params_sph_2d.get<bool>("particles.use_weights"),
@@ -480,33 +494,33 @@ auto main(int argc, char* argv[]) -> int {
                    "particles.use_weights");
 
       assert_equal(params_sph_2d.get<real_t>("algorithms.gca.e_ovr_b_max"),
-                   (real_t)0.95,
+                   static_cast<real_t>(0.95),
                    "algorithms.gca.e_ovr_b_max");
       assert_equal(params_sph_2d.get<real_t>("algorithms.gca.larmor_max"),
-                   (real_t)0.025,
+                   static_cast<real_t>(0.025),
                    "algorithms.gca.larmor_max");
 
       assert_equal(
         params_sph_2d.get<real_t>("radiation.drag.synchrotron.gamma_rad"),
-        (real_t)50.0,
+        static_cast<real_t>(50.0),
         "radiation.drag.synchrotron.gamma_rad");
 
       assert_equal(
         params_sph_2d.get<real_t>("radiation.drag.compton.gamma_rad"),
-        (real_t)20.0,
+        static_cast<real_t>(20.0),
         "radiation.drag.compton.gamma_rad");
 
       assert_equal(params_sph_2d.get<real_t>(
                      "radiation.emission.synchrotron.photon_energy_min"),
-                   (real_t)0.01,
+                   static_cast<real_t>(0.01),
                    "radiation.emission.synchrotron.photon_energy_min");
       assert_equal(
         params_sph_2d.get<real_t>("radiation.emission.synchrotron.gamma_qed"),
-        (real_t)100.0,
+        static_cast<real_t>(100.0),
         "radiation.emission.synchrotron.gamma_qed");
       assert_equal(params_sph_2d.get<real_t>(
                      "radiation.emission.synchrotron.photon_weight"),
-                   (real_t)10.0,
+                   static_cast<real_t>(10.0),
                    "radiation.emission.synchrotron.photon_weight");
       assert_equal<spidx_t>(params_sph_2d.get<spidx_t>(
                               "radiation.emission.synchrotron.photon_species"),
@@ -564,10 +578,11 @@ auto main(int argc, char* argv[]) -> int {
     }
 
     {
-      auto params_qks_2d = SimulationParams();
-      params_qks_2d.setImmutableParams(qks_2d);
-      params_qks_2d.setMutableParams(qks_2d);
-      params_qks_2d.setSetupParams(qks_2d);
+      auto       params_qks_2d = SimulationParams();
+      const auto qks_2d_toml   = qks_2d();
+      params_qks_2d.setImmutableParams(qks_2d_toml);
+      params_qks_2d.setMutableParams(qks_2d_toml);
+      params_qks_2d.setSetupParams(qks_2d_toml);
       params_qks_2d.checkPromises();
 
       assert_equal<Metric>(params_qks_2d.get<Metric>("grid.metric.metric"),
@@ -583,17 +598,17 @@ auto main(int argc, char* argv[]) -> int {
                           "grid.metric.coord");
 
       assert_equal<real_t>(params_qks_2d.get<real_t>("grid.metric.qsph_r0"),
-                           (real_t)(0.0),
+                           static_cast<real_t>(0.0),
                            "grid.metric.qsph_r0");
       assert_equal<real_t>(params_qks_2d.get<real_t>("grid.metric.qsph_h"),
-                           (real_t)(0.25),
+                           static_cast<real_t>(0.25),
                            "grid.metric.qsph_h");
 
       assert_equal<real_t>(params_qks_2d.get<real_t>("grid.metric.ks_a"),
-                           (real_t)(0.99),
+                           static_cast<real_t>(0.99),
                            "grid.metric.ks_a");
       assert_equal<real_t>(params_qks_2d.get<real_t>("grid.metric.ks_rh"),
-                           (real_t)((1.0 + std::sqrt(1 - 0.99 * 0.99))),
+                           static_cast<real_t>((1.0 + std::sqrt(1 - 0.99 * 0.99))),
                            "grid.metric.ks_rh");
 
       const auto expect = std::map<std::string, real_t> {
@@ -609,11 +624,11 @@ auto main(int argc, char* argv[]) -> int {
 
       assert_equal<real_t>(
         params_qks_2d.get<real_t>("algorithms.gr.pusher_eps"),
-        (real_t)(1e-6),
+        static_cast<real_t>(1e-6),
         "algorithms.gr.pusher_eps");
       assert_equal<unsigned short>(
         params_qks_2d.get<unsigned short>("algorithms.gr.pusher_niter"),
-        (unsigned short)(5),
+        static_cast<unsigned short>(5),
         "algorithms.gr.pusher_niter");
 
       boundaries_t<PrtlBC> pbc = {
@@ -622,13 +637,13 @@ auto main(int argc, char* argv[]) -> int {
       };
 
       assert_equal<real_t>(params_qks_2d.get<real_t>("scales.B0"),
-                           (real_t)(1000.0),
+                           static_cast<real_t>(1000.0),
                            "scales.B0");
       assert_equal<real_t>(params_qks_2d.get<real_t>("scales.sigma0"),
-                           (real_t)(10000.0),
+                           static_cast<real_t>(10000.0),
                            "scales.sigma0");
       assert_equal<real_t>(params_qks_2d.get<real_t>("scales.omegaB0"),
-                           (real_t)(1000.0),
+                           static_cast<real_t>(1000.0),
                            "scales.omegaB0");
 
       assert_equal<PrtlBC>(
@@ -655,7 +670,7 @@ auto main(int argc, char* argv[]) -> int {
 
       assert_equal<real_t>(
         params_qks_2d.get<boundaries_t<real_t>>("grid.boundaries.match.ds")[0].second,
-        (real_t)(defaults::bc::match::ds_frac * (100.0 - 0.8)),
+        static_cast<real_t>(defaults::bc::match::ds_frac * (100.0 - 0.8)),
         "grid.boundaries.match.ds");
 
       const auto species = params_qks_2d.get<std::vector<ParticleSpecies>>(

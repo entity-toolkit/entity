@@ -1,8 +1,11 @@
 #include "utils/comparators.h"
 
+#include "global.h"
+
 #include "utils/error.h"
 
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <string>
 
@@ -41,10 +44,13 @@ auto main() -> int {
     raise::ErrorIf(ulp_eq(f1, f2) && cmp::AlmostEqual(f1, f2, 1e-8f),
                    "Wrong comparison with ULP-1 #f4",
                    HERE);
-    raise::ErrorIf(ulp_eq(f1, std::nexttoward(f1, +INFINITY)) &&
-                     cmp::AlmostEqual(f1, std::nexttoward(f1, +INFINITY), 1e-8f),
-                   "Wrong comparison with ULP-1 #f5",
-                   HERE);
+    raise::ErrorIf(
+      ulp_eq(f1, std::nextafter(f1, std::numeric_limits<float>::infinity())) &&
+        cmp::AlmostEqual(f1,
+                         std::nextafter(f1, std::numeric_limits<float>::infinity()),
+                         1e-8f),
+      "Wrong comparison with ULP-1 #f5",
+      HERE);
   }
 
   {

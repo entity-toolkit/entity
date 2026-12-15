@@ -26,6 +26,9 @@
   #include <mpi.h>
 #endif
 
+#include <cctype>
+#include <cstddef>
+#include <cstdint>
 #include <fstream>
 #include <iomanip>
 #include <string>
@@ -40,8 +43,8 @@ namespace stats {
     StatsID           m_id { StatsID::INVALID };
 
   public:
-    std::vector<std::vector<uint8_t>> comp;
-    std::vector<spidx_t>              species;
+    std::vector<std::vector<std::uint8_t>> comp;
+    std::vector<spidx_t>                   species;
 
     OutputStats(const std::string&, bool);
 
@@ -84,14 +87,14 @@ namespace stats {
         if (id() == StatsID::E2 || id() == StatsID::B2) {
           tmp = fmt::format("%ci^2", tmp[0]);
         } else {
-          tmp += "i";
+          tmp += 'i';
         }
       }
       if (not species.empty()) {
-        tmp += "_";
+        tmp += '_';
         for (auto& s : species) {
           tmp += std::to_string(s);
-          tmp += "_";
+          tmp += '_';
         }
         tmp.pop_back();
       }
@@ -128,10 +131,10 @@ namespace stats {
           tmp += std::to_string(c);
         }
         if (not species.empty()) {
-          tmp += "_";
+          tmp += '_';
           for (auto& s : species) {
             tmp += std::to_string(s);
-            tmp += "_";
+            tmp += '_';
           }
           tmp.pop_back();
         }

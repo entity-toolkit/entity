@@ -14,6 +14,9 @@
 #include "framework/domain/metadomain.h"
 #include "framework/parameters/parameters.h"
 
+#include <cstddef>
+#include <vector>
+
 namespace user {
   using namespace ntt;
   using prmvec_t = std::vector<real_t>;

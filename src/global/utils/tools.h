@@ -13,8 +13,8 @@
  *   - tools::
  */
 
-#ifndef UTILS_TOOLS_H
-#define UTILS_TOOLS_H
+#ifndef GLOBAL_UTILS_TOOLS_H
+#define GLOBAL_UTILS_TOOLS_H
 
 #include "global.h"
 
@@ -24,7 +24,9 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <numeric>
+#include <string>
 #include <tuple>
 #include <vector>
 
@@ -109,7 +111,9 @@ namespace tools {
    */
   inline auto divideInProportions2D(unsigned int ntot, unsigned int s1, unsigned int s2)
     -> std::tuple<unsigned int, unsigned int> {
-    auto n1 = (unsigned int)(std::sqrt((double)ntot * (double)s1 / (double)s2));
+    auto n1 = static_cast<unsigned int>(
+      std::sqrt(static_cast<double>(ntot) * static_cast<double>(s1) /
+                static_cast<double>(s2)));
     if (n1 == 0) {
       return { 1, ntot };
     } else if (n1 > ntot) {
@@ -135,8 +139,9 @@ namespace tools {
                                     unsigned int s2,
                                     unsigned int s3)
     -> std::tuple<unsigned int, unsigned int, unsigned int> {
-    auto n1 = (unsigned int)(std::cbrt(
-      (double)ntot * (double)(SQR(s1)) / (double)(s2 * s3)));
+    auto n1 = static_cast<unsigned int>(
+      std::cbrt(static_cast<double>(ntot) * static_cast<double>(SQR(s1)) /
+                static_cast<double>(s2 * s3)));
     if (n1 > ntot) {
       return { ntot, 1, 1 };
     } else {
@@ -350,4 +355,4 @@ namespace tools {
 
 } // namespace tools
 
-#endif // UTILS_TOOLS_H
+#endif // GLOBAL_UTILS_TOOLS_H
