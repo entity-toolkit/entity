@@ -64,7 +64,7 @@
 namespace ntt {
 
   template <class PG, SimEngine::type S, class M>
-  concept PGenClass = requires(prm::Parameters& p, Metadomain<S, M>& m) {
+  concept PGenClass = requires(SimulationParams& p, Metadomain<S, M>& m) {
     PG { p, m };
   };
 
