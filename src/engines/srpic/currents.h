@@ -44,7 +44,7 @@ namespace ntt::srpic {
                          real_t                                 dt) {
     Kokkos::parallel_for("CurrentsDeposit",
                          species.rangeActiveParticles(),
-                         kernel::DepositCurrents_kernel<SimEngine::SRPIC, M, O>(
+                         kernel::currents::Deposit_kernel<SimEngine::SRPIC, M, O>(
                            scatter_cur,
                            species,
                            local_metric,
@@ -86,10 +86,11 @@ namespace ntt::srpic {
                    "with ntiles_total",
                    HERE);
 
-    auto deposit_kernel = kernel::DepositCurrentsTiled_kernel<SimEngine::SRPIC, M, O, T> {
-      cur, species, local_metric,   static_cast<real_t>(species.charge()),
-      dt,  layout,  species.npart()
-    };
+    auto deposit_kernel =
+      kernel::currents::DepositTiled_kernel<SimEngine::SRPIC, M, O, T> {
+        cur, species, local_metric,   static_cast<real_t>(species.charge()),
+        dt,  layout,  species.npart()
+      };
 
     const auto scratch = Kokkos::PerTeam(decltype(deposit_kernel)::scratch_bytes());
 
@@ -141,7 +142,7 @@ namespace ntt::srpic {
         "CurrentsDepositTiledTail",
         CreateParticleRangePolicy<Dim::_1D>({ layout.npart_partitioned },
                                             { species.npart() }),
-        kernel::DepositCurrents_kernel<SimEngine::SRPIC, M, O>(
+        kernel::currents::Deposit_kernel<SimEngine::SRPIC, M, O>(
           scatter_cur,
           species,
           local_metric,

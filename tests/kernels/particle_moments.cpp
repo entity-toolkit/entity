@@ -1,9 +1,8 @@
-#include "kernels/particle_moments.hpp"
-
 #include "enums.h"
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+#include "traits/metric.h"
 #include "utils/comparators.h"
 #include "utils/formatting.h"
 #include "utils/numeric.h"
@@ -11,7 +10,8 @@
 #include "metrics/minkowski.h"
 
 #include "framework/containers/particles.h"
-#include "kernels/reduced_stats.hpp"
+#include "kernels/deposition/moments/functors.h"
+#include "kernels/deposition/moments/kernel.hpp"
 
 #include <Kokkos_Core.hpp>
 #include <Kokkos_ScatterView.hpp>
@@ -27,6 +27,7 @@
 
 using namespace ntt;
 using namespace metric;
+namespace km = kernel::moments;
 
 void errorIf(bool condition, const std::string& message) {
   if (condition) {
@@ -43,6 +44,17 @@ void put_value(array_t<T*>& arr, T v, prtlidx_t p) {
 }
 
 inline static constexpr auto epsilon = std::numeric_limits<real_t>::epsilon();
+
+// sums the single-component moment `MF` over the first `npart` particles
+template <MetricClass M, km::MomentFunctor MF>
+auto reduce(const MF& functor, const M& metric, npart_t npart) -> real_t {
+  real_t sum = ZERO;
+  Kokkos::parallel_reduce("ReduceMoment",
+                          npart,
+                          km::Reduce_kernel<M, MF>(functor, metric, false),
+                          sum);
+  return sum;
+}
 
 template <SimEngine::type S, typename M>
 void testParticleMoments(const std::vector<ncells_t>&         res,
@@ -67,7 +79,10 @@ void testParticleMoments(const std::vector<ncells_t>&         res,
   const auto nx1 = res[0];
   const auto nx2 = res[1];
 
-  ndfield_t<Dim::_2D, 3> buff { "buff", nx1 + 2 * N_GHOSTS, nx2 + 2 * N_GHOSTS };
+  // T^00, T^01, T^02, T^03
+  constexpr std::uint8_t NT = 4;
+
+  ndfield_t<Dim::_2D, NT> buff { "buff", nx1 + 2 * N_GHOSTS, nx2 + 2 * N_GHOSTS };
   Particles<M::Dim, M::CoordType> particles { 1u,
                                               "test",
                                               1.0f,
@@ -81,10 +96,10 @@ void testParticleMoments(const std::vector<ncells_t>&         res,
                                               EmissionType::NONE,
                                               0,
                                               0 };
+  const npart_t                   npart = 10;
 
-  const bool   use_weights = false;
-  const real_t inv_n0      = 1.0;
-
+  // two alive particles (#0 and #4) with |u|^2 = 14, i.e., gamma^2 = 15; the
+  // rest are dead (tag defaults to 0)
   put_value<int>(particles.i1, 5, 0);
   put_value<int>(particles.i2, 4, 0);
   put_value<prtldx_t>(particles.dx1, static_cast<prtldx_t>(0.15), 0);
@@ -113,88 +128,35 @@ void testParticleMoments(const std::vector<ncells_t>&         res,
     };
   }
 
-  const std::vector<std::uint8_t> comp1 { 0, 1 };
-  const std::vector<std::uint8_t> comp2 { 0, 2 };
-  const std::vector<std::uint8_t> comp3 { 0, 3 };
-  const std::uint8_t              window = 1;
+  using T_t = km::StressEnergy<S, M, NT>;
+  const T_t t_functor { particles,
+                        metric,
+                        { { { 0, 0 }, { 0, 1 }, { 0, 2 }, { 0, 3 } } } };
+  const km::DepositOptions opts { .inv_n0          = ONE,
+                                  .use_weights     = false,
+                                  .smoothing_order = 1,
+                                  .smoothing_method = OutputSmoothingType::SPLINE };
 
   auto scatter_buff = Kokkos::Experimental::create_scatter_view(buff);
-  Kokkos::parallel_for(
-    "ParticleMoments",
-    10,
-    kernel::ParticleMoments_kernel<S, M, FldsID::T, 3>(comp1,
-                                                       scatter_buff,
-                                                       0,
-                                                       particles,
-                                                       use_weights,
-                                                       metric,
-                                                       boundaries,
-                                                       nx2,
-                                                       inv_n0,
-                                                       window));
-
-  Kokkos::parallel_for(
-    "ParticleMoments",
-    10,
-    kernel::ParticleMoments_kernel<S, M, FldsID::T, 3>(comp2,
-                                                       scatter_buff,
-                                                       1,
-                                                       particles,
-                                                       use_weights,
-                                                       metric,
-                                                       boundaries,
-                                                       nx2,
-                                                       inv_n0,
-                                                       window));
-  Kokkos::parallel_for(
-    "ParticleMoments",
-    10,
-    kernel::ParticleMoments_kernel<S, M, FldsID::T, 3>(comp3,
-                                                       scatter_buff,
-                                                       2,
-                                                       particles,
-                                                       use_weights,
-                                                       metric,
-                                                       boundaries,
-                                                       nx2,
-                                                       inv_n0,
-                                                       window));
-
-  real_t n = ZERO, npart = ZERO, rho = ZERO, t00 = ZERO;
-  Kokkos::parallel_reduce(
-    "ReducedParticleMoments",
-    10,
-    kernel::ReducedParticleMoments_kernel<S, M, StatsID::N>({},
-                                                            particles,
-                                                            use_weights,
-                                                            metric),
-    n);
-
-  Kokkos::parallel_reduce(
-    "ReducedParticleMoments",
-    10,
-    kernel::ReducedParticleMoments_kernel<S, M, StatsID::Npart>({},
-                                                                particles,
-                                                                use_weights,
-                                                                metric),
-    npart);
-  Kokkos::parallel_reduce(
-    "ReducedParticleMoments",
-    10,
-    kernel::ReducedParticleMoments_kernel<S, M, StatsID::Rho>({},
-                                                              particles,
-                                                              use_weights,
-                                                              metric),
-    rho);
-  Kokkos::parallel_reduce(
-    "ReducedParticleMoments",
-    10,
-    kernel::ReducedParticleMoments_kernel<S, M, StatsID::T>({ 0u, 0u },
-                                                            particles,
-                                                            use_weights,
-                                                            metric),
-    t00);
+  Kokkos::parallel_for("DepositMoment",
+                       npart,
+                       km::Deposit_kernel<M, NT, T_t>(t_functor,
+                                                      scatter_buff,
+                                                      { 0, 1, 2, 3 },
+                                                      metric,
+                                                      boundaries,
+                                                      nx2,
+                                                      opts));
   Kokkos::Experimental::contribute(buff, scatter_buff);
+
+  const auto n           = reduce<M>(km::Number { particles }, metric, npart);
+  const auto npart_alive = reduce<M>(km::Nppc { particles }, metric, npart);
+  const auto rho         = reduce<M>(km::Rho { particles }, metric, npart);
+  const auto charge      = reduce<M>(km::Charge { particles }, metric, npart);
+  const auto t00         = reduce<M>(
+    km::StressEnergy<S, M, 1> { particles, metric, { { { 0, 0 } } } },
+    metric,
+    npart);
 
   auto i1_h = Kokkos::create_mirror_view(particles.i1);
   auto i2_h = Kokkos::create_mirror_view(particles.i2);
@@ -206,75 +168,59 @@ void testParticleMoments(const std::vector<ncells_t>&         res,
   const auto h2 = metric.sqrt_det_h({ static_cast<real_t>(i1_h(4)) + HALF,
                                       static_cast<real_t>(i2_h(4)) + HALF });
 
+  const auto check = [&](const std::string& what, real_t actual, real_t expected) {
+    errorIf(not cmp::AlmostEqual_host(actual, expected, epsilon * acc),
+            fmt::format("wrong %s %.12e %.12e for %dD %s",
+                        what.c_str(),
+                        actual,
+                        expected,
+                        metric.Dim,
+                        metric.Label));
+  };
+
   {
+    // the smoothing spreads particle #4 (i1 = 2) over the active cells i1 =
+    // 1..3, and particle #0 (i1 = 5) over i1 = 4..6: sum each over its cells
     auto buff_h = Kokkos::create_mirror_view(buff);
     Kokkos::deep_copy(buff_h, buff);
-    vec_t<Dim::_3D> v1 { ZERO };
-    vec_t<Dim::_3D> v2 { ZERO };
-    for (unsigned int idx1 = 0; idx1 < nx1 + 2 * N_GHOSTS; ++idx1) {
-      for (unsigned int idx2 = 0; idx2 < nx2 + 2 * N_GHOSTS; ++idx2) {
-        if (idx1 < 6) {
-          v2[0] += buff_h(idx1, idx2, 0) * h2;
-          v2[1] += buff_h(idx1, idx2, 1) * h2;
-          v2[2] += buff_h(idx1, idx2, 2) * h2;
-        } else {
-          v1[0] += buff_h(idx1, idx2, 0) * h1;
-          v1[1] += buff_h(idx1, idx2, 1) * h1;
-          v1[2] += buff_h(idx1, idx2, 2) * h1;
+    real_t T0[2][NT] { { ZERO } };
+    for (auto idx1 = 0u; idx1 < nx1 + 2 * N_GHOSTS; ++idx1) {
+      const auto prtl = (static_cast<int>(idx1) - static_cast<int>(N_GHOSTS) < 4)
+                          ? 1
+                          : 0;
+      const auto h = (prtl == 0) ? h1 : h2;
+      for (auto idx2 = 0u; idx2 < nx2 + 2 * N_GHOSTS; ++idx2) {
+        for (auto c = 0u; c < NT; ++c) {
+          T0[prtl][c] += buff_h(idx1, idx2, c) * h;
         }
       }
     }
-    const real_t gammaSQR_1 = ONE + v1[0] * v1[0] + v1[1] * v1[1] + v1[2] * v1[2];
-    const real_t gammaSQR_2 = ONE + v2[0] * v2[0] + v2[1] * v2[1] + v2[2] * v2[2];
 
-    const real_t gammaSQR_1_expect = 15.0;
-    const real_t gammaSQR_2_expect = 15.0;
+    const auto   gamma = static_cast<real_t>(math::sqrt(15.0));
+    // T^{0mu} = m u^mu, with m = 1
+    const real_t T0_expect[2][NT] {
+      { gamma,  1.0, -2.0,  3.0 },
+      { gamma, -3.0,  2.0, -1.0 }
+    };
+    for (auto prtl = 0u; prtl < 2; ++prtl) {
+      for (auto c = 0u; c < NT; ++c) {
+        check(fmt::format("deposited T0%u of particle #%u", c, prtl * 4),
+              T0[prtl][c],
+              T0_expect[prtl][c]);
+      }
+    }
 
-    const real_t n_expect   = 2.0;
-    const real_t t00_expect = static_cast<real_t>(2.0 * math::sqrt(15.0));
-
-    errorIf(not cmp::AlmostEqual_host(gammaSQR_1, gammaSQR_1_expect, epsilon * acc),
-            fmt::format("wrong gamma_1 %.12e %.12e for %dD %s",
-                        gammaSQR_1,
-                        gammaSQR_1_expect,
-                        metric.Dim,
-                        metric.Label));
-    errorIf(not cmp::AlmostEqual_host(gammaSQR_2, gammaSQR_2_expect, epsilon * acc),
-            fmt::format("wrong gamma_2 %.12e %.12e for %dD %s",
-                        gammaSQR_2,
-                        gammaSQR_2_expect,
-                        metric.Dim,
-                        metric.Label));
-
-    errorIf(not cmp::AlmostEqual_host(n, n_expect, epsilon * acc),
-            fmt::format("wrong n reduction %.12e %.12e for %dD %s",
-                        n,
-                        n_expect,
-                        metric.Dim,
-                        metric.Label));
-    errorIf(not cmp::AlmostEqual_host(npart, n_expect, epsilon * acc),
-            fmt::format("wrong npart reduction %.12e %.12e for %dD %s",
-                        npart,
-                        n_expect,
-                        metric.Dim,
-                        metric.Label));
-    errorIf(not cmp::AlmostEqual_host(rho, n_expect, epsilon * acc),
-            fmt::format("wrong rho reduction %.12e %.12e for %dD %s",
-                        rho,
-                        n_expect,
-                        metric.Dim,
-                        metric.Label));
-    errorIf(not cmp::AlmostEqual_host(t00, t00_expect, epsilon * acc),
-            fmt::format("wrong t00 reduction %.12e %.12e for %dD %s",
-                        t00,
-                        t00_expect,
-                        metric.Dim,
-                        metric.Label));
+    // m = q = 1 and unit weights
+    check("n reduction", n, 2.0);
+    check("npart reduction", npart_alive, 2.0);
+    check("rho reduction", rho, 2.0);
+    check("charge reduction", charge, 2.0);
+    check("t00 reduction", t00, TWO * gamma);
   }
 }
 
 auto main(int argc, char* argv[]) -> int {
-  Kokkos::initialize(argc, argv);
+  GlobalInitialize(argc, argv);
 
   try {
     using namespace ntt;
@@ -290,9 +236,9 @@ auto main(int argc, char* argv[]) -> int {
 
   } catch (std::exception& e) {
     std::cerr << e.what() << '\n';
-    Kokkos::finalize();
+    GlobalFinalize();
     return 1;
   }
-  Kokkos::finalize();
+  GlobalFinalize();
   return 0;
 }

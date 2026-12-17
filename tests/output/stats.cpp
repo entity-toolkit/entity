@@ -7,13 +7,17 @@
 
 #include <cstdint>
 #include <exception>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <vector>
 
-auto main() -> int {
+auto main(int argc, char* argv[]) -> int {
   using namespace stats;
   using namespace ntt;
+  GlobalInitialize(argc, argv);
   try {
     {
       const auto e = OutputStats("E^2", false);
@@ -109,9 +113,37 @@ auto main() -> int {
       raise::ErrorIf(custom.is_moment(), "Custom should not be a moment", HERE);
       raise::ErrorIf(custom.is_vector(), "Custom should not be a vector", HERE);
     }
+
+    {
+      // the header has one column per value written by Metadomain::WriteStats
+      const std::string fname { "test-stats-header.csv" };
+      std::filesystem::remove(fname);
+      Writer writer;
+      writer.defineStatsFilename(fname);
+      writer.defineStatsOutputs({ "N", "T00", "T0i_1", "E^2", "J.E" }, false);
+      writer.defineStatsOutputs({ "C2x_12" }, true);
+      writer.writeHeader();
+
+      std::ifstream file { fname };
+      std::string   header;
+      std::getline(file, header);
+      std::vector<std::string> columns;
+      std::stringstream        header_stream { header };
+      for (std::string column; std::getline(header_stream, column, ',');) {
+        columns.push_back(column.substr(column.find_first_not_of(' ')));
+      }
+      const std::vector<std::string> expected { "step",  "time",  "N",
+                                                "T00",   "T01_1", "T02_1",
+                                                "T03_1", "E1^2",  "E2^2",
+                                                "E3^2",  "J.E",   "C2x_12" };
+      raise::ErrorIf(columns != expected, "Wrong stats header: " + header, HERE);
+      std::filesystem::remove(fname);
+    }
   } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';
+    GlobalFinalize();
     return 1;
   }
+  GlobalFinalize();
   return 0;
 }

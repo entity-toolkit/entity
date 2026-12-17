@@ -344,7 +344,7 @@ namespace ntt {
                                               cellidx_t             idx,
                                               timestep_t            step,
                                               simtime_t             time,
-                                              const Domain<S, M>&   dom) {
+                                              Domain<S, M>&         dom) {
           m_pgen.CustomFieldOutput(name, buff, idx, step, time, dom);
         };
         print_output &= m_metadomain.Write(m_params,

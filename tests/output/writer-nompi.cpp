@@ -87,7 +87,7 @@ auto main(int argc, char* argv[]) -> int {
                               Coord::Cartesian);
       writer.defineFieldOutputs(SimEngine::SRPIC, { "E", "B", "Rho_1_3", "N_2" });
 
-      std::vector<std::size_t> addresses;
+      std::vector<idx_t> addresses;
       for (auto i = 0; i < 3; ++i) {
         field_names.push_back(writer.fieldWriters()[0].name(i));
         addresses.push_back(i);

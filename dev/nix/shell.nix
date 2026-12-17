@@ -42,6 +42,11 @@ pkgs.mkShell {
     + (if gpu != "NONE" then "-${pkgs.lib.toLower gpu}" else "")
     + (if mpi then "-mpi" else "");
   nativeBuildInputs = with pkgs; [
+    # clangd, clang-format, clang-tidy; must precede `kokkosPkg`, which
+    # propagates older ones (the default `clang-tools` and, for HIP, ROCm's
+    # clang-format), since the first one on PATH wins
+    llvmPackages_23.clang-tools
+
     zlib
     cmake
 

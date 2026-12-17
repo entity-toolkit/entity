@@ -135,7 +135,7 @@ namespace out {
     template <Dimension D, int N>
     void writeField(const std::vector<std::string>&,
                     const ndfield_t<D, N>&,
-                    const std::vector<std::size_t>&);
+                    const std::vector<idx_t>&);
 
     void writeParticleQuantity(const array_t<real_t*>&,
                                npart_t,

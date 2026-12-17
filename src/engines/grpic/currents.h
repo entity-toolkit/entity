@@ -41,9 +41,9 @@ namespace ntt::grpic {
                          const M&                               local_metric,
                          const scatter_ndfield_t<M::Dim, 3>&    scatter_cur,
                          real_t                                 dt) {
-    Kokkos::parallel_for("CurrentsDeposit",
+    Kokkos::parallel_for("currents::Deposit_kernel",
                          species.rangeActiveParticles(),
-                         kernel::DepositCurrents_kernel<SimEngine::GRPIC, M, O>(
+                         kernel::currents::Deposit_kernel<SimEngine::GRPIC, M, O>(
                            scatter_cur,
                            species,
                            local_metric,
@@ -62,10 +62,10 @@ namespace ntt::grpic {
    * half-step current). Requires the species to have been sorted with
    * `tiled_deposit` enabled (`tile_layout` populated by `SortSpatially`).
    *
-   * The deposit body (`kernel::DepositOneParticle<SimEngine::GRPIC, M, O>`)
-   * is the same shared math used by the flat path — it already carries the GR
-   * velocity-recovery branch — so the only engine-specific differences from
-   * SRPIC are the `SimEngine::GRPIC` tag and the `cur0` target.
+   * The deposit body (`kernel::currents::DepositOneParticle<SimEngine::GRPIC,
+   * M, O>`) is the same shared math used by the flat path — it already carries
+   * the GR velocity-recovery branch — so the only engine-specific differences
+   * from SRPIC are the `SimEngine::GRPIC` tag and the `cur0` target.
    *
    * Falls back to the flat kernel for the tail `[npart_partitioned, npart)`
    * exactly as SRPIC does; see the per-step coverage note in
@@ -90,10 +90,11 @@ namespace ntt::grpic {
                    "with ntiles_total",
                    HERE);
 
-    auto deposit_kernel = kernel::DepositCurrentsTiled_kernel<SimEngine::GRPIC, M, O, T> {
-      cur, species, local_metric,   static_cast<real_t>(species.charge()),
-      dt,  layout,  species.npart()
-    };
+    auto deposit_kernel =
+      kernel::currents::DepositTiled_kernel<SimEngine::GRPIC, M, O, T> {
+        cur, species, local_metric,   static_cast<real_t>(species.charge()),
+        dt,  layout,  species.npart()
+      };
 
     const auto scratch = Kokkos::PerTeam(decltype(deposit_kernel)::scratch_bytes());
 
@@ -128,7 +129,7 @@ namespace ntt::grpic {
       logger::Checkpoint(fmt::format("Tiled deposit: explicit team size %d", ts),
                          HERE);
     }
-    Kokkos::parallel_for("CurrentsDepositTiled", policy, deposit_kernel);
+    Kokkos::parallel_for("currents::DepositTiled", policy, deposit_kernel);
 
     // Particles appended since the last sort (injection / MPI receive on a
     // no-sort step) live past the partition and are not visited by any team
@@ -142,10 +143,10 @@ namespace ntt::grpic {
       auto cur_nc      = cur;
       auto scatter_cur = Kokkos::Experimental::create_scatter_view(cur_nc);
       Kokkos::parallel_for(
-        "CurrentsDepositTiledTail",
+        "currents::DepositTiledTail",
         CreateParticleRangePolicy<Dim::_1D>({ layout.npart_partitioned },
                                             { species.npart() }),
-        kernel::DepositCurrents_kernel<SimEngine::GRPIC, M, O>(
+        kernel::currents::Deposit_kernel<SimEngine::GRPIC, M, O>(
           scatter_cur,
           species,
           local_metric,

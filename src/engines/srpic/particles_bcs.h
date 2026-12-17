@@ -26,10 +26,11 @@
 #include "engines/srpic/utils.h"
 #include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
-#include "kernels/particle_moments.hpp"
+#include "kernels/deposition/moments/functors.h"
+
+#include "framework/routines/moments.hpp"
 
 #include <utility>
-#include <vector>
 
 namespace ntt::srpic {
 
@@ -57,56 +58,23 @@ namespace ntt::srpic {
     const auto nmax = params.template get<real_t>(
       "grid.boundaries.atmosphere.density");
 
-    Kokkos::deep_copy(domain.fields.bckp, ZERO);
-    auto scatter_bckp = Kokkos::Experimental::create_scatter_view(
-      domain.fields.bckp);
     const auto use_weights = M::CoordType != Coord::Cartesian;
-    const auto ni2         = domain.mesh.n_active(in::x2);
     const auto inv_n0      = ONE / params.template get<real_t>("scales.n0");
 
-    // compute the density of the two species
-    if (tags & Inj::AssumeEmpty) {
-      if constexpr (M::Dim == Dim::_1D) {
-        Kokkos::deep_copy(
-          Kokkos::subview(domain.fields.bckp, Kokkos::ALL, std::make_pair(0, 1)),
-          ZERO);
-      } else if constexpr (M::Dim == Dim::_2D) {
-        Kokkos::deep_copy(Kokkos::subview(domain.fields.bckp,
-                                          Kokkos::ALL,
-                                          Kokkos::ALL,
-                                          std::make_pair(0, 1)),
-                          ZERO);
-      } else if constexpr (M::Dim == Dim::_3D) {
-        Kokkos::deep_copy(Kokkos::subview(domain.fields.bckp,
-                                          Kokkos::ALL,
-                                          Kokkos::ALL,
-                                          Kokkos::ALL,
-                                          std::make_pair(0, 1)),
-                          ZERO);
-      }
-    } else {
-      for (const auto& sp : std::vector<spidx_t> { species.first, species.second }) {
-        auto& prtl_spec = domain.species[sp - 1];
-        if (prtl_spec.npart() == 0) {
-          continue;
+    // compute the number density of the two species
+    if (not(tags & Inj::AssumeEmpty)) {
+      DepositMoment<kernel::moments::Number, M>(
+        domain.mesh,
+        domain.species,
+        { species.first, species.second },
+        domain.fields.bckp,
+        { 0 },
+        { .inv_n0 = inv_n0, .use_weights = use_weights });
+      for (const auto sp : { species.first, species.second }) {
+        if (domain.species[sp - 1].npart() > 0) {
+          domain.species[sp - 1].set_unsorted();
         }
-        Kokkos::parallel_for(
-          "ComputeMoments",
-          prtl_spec.rangeActiveParticles(),
-          kernel::ParticleMoments_kernel<SimEngine::SRPIC, M, FldsID::Rho, 6>(
-            {},
-            scatter_bckp,
-            0,
-            prtl_spec,
-            use_weights,
-            domain.mesh.metric,
-            domain.mesh.flds_bc(),
-            ni2,
-            inv_n0,
-            0u));
-        prtl_spec.set_unsorted();
       }
-      Kokkos::Experimental::contribute(domain.fields.bckp, scatter_bckp);
       metadomain.SynchronizeFields(domain, Comm::Bckp, { 0, 1 });
     }
 

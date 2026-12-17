@@ -2,9 +2,9 @@
  * @file kernels/deposition/currents/tiled.hpp
  * @brief Tiled current deposition kernel with per-team SLM scratch.
  * @implements
- *   - kernel::DepositCurrentsTiled_kernel<>
+ *   - kernel::currents::DepositTiled_kernel<>
  * @namespaces:
- *   - kernel::
+ *   - kernel::currents::
  * @note Team-policy (one team per spatial tile, accumulates into team SLM scratch with
  *     atomic adds, then flushes to global J). Available when `tiled_deposit=ON`
  *     (`#if defined(TILED_DEPOSIT)`). Stream 2 of the Pattern A plan.
@@ -29,7 +29,7 @@
 
 #include <cstddef>
 
-namespace kernel {
+namespace kernel::currents {
   using namespace ntt;
 
   /**
@@ -94,7 +94,7 @@ namespace kernel {
    * covered exactly once regardless of sort cadence.
    */
   template <SimEngine::type S, MetricClass M, unsigned short O, unsigned short T_TILE>
-  class DepositCurrentsTiled_kernel {
+  class DepositTiled_kernel {
     static_assert(O <= 11u, "Shape order O must be <= 11");
     static_assert(T_TILE > 0u, "T_TILE must be positive");
     static constexpr auto D = M::Dim;
@@ -176,13 +176,13 @@ namespace kernel {
     int j_ext1 { 0 }, j_ext2 { 0 }, j_ext3 { 0 };
 
   public:
-    DepositCurrentsTiled_kernel(const ndfield_t<D, 3>& cur,
-                                const ParticleArrays&  prtls,
-                                const M&               metric,
-                                real_t                 charge,
-                                real_t                 dt,
-                                const TileLayout<D>&   layout,
-                                npart_t                npart)
+    DepositTiled_kernel(const ndfield_t<D, 3>& cur,
+                        const ParticleArrays&  prtls,
+                        const M&               metric,
+                        real_t                 charge,
+                        real_t                 dt,
+                        const TileLayout<D>&   layout,
+                        npart_t                npart)
       : J { cur }
       , prtls { prtls }
       , metric { metric }
@@ -519,6 +519,6 @@ namespace kernel {
     }
   };
 
-} // namespace kernel
+} // namespace kernel::currents
 
 #endif // KERNELS_DEPOSITION_CURRENTS_TILED_HPP

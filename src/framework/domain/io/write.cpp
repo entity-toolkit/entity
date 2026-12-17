@@ -62,13 +62,11 @@ namespace ntt {
                    HERE);
     logger::Checkpoint("Writing output", HERE);
     if (write_fields) {
-      WriteFields(params,
-                  local_domain,
-                  current_step,
-                  finished_step,
-                  current_time,
-                  finished_time,
-                  CustomFieldOutput);
+      g_writer.beginWriting(WriteMode::Fields, current_step, current_time);
+      WriteMesh(params, *local_domain);
+      WriteFields(params, *local_domain);
+      WriteCustomFields(*local_domain, finished_step, finished_time, CustomFieldOutput);
+      g_writer.endWriting(WriteMode::Fields);
     } // end shouldWrite("fields", step, time)
 
     if (write_particles) {
@@ -88,7 +86,9 @@ namespace ntt {
     } // end shouldWrite("particles", step, time)
 
     if (write_spectra) {
-      WriteSpectra(params, local_domain, current_step, current_time);
+      g_writer.beginWriting(WriteMode::Spectra, current_step, current_time);
+      WriteSpectra(params, local_domain);
+      g_writer.endWriting(WriteMode::Spectra);
     } // end shouldWrite("spectra", step, time)
 
     return true;

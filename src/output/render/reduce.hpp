@@ -4,8 +4,6 @@
  * @implements
  *   - render::RenderMagnitude3_kernel<D, N>
  *   - render::RenderPickComp_kernel<D, N>
- *   - render::RenderDivideComp_kernel<D, N>
- *   - render::RenderVmagByRho_kernel<D, N>
  * @namespaces:
  *   - render::
  * @note
@@ -22,7 +20,6 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
-#include "utils/numeric.h"
 
 #include <cstdint>
 
@@ -90,88 +87,6 @@ namespace render {
 
     Inline void operator()(cellidx_t i1, cellidx_t i2, cellidx_t i3) const {
       F(i1, i2, i3, co) = F(i1, i2, i3, ci);
-    }
-  };
-
-  /**
-   * @brief F(.., cnum) = (F(.., cden) != 0) ? F(.., cnum) / F(.., cden) : 0
-   */
-  template <Dimension D, std::uint8_t N>
-  class RenderDivideComp_kernel {
-    ndfield_t<D, N>    F;
-    const std::uint8_t cnum, cden;
-
-  public:
-    RenderDivideComp_kernel(const ndfield_t<D, N>& f,
-                            std::uint8_t           num,
-                            std::uint8_t           den)
-      : F { f }
-      , cnum { num }
-      , cden { den } {}
-
-    Inline void operator()(cellidx_t i1) const {
-      const real_t d = F(i1, cden);
-      F(i1, cnum)    = (d != ZERO) ? (F(i1, cnum) / d) : ZERO;
-    }
-
-    Inline void operator()(cellidx_t i1, cellidx_t i2) const {
-      const real_t d  = F(i1, i2, cden);
-      F(i1, i2, cnum) = (d != ZERO) ? (F(i1, i2, cnum) / d) : ZERO;
-    }
-
-    Inline void operator()(cellidx_t i1, cellidx_t i2, cellidx_t i3) const {
-      const real_t d      = F(i1, i2, i3, cden);
-      F(i1, i2, i3, cnum) = (d != ZERO) ? (F(i1, i2, i3, cnum) / d) : ZERO;
-    }
-  };
-
-  /**
-   * @brief F(.., co) = | (F(c0), F(c1), F(c2)) / F(crho) |, else 0.
-   * @note SR bulk-speed magnitude: the three mass-weighted flux components are
-   * each normalized by Rho before the Euclidean norm, in one pass.
-   */
-  template <Dimension D, std::uint8_t N>
-  class RenderVmagByRho_kernel {
-    ndfield_t<D, N>    F;
-    const std::uint8_t c0, c1, c2, crho, co;
-
-  public:
-    RenderVmagByRho_kernel(const ndfield_t<D, N>& f,
-                           std::uint8_t           a,
-                           std::uint8_t           b,
-                           std::uint8_t           c,
-                           std::uint8_t           rho,
-                           std::uint8_t           o)
-      : F { f }
-      , c0 { a }
-      , c1 { b }
-      , c2 { c }
-      , crho { rho }
-      , co { o } {}
-
-    Inline auto mag(real_t v0, real_t v1, real_t v2, real_t rho) const -> real_t {
-      if (rho == ZERO) {
-        return ZERO;
-      }
-      const real_t a = v0 / rho, b = v1 / rho, c = v2 / rho;
-      return math::sqrt(a * a + b * b + c * c);
-    }
-
-    Inline void operator()(cellidx_t i1) const {
-      F(i1, co) = mag(F(i1, c0), F(i1, c1), F(i1, c2), F(i1, crho));
-    }
-
-    Inline void operator()(cellidx_t i1, cellidx_t i2) const {
-      F(i1,
-        i2,
-        co) = mag(F(i1, i2, c0), F(i1, i2, c1), F(i1, i2, c2), F(i1, i2, crho));
-    }
-
-    Inline void operator()(cellidx_t i1, cellidx_t i2, cellidx_t i3) const {
-      F(i1, i2, i3, co) = mag(F(i1, i2, i3, c0),
-                              F(i1, i2, i3, c1),
-                              F(i1, i2, i3, c2),
-                              F(i1, i2, i3, crho));
     }
   };
 
