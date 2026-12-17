@@ -121,7 +121,7 @@ namespace traits::pgen {
                                           cellidx_t          idx,
                                           timestep_t         step,
                                           simtime_t          time,
-                                          const DOM&         dom) {
+                                          DOM&               dom) {
     {
       pgen.CustomFieldOutput(name, buff, idx, step, time, dom)
     } -> std::same_as<void>;

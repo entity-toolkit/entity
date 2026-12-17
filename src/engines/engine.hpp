@@ -64,7 +64,7 @@
 namespace ntt {
 
   template <class PG, SimEngine::type S, class M>
-  concept PGenClass = requires(SimulationParams& p, Metadomain<S, M>& m) {
+  concept PGenClass = requires(prm::Parameters& p, Metadomain<S, M>& m) {
     PG { p, m };
   };
 
@@ -344,7 +344,7 @@ namespace ntt {
                                               cellidx_t             idx,
                                               timestep_t            step,
                                               simtime_t             time,
-                                              const Domain<S, M>&   dom) {
+                                              Domain<S, M>&         dom) {
           m_pgen.CustomFieldOutput(name, buff, idx, step, time, dom);
         };
         print_output &= m_metadomain.Write(m_params,

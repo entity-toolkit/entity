@@ -173,7 +173,7 @@ namespace ntt {
                                                      std::uint32_t,
                                                      timestep_t,
                                                      simtime_t,
-                                                     const Domain<S, M>&)>;
+                                                     Domain<S, M>&)>;
     void InitWriter(adios2::ADIOS*, const prm::Parameters&);
     auto Write(const prm::Parameters&,
                timestep_t,

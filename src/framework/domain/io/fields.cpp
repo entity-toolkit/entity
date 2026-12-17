@@ -142,7 +142,6 @@ namespace ntt {
                         finished_step,
                         finished_time,
                         domain);
-      SynchronizeFields(domain, Comm::Bckp, { buff_idx, buff_idx + 1 });
       g_writer.writeField<M::Dim, 6>({ fld.name() }, buffer, { buff_idx });
     }
   }
