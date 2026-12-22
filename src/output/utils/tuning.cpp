@@ -46,8 +46,8 @@ namespace out {
     io.SetParameter("NumSubFiles", num_agg);
     io.SetParameter("BufferChunkSize", std::to_string(bp5.buffer_chunk_size));
     io.SetParameter("MaxShmSize", std::to_string(bp5.max_shm_size));
-    io.SetParameter("AsyncOpen", "true");
-    io.SetParameter("AsyncWrite", "true");
+    io.SetParameter("AsyncOpen", "false");
+    io.SetParameter("AsyncWrite", "false");
     io.SetParameter("OpenTimeoutSecs", "600");
   }
 
