@@ -15,6 +15,9 @@
 #include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
 #include "framework/parameters/parameters.h"
+#include "kernels/deposition/moments/functors.h"
+
+#include "framework/routines/moments.hpp"
 
 namespace user {
   using namespace ntt;
@@ -248,11 +251,15 @@ namespace user {
         inj_box_down.push_back(Range::All);
       }
 
-      // compute density of species #1 and #2
-      arch::ComputeMomentWithSpecies<S, M, FldsID::Rho, 3>(params,
-                                                           domain,
-                                                           { 1, 2 },
-                                                           domain.fields.buff);
+      // compute number density of species #1 and #2
+      DepositMoment<kernel::moments::Number, M>(
+        domain.mesh,
+        domain.species,
+        { 1, 2 },
+        domain.fields.buff,
+        { 0u },
+        { .inv_n0      = ONE / params.template get<real_t>("scales.n0"),
+          .use_weights = params.template get<bool>("particles.use_weights") });
 
       const auto replenish_sdist = arch::spatial_dist::ReplenishUniform<M, 3>(
         domain.mesh.metric,

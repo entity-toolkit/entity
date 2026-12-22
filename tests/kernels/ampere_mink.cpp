@@ -1,4 +1,4 @@
-#include "kernels/ampere_mink.hpp"
+#include "kernels/fieldsolvers/srpic/ampere_mink.hpp"
 
 #include "global.h"
 

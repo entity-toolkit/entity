@@ -1,5 +1,5 @@
 /**
- * @file kernels/aux_fields_gr.hpp
+ * @file kernels/fieldsolvers/grpic/aux.hpp
  * @brief Algorithms for computing the auxiliary fields in GR
  * @implements
  *   - kernel::gr::ComputeAuxE_kernel<>
@@ -10,8 +10,8 @@
  *   - 3D implementation
  */
 
-#ifndef KERNELS_AUX_FIELDS_GR_HPP
-#define KERNELS_AUX_FIELDS_GR_HPP
+#ifndef KERNELS_FIELDSOLVERS_GRPIC_AUX_HPP
+#define KERNELS_FIELDSOLVERS_GRPIC_AUX_HPP
 
 #include "global.h"
 
@@ -303,4 +303,4 @@ namespace kernel::gr {
   };
 } // namespace kernel::gr
 
-#endif // KERNELS_AUX_FIELDS_GR_HPP
+#endif // KERNELS_FIELDSOLVERS_GRPIC_AUX_HPP

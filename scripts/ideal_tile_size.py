@@ -120,7 +120,7 @@ def resolve_arch(name):
 
 def recommend(hw, p):
     """p: Settings or argparse namespace. Returns dict with rows, chosen row, binding."""
-    # Matches DepositCurrentsTiled_kernel: STENCIL_REACH = O for Esirkepov (O>=1),
+    # Matches DepositTiled_kernel: STENCIL_REACH = O for Esirkepov (O>=1),
     # 2 for the O==0 zigzag deposit; HALO = STENCIL_REACH + TILED_DEPOSIT_DRIFT.
     stencil_reach = 2 if p.shape_order == 0 else p.shape_order
     halo = stencil_reach + p.drift

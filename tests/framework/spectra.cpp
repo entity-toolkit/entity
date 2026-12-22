@@ -3,7 +3,7 @@
  *
  * Particles with known cell positions and energies are placed on a 16x12
  * Minkowski grid, binned into 4x3 spatial bins x 4 energy bins, written out
- * via `Metadomain::WriteSpectra`, and read back from the `.bp` file.
+ * via `Metadomain::Write` (spectra only), and read back from the `.bp` file.
  *
  * In MPI mode the particles are distributed over the two subdomains, which
  * exercises the reduction of the per-rank histograms in `writeSpectrumSpatial`.
@@ -215,8 +215,12 @@ auto main(int argc, char* argv[]) -> int {
     }
     params.setRawData(toml::value { toml::table {} });
 
+    params.set("output.fields.enable", false);
+    params.set("output.particles.enable", false);
+    params.set("output.spectra.enable", true);
+
     md.InitWriter(&adios, params);
-    md.WriteSpectra(params, local, out_step, out_time);
+    md.Write(params, out_step, out_step, out_time, out_time);
 
     adios.FlushAll();
 

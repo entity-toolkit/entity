@@ -369,7 +369,7 @@ namespace out {
   template <Dimension D, int N>
   void Writer::writeField(const std::vector<std::string>& names,
                           const ndfield_t<D, N>&          fld,
-                          const std::vector<std::size_t>& addresses) {
+                          const std::vector<idx_t>&       addresses) {
     raise::ErrorIf(addresses.size() > N,
                    "addresses vector size must be less than N",
                    HERE);
@@ -647,7 +647,7 @@ namespace out {
 #define WRITE_FIELD(D, N)                                                      \
   template void Writer::writeField<D, N>(const std::vector<std::string>&,      \
                                          const ndfield_t<D, N>&,               \
-                                         const std::vector<std::size_t>&);     \
+                                         const std::vector<idx_t>&);           \
   template void WriteField<D, N>(adios2::IO&,                                  \
                                  adios2::Engine&,                              \
                                  std::vector<std::any>&,                       \

@@ -1,5 +1,5 @@
 /**
- * @file kernels/faraday_gr.hpp
+ * @file kernels/fieldsolvers/grpic/faraday.hpp
  * @brief Algorithms for Faraday's law in GR
  * @implements
  *   - kernel::gr::Faraday_kernel<>
@@ -9,8 +9,8 @@
  *   - 3D implementation
  */
 
-#ifndef KERNELS_FARADAY_GR_HPP
-#define KERNELS_FARADAY_GR_HPP
+#ifndef KERNELS_FIELDSOLVERS_GRPIC_FARADAY_HPP
+#define KERNELS_FIELDSOLVERS_GRPIC_FARADAY_HPP
 
 #include "enums.h"
 #include "global.h"
@@ -103,4 +103,4 @@ namespace kernel::gr {
 
 } // namespace kernel::gr
 
-#endif // KERNELS_FARADAY_GR_HPP
+#endif // KERNELS_FIELDSOLVERS_GRPIC_FARADAY_HPP

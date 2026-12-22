@@ -1,5 +1,5 @@
 /**
- * @file kernels/ampere_sr.hpp
+ * @file kernels/fieldsolvers/srpic/ampere.hpp
  * @brief Algorithms for Ampere's law in curvilinear SR
  * @implements
  *   - kernel::sr::Ampere_kernel<>
@@ -10,8 +10,8 @@
  *   - 3D implementation
  */
 
-#ifndef KERNELS_AMPERE_SR_HPP
-#define KERNELS_AMPERE_SR_HPP
+#ifndef KERNELS_FIELDSOLVERS_SRPIC_AMPERE_HPP
+#define KERNELS_FIELDSOLVERS_SRPIC_AMPERE_HPP
 
 #include "enums.h"
 #include "global.h"
@@ -221,4 +221,4 @@ namespace kernel::sr {
 
 } // namespace kernel::sr
 
-#endif // KERNELS_AMPERE_SR_HPP
+#endif // KERNELS_FIELDSOLVERS_SRPIC_AMPERE_HPP

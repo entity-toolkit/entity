@@ -1,5 +1,5 @@
 /**
- * @file kernels/ampere_mink.hpp
+ * @file kernels/fieldsolvers/srpic/ampere_mink.hpp
  * @brief Algorithms for Ampere's law in cartesian Minkowski space
  * @implements
  *   - kernel::mink::Ampere_kernel<>
@@ -8,8 +8,8 @@
  *   - kernel::mink::
  */
 
-#ifndef KERNELS_AMPERE_MINK_HPP
-#define KERNELS_AMPERE_MINK_HPP
+#ifndef KERNELS_FIELDSOLVERS_SRPIC_AMPERE_MINK_HPP
+#define KERNELS_FIELDSOLVERS_SRPIC_AMPERE_MINK_HPP
 
 #include "global.h"
 
@@ -219,4 +219,4 @@ namespace kernel::mink {
 
 } // namespace kernel::mink
 
-#endif // KERNELS_AMPERE_MINK_HPP
+#endif // KERNELS_FIELDSOLVERS_SRPIC_AMPERE_MINK_HPP
