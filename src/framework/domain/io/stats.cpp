@@ -2,22 +2,24 @@
 #include "global.h"
 
 #include "traits/metric.h"
-#include "utils/comparators.h"
 #include "utils/error.h"
 #include "utils/log.h"
 #include "utils/numeric.h"
+#include "utils/param_container.h"
 
 #include "framework/containers/particles.h"
 #include "framework/domain/domain.h"
+#include "framework/domain/io/moments.h"
 #include "framework/domain/mesh.h"
 #include "framework/domain/metadomain.h"
-#include "framework/parameters/parameters.h"
 #include "framework/specialization_registry.h"
+#include "kernels/deposition/moments/functors.h"
+#include "kernels/deposition/moments/kernel.hpp"
 #include "kernels/reduced_stats.hpp"
 
+#include "framework/routines/moments.hpp"
+
 #include <Kokkos_Core.hpp>
-#include <Kokkos_ScatterView.hpp>
-#include <Kokkos_StdAlgorithms.hpp>
 
 #include <cstdint>
 #include <string>
@@ -25,62 +27,41 @@
 
 namespace ntt {
 
-  template <SimEngine::type S, MetricClass M, StatsID::type P>
-  auto ComputeMoments(const SimulationParams& params,
-                      const Mesh<M>&          mesh,
-                      const M&                global_metric,
-                      const std::vector<Particles<M::Dim, M::CoordType>>& prtl_species,
-                      const std::vector<spidx_t>& species,
-                      const std::vector<uint8_t>& components) -> real_t {
-    std::vector<spidx_t> specs = species;
-    if (specs.empty()) {
-      // if no species specified, take all massive species
-      for (auto& sp : prtl_species) {
-        if (sp.mass() > 0) {
-          specs.push_back(sp.index());
-        }
-      }
-    }
-    for (const auto& sp : specs) {
-      raise::ErrorIf((sp > prtl_species.size()) or (sp == 0),
-                     "Invalid species index " + std::to_string(sp),
-                     HERE);
-    }
-    // some parameters
-    const auto use_weights = params.template get<bool>("particles.use_weights");
-
-    real_t buffer = static_cast<real_t>(0);
-    for (const auto& sp : specs) {
-      auto& prtl_spec = prtl_species[sp - 1];
-      if (P == StatsID::Charge and cmp::AlmostZero_host(prtl_spec.charge())) {
-        continue;
-      }
-      if (P == StatsID::Rho and cmp::AlmostZero_host(prtl_spec.mass())) {
-        continue;
-      }
-      real_t temp_buff = ZERO;
-      Kokkos::parallel_reduce(
-        "ComputeMoments",
-        prtl_spec.rangeActiveParticles(),
-        kernel::ReducedParticleMoments_kernel<S, M, P>(components,
-                                                       prtl_spec,
-                                                       use_weights,
-                                                       mesh.metric),
-        temp_buff);
-      buffer += temp_buff;
-    }
-    if (P != StatsID::Npart) {
-      return buffer / (global_metric.totVolume() *
-                       params.template get<real_t>("particles.ppc0"));
+  /**
+   * @brief Particle moment for the stats output: the sum over the requested
+   * species (see `ReduceMoment`) divided by the total volume and ppc0. A count
+   * (a functor with `normalize = false`, e.g., for Npart) is returned as is.
+   *
+   * @tparam MF Moment functor type with a single component
+   * @tparam M Metric type
+   * @tparam Args Additional arguments to pass to the functor constructor
+   */
+  template <kernel::moments::MomentFunctor MF, MetricClass M, class... Args>
+  auto ReduceMomentForStats(
+    const prm::Parameters&                              params,
+    const Mesh<M>&                                      mesh,
+    const M&                                            global_metric,
+    const std::vector<Particles<M::Dim, M::CoordType>>& prtl_species,
+    const std::vector<spidx_t>&                         species,
+    const Args&... functor_args) -> real_t {
+    const auto sum = ReduceMoment<MF, M>(
+      mesh,
+      prtl_species,
+      OutputMomentSpecies(prtl_species, species),
+      params.template get<bool>("particles.use_weights"),
+      functor_args...);
+    if constexpr (kernel::moments::is_normalized<MF>()) {
+      return sum / (global_metric.totVolume() *
+                    params.template get<real_t>("particles.ppc0"));
     } else {
-      return buffer;
+      return sum;
     }
   }
 
   template <SimEngine::type S, MetricClass M, StatsID::type F>
-  auto ReduceFields(Domain<S, M>*               domain,
-                    const M&                    global_metric,
-                    const std::vector<uint8_t>& components) -> real_t {
+  auto ReduceFields(Domain<S, M>*                    domain,
+                    const M&                         global_metric,
+                    const std::vector<std::uint8_t>& components) -> real_t {
     auto buffer { ZERO };
     if constexpr (F == StatsID::JdotE) {
       if (components.empty()) {
@@ -140,7 +121,7 @@ namespace ntt {
   }
 
   template <SimEngine::type S, MetricClass M>
-  auto Metadomain<S, M>::WriteStats(const SimulationParams&      params,
+  auto Metadomain<S, M>::WriteStats(const prm::Parameters&       params,
                                     timestep_t                   current_step,
                                     timestep_t                   finished_step,
                                     simtime_t                    current_time,
@@ -164,45 +145,45 @@ namespace ntt {
           raise::Error("Custom output requested but no function provided", HERE);
         }
       } else if (stat.id() == StatsID::N) {
-        g_stats_writer.write(ComputeMoments<S, M, StatsID::N>(params,
-                                                              local_domain->mesh,
-                                                              g_mesh.metric,
-                                                              local_domain->species,
-                                                              stat.species,
-                                                              {}));
-      } else if (stat.id() == StatsID::Npart) {
         g_stats_writer.write(
-          ComputeMoments<S, M, StatsID::Npart>(params,
-                                               local_domain->mesh,
-                                               g_mesh.metric,
-                                               local_domain->species,
-                                               stat.species,
-                                               {}));
+          ReduceMomentForStats<kernel::moments::Number>(params,
+                                                        local_domain->mesh,
+                                                        g_mesh.metric,
+                                                        local_domain->species,
+                                                        stat.species));
+      } else if (stat.id() == StatsID::Npart) {
+        // particle count: no weights, no volume normalization
+        g_stats_writer.write(
+          ReduceMomentForStats<kernel::moments::Nppc>(params,
+                                                      local_domain->mesh,
+                                                      g_mesh.metric,
+                                                      local_domain->species,
+                                                      stat.species));
       } else if (stat.id() == StatsID::Rho) {
         g_stats_writer.write(
-          ComputeMoments<S, M, StatsID::Rho>(params,
-                                             local_domain->mesh,
-                                             g_mesh.metric,
-                                             local_domain->species,
-                                             stat.species,
-                                             {}));
+          ReduceMomentForStats<kernel::moments::Rho>(params,
+                                                     local_domain->mesh,
+                                                     g_mesh.metric,
+                                                     local_domain->species,
+                                                     stat.species));
       } else if (stat.id() == StatsID::Charge) {
         g_stats_writer.write(
-          ComputeMoments<S, M, StatsID::Charge>(params,
-                                                local_domain->mesh,
-                                                g_mesh.metric,
-                                                local_domain->species,
-                                                stat.species,
-                                                {}));
+          ReduceMomentForStats<kernel::moments::Charge>(params,
+                                                        local_domain->mesh,
+                                                        g_mesh.metric,
+                                                        local_domain->species,
+                                                        stat.species));
       } else if (stat.id() == StatsID::T) {
         for (const auto& comp : stat.comp) {
           g_stats_writer.write(
-            ComputeMoments<S, M, StatsID::T>(params,
-                                             local_domain->mesh,
-                                             g_mesh.metric,
-                                             local_domain->species,
-                                             stat.species,
-                                             comp));
+            ReduceMomentForStats<kernel::moments::StressEnergy<S, M, 1>>(
+              params,
+              local_domain->mesh,
+              g_mesh.metric,
+              local_domain->species,
+              stat.species,
+              local_domain->mesh.metric,
+              moments_hidden::toComponentPairs<1>({ comp })));
         }
       } else if (stat.id() == StatsID::JdotE) {
         g_stats_writer.write(
@@ -238,7 +219,7 @@ namespace ntt {
 
   // NOLINTBEGIN(bugprone-macro-parentheses)
 #define METADOMAIN_STATS(S, M, D)                                              \
-  template auto Metadomain<S, M<D>>::WriteStats(const SimulationParams&,       \
+  template auto Metadomain<S, M<D>>::WriteStats(const prm::Parameters&,        \
                                                 timestep_t,                    \
                                                 timestep_t,                    \
                                                 simtime_t,                     \

@@ -9,8 +9,8 @@
  *   - arch::energy_dist::
  */
 
-#ifndef ARCHETYPES_ENERGY_DIST_HPP
-#define ARCHETYPES_ENERGY_DIST_HPP
+#ifndef ARCHETYPES_ENERGY_DIST_H
+#define ARCHETYPES_ENERGY_DIST_H
 
 #include "enums.h"
 #include "global.h"
@@ -22,6 +22,8 @@
 
 #include <Kokkos_Core.hpp>
 #include <Kokkos_Random.hpp>
+
+#include <vector>
 
 namespace arch::energy_dist {
   using namespace ntt;
@@ -293,4 +295,4 @@ namespace arch::energy_dist {
 
 } // namespace arch::energy_dist
 
-#endif // ARCHETYPES_ENERGY_DIST_HPP
+#endif // ARCHETYPES_ENERGY_DIST_H

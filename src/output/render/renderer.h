@@ -26,10 +26,11 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+#include "utils/numeric.h"
+#include "utils/param_container.h"
 #include "utils/tools.h"
 
-#include "framework/parameters/parameters.h"
-
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -44,7 +45,7 @@ namespace out {
     // projection: 0 orthographic, 1 perspective (pinhole), 2 dome (fulldome
     // azimuthal-equidistant fisheye from an interior eye). `orthographic` is
     // kept for back-compat (== projection 0); the kernel branches on `projection`.
-    enum Projection : uint8_t {
+    enum Projection : std::uint8_t {
       Ortho       = 0,
       Perspective = 1,
       Dome        = 2
@@ -197,7 +198,7 @@ namespace out {
    * so the (templated) Render can copy it by value into the device kernel.
    */
   struct DomeMap {
-    enum Law : uint8_t {
+    enum Law : std::uint8_t {
       Equidistant   = 0,
       Gnomonic      = 1,
       Stereographic = 2,
@@ -241,9 +242,9 @@ namespace out {
     int x0 { 0 }, y0 { 0 }; // top-left pixel in the full frame
     int w { 0 }, h { 0 };   // bbox size in pixels (0 => empty)
     // per-pixel prefix offsets into depth/rgba, length w*h+1 (offs[0] == 0).
-    std::vector<uint32_t> offs;
-    std::vector<real_t>   depth; // n_frag entries, ascending within each pixel
-    std::vector<real_t>   rgba;  // n_frag*4 premultiplied, pixel-major
+    std::vector<std::uint32_t> offs;
+    std::vector<real_t> depth; // n_frag entries, ascending within each pixel
+    std::vector<real_t> rgba;  // n_frag*4 premultiplied, pixel-major
   };
 
   class Renderer {
@@ -259,8 +260,8 @@ namespace out {
      * @param params simulation parameters (see ntt::params::Render)
      * @param global_extent global physical box, for default camera framing
      */
-    void init(const ntt::SimulationParams& params,
-              const boundaries_t<real_t>&  global_extent);
+    void init(const prm::Parameters&      params,
+              const boundaries_t<real_t>& global_extent);
 
     [[nodiscard]]
     auto shouldRender(timestep_t step, simtime_t time) -> bool {
@@ -287,7 +288,7 @@ namespace out {
      *       rank assembles the full frame and writes the file.
      */
     void compositeAndWrite(const SubImage& sub,
-                           uint64_t        order_key,
+                           std::uint64_t   order_key,
                            const Scene&    scene,
                            timestep_t      step,
                            simtime_t       time) const;

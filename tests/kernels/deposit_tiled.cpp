@@ -2,8 +2,8 @@
  * @file tests/kernels/deposit_tiled.cpp
  * @brief X-1 numerical-equivalence test for the tiled deposit kernel.
  *
- * Runs the flat (`DepositCurrents_kernel`) and tiled
- * (`DepositCurrentsTiled_kernel`) kernels on identical particle SoA inputs
+ * Runs the flat (`Deposit_kernel`) and tiled
+ * (`DepositTiled_kernel`) kernels on identical particle SoA inputs
  * for shape orders O = 1..11 and asserts that the resulting J array is
  * identical cell-by-cell within a small floating-point tolerance.
  *
@@ -17,10 +17,11 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
-#include "utils/comparators.h"
+#include "utils/numeric.h"
 
 #include "metrics/minkowski.h"
 
+#include "framework/containers/particles.h"
 #include "kernels/deposition/currents/global.hpp"
 #include "kernels/deposition/currents/tiled.hpp"
 
@@ -28,6 +29,7 @@
 #include <Kokkos_ScatterView.hpp>
 
 #include <cmath>
+#include <exception>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -150,7 +152,7 @@ namespace {
       std::cerr << "deposit_tiled[" << label << "] FAILED for O=" << O
                 << " T_TILE=" << T_TILE << " : " << fail_count
                 << " mismatches; max_diff=" << max_diff << '\n';
-      throw std::logic_error("DepositCurrentsTiled_kernel mismatch");
+      throw std::logic_error("DepositTiled_kernel mismatch");
     }
     std::cerr << "deposit_tiled[" << label << "] OK  O=" << O
               << " T_TILE=" << T_TILE << "  max_diff=" << max_diff << '\n';
@@ -198,8 +200,7 @@ namespace {
                 << "] CHARGE NON-CONSERVED for O=" << O << " T_TILE=" << T_TILE
                 << " : sum(div.J)=" << sum_div << " tol=" << tol
                 << " (abs_tot=" << abs_tot << ")\n";
-      throw std::logic_error(
-        "DepositCurrentsTiled_kernel charge non-conservation");
+      throw std::logic_error("DepositTiled_kernel charge non-conservation");
     }
     std::cerr << "deposit_tiled[" << label << "] charge-conserved O=" << O
               << " T_TILE=" << T_TILE << "  sum(div.J)=" << sum_div << '\n';
@@ -210,9 +211,9 @@ namespace {
     using metric_t               = metric::Minkowski<Dim::_2D>;
     constexpr unsigned short nx1 = 50u, nx2 = 50u;
     metric_t                 metric {
-                      { nx1, nx2 },
-                      { { 0.0, 55.0 }, { 0.0, 55.0 } },
-                      {}
+      { nx1, nx2 },
+      { { 0.0, 55.0 }, { 0.0, 55.0 } },
+      {}
     };
 
     // Particle setup (mirrors deposit.cpp).
@@ -266,7 +267,7 @@ namespace {
       Kokkos::parallel_for(
         "FlatDeposit",
         10,
-        kernel::DepositCurrents_kernel<SimEngine::SRPIC, metric_t, O>(
+        kernel::currents::Deposit_kernel<SimEngine::SRPIC, metric_t, O>(
           J_scat,
           pack_arrays(i1,
                       i2,
@@ -318,7 +319,7 @@ namespace {
       layout.tile_offsets = build_tile_offsets_single_particle(ntx1, ntx2, tx1, tx2);
 
       using kernel_t =
-        kernel::DepositCurrentsTiled_kernel<SimEngine::SRPIC, metric_t, O, T_TILE>;
+        kernel::currents::DepositTiled_kernel<SimEngine::SRPIC, metric_t, O, T_TILE>;
       // npart = full slot count (10): the lone alive particle sits in slot 0
       // and the per-tile slice clamp keeps the (dead) tail out.
       kernel_t kern { J_tiled,
@@ -386,7 +387,7 @@ namespace {
       std::cerr << "X-1 deposit_tiled equivalence FAILED for O=" << O
                 << " T_TILE=" << T_TILE << " : " << fail_count
                 << " mismatches; max_diff=" << max_diff << '\n';
-      throw std::logic_error("DepositCurrentsTiled_kernel mismatch");
+      throw std::logic_error("DepositTiled_kernel mismatch");
     }
     std::cerr << "X-1 deposit_tiled OK  O=" << O << " T_TILE=" << T_TILE
               << "  max_diff=" << max_diff << '\n';
@@ -426,9 +427,9 @@ namespace {
     using metric_t               = metric::Minkowski<Dim::_2D>;
     constexpr unsigned short nx1 = 50u, nx2 = 50u;
     metric_t                 metric {
-                      { nx1, nx2 },
-                      { { 0.0, 55.0 }, { 0.0, 55.0 } },
-                      {}
+      { nx1, nx2 },
+      { { 0.0, 55.0 }, { 0.0, 55.0 } },
+      {}
     };
 
     constexpr int n_slots       = 64;
@@ -462,12 +463,12 @@ namespace {
     auto h_w    = Kokkos::create_mirror_view(weight);
     auto h_tag  = Kokkos::create_mirror_view(tag);
     int  p      = 0;
-    for (int a = 0; a < n_base; ++a) {
-      for (int b = 0; b < n_base; ++b, ++p) {
-        h_i1p(p)  = bases[a];
-        h_i1(p)   = bases[a] - 1;
-        h_i2p(p)  = bases[b];
-        h_i2(p)   = bases[b] - 1;
+    for (const auto& base_a : bases) {
+      for (const auto& base_b : bases) {
+        h_i1p(p)  = base_a;
+        h_i1(p)   = base_a - 1;
+        h_i2p(p)  = base_b;
+        h_i2(p)   = base_b - 1;
         h_dx1p(p) = static_cast<prtldx_t>(0.65);
         h_dx1(p)  = static_cast<prtldx_t>(0.99);
         h_dx2p(p) = static_cast<prtldx_t>(0.65);
@@ -475,6 +476,7 @@ namespace {
         h_ux3(p)  = static_cast<real_t>(2.5);
         h_w(p)    = static_cast<real_t>(1.0);
         h_tag(p)  = ParticleTag::alive;
+        p++;
       }
     }
     Kokkos::deep_copy(i1, h_i1);
@@ -498,7 +500,7 @@ namespace {
       Kokkos::parallel_for(
         "FlatDepositDrift",
         n_slots,
-        kernel::DepositCurrents_kernel<SimEngine::SRPIC, metric_t, O>(
+        kernel::currents::Deposit_kernel<SimEngine::SRPIC, metric_t, O>(
           J_scat,
           pack_arrays(i1,
                       i2,
@@ -546,7 +548,7 @@ namespace {
         static_cast<npart_t>(n_alive));
 
       using kernel_t =
-        kernel::DepositCurrentsTiled_kernel<SimEngine::SRPIC, metric_t, O, T_TILE>;
+        kernel::currents::DepositTiled_kernel<SimEngine::SRPIC, metric_t, O, T_TILE>;
       // npart = n_alive: the stale layout buckets all alive particles into
       // tile 0, so the team must walk [0, n_alive) and route the drifted
       // ones to the global-J escape valve.

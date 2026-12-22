@@ -22,12 +22,16 @@
  *   - traits::pgen::
  */
 
-#ifndef TRAITS_PGEN_H
-#define TRAITS_PGEN_H
+#ifndef GLOBAL_TRAITS_PGEN_H
+#define GLOBAL_TRAITS_PGEN_H
 
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+
+#include <concepts>
+#include <string>
+#include <utility>
 
 namespace traits::pgen {
 
@@ -117,7 +121,7 @@ namespace traits::pgen {
                                           cellidx_t          idx,
                                           timestep_t         step,
                                           simtime_t          time,
-                                          const DOM&         dom) {
+                                          DOM&               dom) {
     {
       pgen.CustomFieldOutput(name, buff, idx, step, time, dom)
     } -> std::same_as<void>;
@@ -134,4 +138,4 @@ namespace traits::pgen {
 
 } // namespace traits::pgen
 
-#endif // TRAITS_PGEN_H
+#endif // GLOBAL_TRAITS_PGEN_H

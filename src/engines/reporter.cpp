@@ -4,16 +4,18 @@
 #include "global.h"
 
 #include "utils/formatting.h"
+#include "utils/param_container.h"
 #include "utils/reporter.h"
 
-#include "framework/parameters/parameters.h"
+#include "framework/parameters/extra.h"
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
 namespace ntt {
 
-  auto ReportSimulationConfig(const SimulationParams&          params,
+  auto ReportSimulationConfig(const prm::Parameters&           params,
                               SimEngine                        S,
                               Metric                           M,
                               real_t                           dt,
@@ -58,7 +60,7 @@ namespace ntt {
 #endif
     reporter::AddParam(report, 4, "Timestep [dt]", "%.3e", dt);
     reporter::AddParam(report, 4, "Runtime", "%.3e [%d steps]", runtime, max_steps);
-    report += "\n";
+    report += '\n';
     reporter::AddCategory(report, 4, "Global domain");
     reporter::AddParam(
       report,
@@ -95,7 +97,7 @@ namespace ntt {
                        "%s [%d total]",
                        fmt::formatVector(ndomains_per_dim).c_str(),
                        ndomains);
-    report += "\n";
+    report += '\n';
     reporter::AddCategory(report, 4, "Nominal parameters");
     reporter::AddParam(report,
                        4,
@@ -165,6 +167,48 @@ namespace ntt {
         "%.3e",
         params.template get<real_t>(
           "radiation.emission.synchrotron.nominal_photon_energy"));
+    }
+
+    report += '\n';
+    const auto two_body_interactions =
+      params.template get<std::vector<::ntt::params::TwoBodyInteractionParams>>(
+        "two_body.interaction");
+    if (not two_body_interactions.empty()) {
+      reporter::AddCategory(report, 4, "Two-body interactions");
+      reporter::AddParam(
+        report,
+        6,
+        "Thomson optical depth",
+        "%.3e",
+        params.template get<real_t>("two_body.thomson_optical_depth"));
+      for (const auto& interaction : two_body_interactions) {
+        reporter::AddSubcategory(
+          report,
+          6,
+          TwoBodyInteraction::to_string(interaction.type).c_str());
+        std::vector<int> group1(interaction.group1.size());
+        std::vector<int> group2(interaction.group2.size());
+        for (std::size_t g1 = 0; g1 < interaction.group1.size(); ++g1) {
+          group1[g1] = interaction.group1[g1];
+        }
+        for (std::size_t g2 = 0; g2 < interaction.group2.size(); ++g2) {
+          group2[g2] = interaction.group2[g2];
+        }
+        reporter::AddParam(report,
+                           8,
+                           "group #1 species",
+                           "%s (recoil: %s)",
+                           fmt::formatVector(group1).c_str(),
+                           interaction.recoil1 ? "ON" : "OFF");
+        reporter::AddParam(report,
+                           8,
+                           "group #2 species",
+                           "%s (recoil: %s)",
+                           fmt::formatVector(group2).c_str(),
+                           interaction.recoil2 ? "ON" : "OFF");
+        reporter::AddParam(report, 8, "tile size [cells]", "%u", interaction.tile_size);
+        reporter::AddParam(report, 8, "interval [steps]", "%u", interaction.interval);
+      }
     }
     return report;
   }

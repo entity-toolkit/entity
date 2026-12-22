@@ -1,26 +1,26 @@
 #include "enums.h"
-#include "global.h"
 
-#include "arch/directions.h"
-#include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
-#include "utils/log.h"
 
 #include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
 #include "framework/specialization_registry.h"
 
-#include "framework/domain/comm/utils.hpp"
-
 #if defined(MPI_ENABLED)
+  #include "global.h"
+
+  #include "arch/directions.h"
+  #include "arch/kokkos_aliases.h"
   #include "arch/mpi_tags.h"
+  #include "utils/log.h"
+
+  #include "framework/domain/comm/utils.hpp"
+
+  #include <string>
+  #include <utility>
 #endif
 
 #include <Kokkos_Core.hpp>
-
-#include <string>
-#include <utility>
-#include <vector>
 
 namespace ntt {
 

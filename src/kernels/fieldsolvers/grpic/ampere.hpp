@@ -1,5 +1,5 @@
 /**
- * @file kernels/ampere_gr.hpp
+ * @file kernels/fieldsolvers/grpic/ampere.hpp
  * @brief Algorithms for Ampere's law in GR
  * @implements
  *   - kernel::gr::Ampere_kernel<>
@@ -10,8 +10,8 @@
  *   - 3D implementation
  */
 
-#ifndef KERNELS_AMPERE_GR_HPP
-#define KERNELS_AMPERE_GR_HPP
+#ifndef KERNELS_FIELDSOLVERS_GRPIC_AMPERE_HPP
+#define KERNELS_FIELDSOLVERS_GRPIC_AMPERE_HPP
 
 #include "enums.h"
 #include "global.h"
@@ -178,4 +178,4 @@ namespace kernel::gr {
 
 } // namespace kernel::gr
 
-#endif // KERNELS_AMPERE_GR_HPP
+#endif // KERNELS_FIELDSOLVERS_GRPIC_AMPERE_HPP

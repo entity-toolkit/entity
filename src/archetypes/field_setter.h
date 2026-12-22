@@ -19,8 +19,8 @@
  * conversion to contravariant basis.
  */
 
-#ifndef ARCHETYPES_FIELD_SETTER_HPP
-#define ARCHETYPES_FIELD_SETTER_HPP
+#ifndef ARCHETYPES_FIELD_SETTER_H
+#define ARCHETYPES_FIELD_SETTER_H
 
 #include "enums.h"
 #include "global.h"
@@ -28,6 +28,7 @@
 #include "arch/kokkos_aliases.h"
 #include "traits/archetypes.h"
 #include "traits/metric.h"
+#include "utils/error.h"
 #include "utils/numeric.h"
 
 #include <Kokkos_Core.hpp>
@@ -820,4 +821,4 @@ namespace arch {
 
 } // namespace arch
 
-#endif // ARCHETYPES_FIELD_SETTER_HPP
+#endif // ARCHETYPES_FIELD_SETTER_H

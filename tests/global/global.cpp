@@ -4,6 +4,7 @@
 
 #include <Kokkos_Core.hpp>
 
+#include <exception>
 #include <iostream>
 #include <type_traits>
 #include <utility>

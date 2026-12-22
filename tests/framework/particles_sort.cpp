@@ -1,11 +1,13 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
 #include "utils/error.h"
 
 #include "framework/containers/particles.h"
 #include "framework/domain/grid.h"
 
+#include <exception>
 #include <iostream>
 
 auto main(int argc, char* argv[]) -> int {

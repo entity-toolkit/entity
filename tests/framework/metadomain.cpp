@@ -5,13 +5,16 @@
 
 #include "arch/directions.h"
 #include "utils/error.h"
+#include "utils/numeric.h"
 
 #include "metrics/qspherical.h"
 
 #include <Kokkos_Core.hpp>
 
+#include <exception>
 #include <iostream>
 #include <map>
+#include <string>
 #include <vector>
 
 auto main(int argc, char* argv[]) -> int {
@@ -21,8 +24,8 @@ auto main(int argc, char* argv[]) -> int {
   try {
     const std::vector<ncells_t> res { 64, 32 };
     const boundaries_t<real_t>  extent {
-       { 1.0,         10.0 },
-       { 0.0, constant::PI }
+      { 1.0,         10.0 },
+      { 0.0, constant::PI }
     };
     const boundaries_t<FldsBC> fldsbc {
       { FldsBC::ATMOSPHERE, FldsBC::MATCH },

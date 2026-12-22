@@ -6,6 +6,7 @@
 #include "arch/mpi_aliases.h"
 #include "utils/error.h"
 #include "utils/formatting.h"
+#include "utils/tools.h"
 
 #include "output/utils/interpret_prompt.h"
 
@@ -86,7 +87,9 @@ namespace stats {
                  << "," << std::setw(io_precision + 8) << "time"
                  << ",";
         for (const auto& stat : stat_writers) {
-          if (stat.is_vector()) {
+          // one column per component (E^2, B^2, ExB, T), as written in
+          // Metadomain::WriteStats
+          if (not stat.comp.empty()) {
             for (auto i { 0u }; i < stat.comp.size(); ++i) {
               StatsOut << std::setw(io_precision + 8) << stat.name(i) << ",";
             }

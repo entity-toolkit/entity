@@ -1,6 +1,9 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
+#include "utils/comparators.h"
+#include "utils/error.h"
 #include "utils/formatting.h"
 
 #include "output/writer.h"
@@ -9,9 +12,12 @@
 #include <adios2.h>
 #include <adios2/cxx/KokkosView.h>
 
+#include <cstddef>
+#include <exception>
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace ntt;
@@ -81,7 +87,7 @@ auto main(int argc, char* argv[]) -> int {
                               Coord::Cartesian);
       writer.defineFieldOutputs(SimEngine::SRPIC, { "E", "B", "Rho_1_3", "N_2" });
 
-      std::vector<std::size_t> addresses;
+      std::vector<idx_t> addresses;
       for (auto i = 0; i < 3; ++i) {
         field_names.push_back(writer.fieldWriters()[0].name(i));
         addresses.push_back(i);
@@ -130,8 +136,8 @@ auto main(int argc, char* argv[]) -> int {
                      &time_read,
                      adios2::Mode::Sync);
           raise::ErrorIf(step_read != time, "Step is not correct", HERE);
-          raise::ErrorIf((float)time_read !=
-                           123 + ((float)(time) / 10.0f - 1.0f) * 0.4f,
+          raise::ErrorIf(static_cast<float>(time_read) !=
+                           123 + (static_cast<float>(time) / 10.0f - 1.0f) * 0.4f,
                          "Time is not correct",
                          HERE);
 

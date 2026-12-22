@@ -4,11 +4,13 @@
 #include "arch/kokkos_aliases.h"
 #include "traits/policies.h"
 #include "utils/error.h"
+#include "utils/formatting.h"
 #include "utils/numeric.h"
 #include "utils/plog.h"
 
 #include "metrics/minkowski.h"
 
+#include "framework/containers/particles.h"
 #include "kernels/pushers/context.h"
 #include "kernels/pushers/sr.hpp"
 #include "kernels/pushers/sr_policies.h"
@@ -20,8 +22,10 @@
 #include <plog/Formatters/TxtFormatter.h>
 #include <plog/Init.h>
 #include <plog/Log.h>
+#include <plog/Severity.h>
 
 #include <cmath>
+#include <exception>
 #include <iostream>
 #include <string>
 #include <type_traits>
@@ -40,7 +44,7 @@ void check_value(unsigned int       t,
   const auto sum  = HALF * (math::abs(target) + math::abs(value));
   raise::ErrorIf(((sum > eps) and (diff / sum > eps)) or
                    ((sum <= eps) and (diff > eps / 10.0)),
-                 msg_ + " " + fmt::format("%.12e, %.12e", diff, sum),
+                 msg_ + ' ' + fmt::format("%.12e, %.12e", diff, sum),
                  HERE);
 }
 
@@ -109,7 +113,9 @@ void testPusher(const std::vector<ncells_t>& res) {
 
   M metric {
     res,
-    { { 0.0, (real_t)(res[0]) }, { 0.0, (real_t)(res[1]) }, { 0.0, (real_t)(res[2]) } },
+    { { 0.0, static_cast<real_t>(res[0]) },
+      { 0.0, static_cast<real_t>(res[1]) },
+      { 0.0, static_cast<real_t>(res[2]) } },
     {}
   };
 
@@ -164,9 +170,9 @@ void testPusher(const std::vector<ncells_t>& res) {
   array_t<real_t*>   weight { "weight", 2 };
   array_t<short*>    tag { "tag", 2 };
 
-  put_value<int>(i1, (int)(x1_0), 0);
-  put_value<int>(i2, (int)(x2_0), 0);
-  put_value<int>(i3, (int)(x3_0), 0);
+  put_value<int>(i1, static_cast<int>(x1_0), 0);
+  put_value<int>(i2, static_cast<int>(x2_0), 0);
+  put_value<int>(i3, static_cast<int>(x3_0), 0);
   put_value<prtldx_t>(dx1, (prtldx_t)(x1_0 - math::floor(x1_0)), 0);
   put_value<prtldx_t>(dx2, (prtldx_t)(x2_0 - math::floor(x2_0)), 0);
   put_value<prtldx_t>(dx3, (prtldx_t)(x3_0 - math::floor(x3_0)), 0);
@@ -176,9 +182,9 @@ void testPusher(const std::vector<ncells_t>& res) {
   put_value<real_t>(weight, weight_of(0), 0);
   put_value<short>(tag, ParticleTag::alive, 0);
 
-  put_value<int>(i1, (int)(x1_0), 1);
-  put_value<int>(i2, (int)(x2_0), 1);
-  put_value<int>(i3, (int)(x3_0), 1);
+  put_value<int>(i1, static_cast<int>(x1_0), 1);
+  put_value<int>(i2, static_cast<int>(x2_0), 1);
+  put_value<int>(i3, static_cast<int>(x3_0), 1);
   put_value<prtldx_t>(dx1, (prtldx_t)(x1_0 - math::floor(x1_0)), 1);
   put_value<prtldx_t>(dx2, (prtldx_t)(x2_0 - math::floor(x2_0)), 1);
   put_value<prtldx_t>(dx3, (prtldx_t)(x3_0 - math::floor(x3_0)), 1);

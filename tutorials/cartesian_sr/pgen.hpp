@@ -4,13 +4,20 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
 #include "traits/pgen.h"
+#include "utils/numeric.h"
 
+#include "archetypes/energy_dist.h"
 #include "archetypes/particle_injector.h"
 #include "archetypes/spatial_dist.h"
 #include "archetypes/utils.h"
+#include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
 #include "framework/parameters/parameters.h"
+
+#include <utility>
+#include <vector>
 
 namespace user {
   using namespace ntt;

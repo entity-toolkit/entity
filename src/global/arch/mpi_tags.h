@@ -174,8 +174,8 @@ namespace mpi {
 
   Inline auto SendTag(short tag, bool im1, bool ip1) -> short {
     return static_cast<short>(
-      ((im1) * (PrtlSendTag<Dim::_1D>::im1 - 1) +
-       (ip1) * (PrtlSendTag<Dim::_1D>::ip1 - 1) + static_cast<short>(1)) *
+      (im1 * (PrtlSendTag<Dim::_1D>::im1 - 1) +
+       ip1 * (PrtlSendTag<Dim::_1D>::ip1 - 1) + static_cast<short>(1)) *
       tag);
   }
 

@@ -2,10 +2,10 @@
 #include "global.h"
 
 #include "traits/metric.h"
+#include "utils/param_container.h"
 
 #include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
-#include "framework/parameters/parameters.h"
 #include "framework/specialization_registry.h"
 
 #include <Kokkos_Core.hpp>
@@ -15,7 +15,7 @@ namespace ntt {
   template <SimEngine::type S, MetricClass M>
   void Metadomain<S, M>::SortParticles(simtime_t,
                                        timestep_t step,
-                                       const SimulationParams&,
+                                       const prm::Parameters&,
                                        Domain<S, M>& domain) const {
     for (auto& species : domain.species) {
       const auto clearing_interval = species.clearing_interval();
@@ -35,7 +35,7 @@ namespace ntt {
 #define METADOMAIN_COMM(S, M, D)                                               \
   template void Metadomain<S, M<D>>::SortParticles(simtime_t,                  \
                                                    timestep_t,                 \
-                                                   const SimulationParams&,    \
+                                                   const prm::Parameters&,     \
                                                    Domain<S, M<D>>&) const;
 
   NTT_FOREACH_SPECIALIZATION(METADOMAIN_COMM)

@@ -16,7 +16,7 @@ entity
 │   ├── styling.cmake            #   styling functions
 │   └── tests.cmake              #   root cmake for tests
 ├── dev                          # developer-specific tools
-│   ├── nix                      #   nix-shells
+│   ├── nix                      #   nix-shell & devenv environments
 │   ├── runners                  #   dockerfiles for github runners on different architectures
 │   ├── scripts                  #   developer-specific scripts
 │   ├── Dockerfile.common        #   parent docker environment for development
@@ -33,9 +33,11 @@ entity
 ├── examples                     # example problem generators with standard use-cases
 ├── tutorials                    # problem generators from tutorials
 ├── scripts                      # user-facing helper scripts
-│   ├── dependencies.py          #   deployment scripts on various machines
+│   ├── clangd-check.py          #   reports clangd diagnostics (as in the editor) for all files
+│   ├── dependencies.py          #   TUI package manager for kokkos/adios2 deps
 │   ├── generate_template.py     #   renders `input.default.toml` from `entity.schema.json`
 │   ├── ideal_tile_size.py       #   recommends the team tile size for the tiled deposit
+│   ├── precommit.py             #   read-only checks: formatting, headers, inputs vs schema
 │   └── render.py                #   helper tools for the on-the-fly rendering routine
 ├── src                          # main code containing all separate submodules
 │   ├── archetypes               #   archetypes which can be used by the user in problem generators
@@ -132,6 +134,8 @@ To maintain coherence throughout the source code, we use `clang-format` to enfor
 
 You can run the formatting on all files with `./dev/scripts/format.sh` (this covers C++ and CMake; TOML is handled separately, below).
 
+Before committing, run `python scripts/precommit.py`. Without modifying anything, it reports C++/CMake files that need formatting, headers in `src/` whose description or include guard do not follow the rules [below](#general-guidelines), input files in `pgens/`, `examples/` and `tutorials/` that do not validate against `entity.schema.json`, and whether `input.default.toml` is out of date with the schema (it is compared to the output of `generate_template.py -d`, ignoring formatting). Steps whose tool (`clang-format`, `cmake-format`, `tombi`) is missing are skipped with a warning. It exits with 1 on any failure, so it can also serve as a git hook: `ln -s ../../scripts/precommit.py .git/hooks/pre-commit`. The same checks run on every push to a pull request ([`.github/workflows/precommit.yml`](.github/workflows/precommit.yml)), with `--strict` so a missing tool fails instead of being skipped.
+
 TOML files are formatted and validated with [`tombi`](https://tombi-toml.github.io/tombi/), which is a formatter, linter and language server in one. The settings live in `.tombi.toml` in the root directory, which also associates `entity.schema.json` with every `.toml` file in the tree -- so input files are checked against the schema as you edit them, with completion and hover documentation for every key. It is provided by the nix shell (`dev/nix`); otherwise install it with `uvx tombi`, `pip install tombi`, `npm i -g tombi` or `brew install tombi`.
 
 From the command line:
@@ -152,6 +156,16 @@ In the editor, point it at the `tombi lsp` language server. For VSCode, the exte
 
 Best practices are also enforced using `clang-tidy`; to generate recommendations for all the files, run `./dev/scripts/tidy.sh --build build_dir` where `build_dir` is the directory where the code was built, or for specific files: `./dev/scripts/tidy.sh --build build_dir --files "(file1|file2).cpp"` or only for the changed files: `./dev/scripts/tidy.sh --build build_dir --changed`. The recommendations will be in the `tidy/` directory.
 
+To see exactly what your editor's `clangd` reports (compiler diagnostics, `clang-tidy`, missing/unused includes), across `src`, `pgens`, `tests`, `examples` and `tutorials`, run `scripts/clangd-check.py` from the root directory (`-h` for all options):
+
+```sh
+scripts/clangd-check.py                    # errors only, all files
+scripts/clangd-check.py -w src/global      # also warnings, given paths only
+scripts/clangd-check.py -w --iterative     # one at a time: [c]ontinue, [r]echeck after fixing, [q]uit
+```
+
+It uses `$CLANGD` if set, otherwise the newest `clangd` on `PATH`; use the same version as your editor, since older ones may not know newer checks or CUDA versions.
+
 ### General guidelines
 
 * Use `const` and `auto` declarations where possible.
@@ -165,9 +179,9 @@ Best practices are also enforced using `clang-tidy`; to generate recommendations
   const auto b = -1; // <- value of `b` is not expected to change later
   ```
 
-* Each header file has to have a description at the top, consisting of the following fields:
+* Each header file has to have a description at the top, consisting of the following fields (in this order):
 
-  * `@file` [required] the name of the file (as it should be included in other files)
+  * `@file` [required] the name of the file (as it should be included in other files, e.g., `utils/formatting.h` for `src/global/utils/formatting.h`)
   * `@brief` [required] brief description of what the file contains
   * `@implements` list of class/function/macros implementations
     * structs/classes in this section have no prefix (templates are marked with <>)
@@ -180,10 +194,11 @@ Best practices are also enforced using `clang-tidy`; to generate recommendations
   * `@namespaces`: list of namespaces defined in the file
   * `@macros`: list of macros that the file depends on
   * `@note` any additional notes (stack as many as necessary)
+  * `@example` usage examples (stack as many as necessary)
 
 * `#ifdef`/`#define` macros should be avoided. Use C++20 concept and `if constexpr ()` expressions to specialize functions and classes instead (ideally, specialize them explicitly). `#ifdef`-s are only acceptable in platform/library-specific parts of the code (e.g., `MPI_ENABLED`, `GPU_ENABLED`, `DEBUG`, etc.), or for major shortcuts.
 
-* Header files should start with `#ifndef` ... `#define` ... and end with `#endif`; do not use `#pragma` guards. The name of the macro should be the same as the name of the file in uppercase, with underscores instead of dots and slashes. For example, for `global/utils/formatting.h`, the macro should be `GLOBAL_UTILS_FORMATTING_H`.
+* Header files should start with `#ifndef <MACRO>` ... `#define <MACRO>` ... and end with `#endif // <MACRO>`; do not use `#pragma` guards. The name of the macro should be the same as the name of the file in uppercase, with underscores instead of dots and slashes. For example, for `global/utils/formatting.h`, the macro should be `GLOBAL_UTILS_FORMATTING_H`.
 
 * There is no difference between `.h` and `.hpp` files as both indicate C++ header files. As a consistency convention, we use `.h` for common headers which may be included from multiple `.cpp` files (e.g., metrics), while `.hpp` are very specific headers for only a single (or a couple of) .cpp file (e.g. kernels).
 

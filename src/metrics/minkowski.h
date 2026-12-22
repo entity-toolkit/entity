@@ -21,6 +21,7 @@
 
 #include "metrics/metric_base.h"
 
+#include <limits>
 #include <map>
 #include <string>
 #include <vector>
@@ -327,4 +328,4 @@ namespace metric {
 
 } // namespace metric
 
-#endif
+#endif // METRICS_MINKOWSKI_H

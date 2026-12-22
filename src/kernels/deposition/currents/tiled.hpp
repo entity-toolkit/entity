@@ -1,15 +1,14 @@
 /**
  * @file kernels/deposition/currents/tiled.hpp
  * @brief Tiled current deposition kernel with per-team SLM scratch.
- *
+ * @implements
+ *   - kernel::currents::DepositTiled_kernel<>
+ * @namespaces:
+ *   - kernel::currents::
  * @note Team-policy (one team per spatial tile, accumulates into team SLM scratch with
  *     atomic adds, then flushes to global J). Available when `tiled_deposit=ON`
  *     (`#if defined(TILED_DEPOSIT)`). Stream 2 of the Pattern A plan.
  *
- * @implements
- *   - kernel::DepositCurrentsTiled_kernel<>
- * @namespaces:
- *   - kernel::
  */
 
 #ifndef KERNELS_DEPOSITION_CURRENTS_TILED_HPP
@@ -28,7 +27,9 @@
 
 #include <Kokkos_Core.hpp>
 
-namespace kernel {
+#include <cstddef>
+
+namespace kernel::currents {
   using namespace ntt;
 
   /**
@@ -93,7 +94,7 @@ namespace kernel {
    * covered exactly once regardless of sort cadence.
    */
   template <SimEngine::type S, MetricClass M, unsigned short O, unsigned short T_TILE>
-  class DepositCurrentsTiled_kernel {
+  class DepositTiled_kernel {
     static_assert(O <= 11u, "Shape order O must be <= 11");
     static_assert(T_TILE > 0u, "T_TILE must be positive");
     static constexpr auto D = M::Dim;
@@ -135,7 +136,7 @@ namespace kernel {
     // (Esirkepov reaches max+O; O=0 zigzag reaches max+1).
     static constexpr int FOOTPRINT_REACH = (O == 0u) ? 1 : static_cast<int>(O);
 #if defined(TILED_DEPOSIT_DRIFT)
-    static constexpr int DRIFT = static_cast<int>(TILED_DEPOSIT_DRIFT);
+    static constexpr int DRIFT = TILED_DEPOSIT_DRIFT;
 #else
     static constexpr int DRIFT = 1;
 #endif
@@ -144,7 +145,7 @@ namespace kernel {
 
     using exec_space  = Kokkos::DefaultExecutionSpace;
     using team_policy = Kokkos::TeamPolicy<exec_space>;
-    using member_t    = typename team_policy::member_type;
+    using member_t    = team_policy::member_type;
 
     ndfield_t<D, 3> J;
     ParticleArrays  prtls;
@@ -175,13 +176,13 @@ namespace kernel {
     int j_ext1 { 0 }, j_ext2 { 0 }, j_ext3 { 0 };
 
   public:
-    DepositCurrentsTiled_kernel(const ndfield_t<D, 3>& cur,
-                                const ParticleArrays&  prtls,
-                                const M&               metric,
-                                real_t                 charge,
-                                real_t                 dt,
-                                const TileLayout<D>&   layout,
-                                npart_t                npart)
+    DepositTiled_kernel(const ndfield_t<D, 3>& cur,
+                        const ParticleArrays&  prtls,
+                        const M&               metric,
+                        real_t                 charge,
+                        real_t                 dt,
+                        const TileLayout<D>&   layout,
+                        npart_t                npart)
       : J { cur }
       , prtls { prtls }
       , metric { metric }
@@ -220,7 +221,7 @@ namespace kernel {
      * @brief Per-team scratch size in bytes. Used by the launcher to set
      *        `team_policy.set_scratch_size(0, Kokkos::PerTeam(bytes))`.
      */
-    static constexpr size_t scratch_bytes() {
+    static constexpr std::size_t scratch_bytes() {
       // The component count (3) is a *static* extent of scratch_ndfield_t
       // (View<real_t*[3]> / **[3] / ***[3]), so shmem_size() takes only the
       // dynamic spatial extents — passing 3 as well trips Kokkos'
@@ -518,6 +519,6 @@ namespace kernel {
     }
   };
 
-} // namespace kernel
+} // namespace kernel::currents
 
 #endif // KERNELS_DEPOSITION_CURRENTS_TILED_HPP

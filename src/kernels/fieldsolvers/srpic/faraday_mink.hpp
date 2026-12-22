@@ -1,14 +1,14 @@
 /**
- * @file kernels/faraday_mink.hpp
+ * @file kernels/fieldsolvers/srpic/faraday_mink.hpp
  * @brief Algorithms for Faraday's law in cartesian Minkowski space
  * @implements
  *   - kernel::mink::Faraday_kernel<>
  * @namespaces:
- *   - kernel::mink
+ *   - kernel::mink::
  */
 
-#ifndef KERNELS_FARADAY_MINK_HPP
-#define KERNELS_FARADAY_MINK_HPP
+#ifndef KERNELS_FIELDSOLVERS_SRPIC_FARADAY_MINK_HPP
+#define KERNELS_FIELDSOLVERS_SRPIC_FARADAY_MINK_HPP
 
 #include "global.h"
 
@@ -167,4 +167,4 @@ namespace kernel::mink {
   };
 } // namespace kernel::mink
 
-#endif // KERNELS_FARADAY_MINK_HPP
+#endif // KERNELS_FIELDSOLVERS_SRPIC_FARADAY_MINK_HPP

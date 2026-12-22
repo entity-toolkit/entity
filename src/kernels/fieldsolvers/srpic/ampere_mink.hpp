@@ -1,5 +1,5 @@
 /**
- * @file kernels/ampere_mink.hpp
+ * @file kernels/fieldsolvers/srpic/ampere_mink.hpp
  * @brief Algorithms for Ampere's law in cartesian Minkowski space
  * @implements
  *   - kernel::mink::Ampere_kernel<>
@@ -8,14 +8,17 @@
  *   - kernel::mink::
  */
 
-#ifndef KERNELS_AMPERE_MINK_HPP
-#define KERNELS_AMPERE_MINK_HPP
+#ifndef KERNELS_FIELDSOLVERS_SRPIC_AMPERE_MINK_HPP
+#define KERNELS_FIELDSOLVERS_SRPIC_AMPERE_MINK_HPP
 
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
 #include "utils/error.h"
 #include "utils/numeric.h"
+
+#include <type_traits>
+#include <vector>
 
 namespace kernel::mink {
   using namespace ntt;
@@ -183,9 +186,9 @@ namespace kernel::mink {
     Inline void operator()(cellidx_t i1, cellidx_t i2, cellidx_t i3) const {
       if constexpr (D == Dim::_3D) {
         if constexpr (ExtCurrent) {
-          const auto i1_           = COORD(i1);
-          const auto i2_           = COORD(i2);
-          const auto i3_           = COORD(i3);
+          const auto i1_ = COORD(i1);
+          const auto i2_ = COORD(i2);
+          const auto i3_ = COORD(i3);
           J(i1, i2, i3, cur::jx1) += ppc0 *
                                      ext_current.jx1({ (i1_ + HALF) * dx + x1min,
                                                        i2_ * dx + x2min,
@@ -216,4 +219,4 @@ namespace kernel::mink {
 
 } // namespace kernel::mink
 
-#endif // KERNELS_AMPERE_MINK_HPP
+#endif // KERNELS_FIELDSOLVERS_SRPIC_AMPERE_MINK_HPP

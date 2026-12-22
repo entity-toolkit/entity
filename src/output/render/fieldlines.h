@@ -31,6 +31,7 @@
 #include "global.h"
 
 #include "arch/kokkos_aliases.h"
+#include "utils/numeric.h"
 
 #include "output/render/renderer.h"
 #include "output/render/transfer_fn.h"
@@ -41,6 +42,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <utility>
 #include <vector>
 
 namespace out {
@@ -66,8 +68,8 @@ namespace out {
   namespace fl_hidden {
 
     inline auto cellLinear(const CoarseField& cf, int c0, int c1, int c2)
-      -> size_t {
-      return (static_cast<size_t>(c2) * cf.n[1] + c1) * cf.n[0] + c0;
+      -> std::size_t {
+      return (static_cast<std::size_t>(c2) * cf.n[1] + c1) * cf.n[0] + c0;
     }
 
     // trilinear sample of the coarse field at world point p -> B[3], |B|.
@@ -134,8 +136,8 @@ namespace out {
   /** @brief A constant-color opaque LUT (monochrome field lines). */
   inline auto buildSolidLUT(real_t r, real_t g, real_t b, int n_lut)
     -> array_t<real_t* [4]> {
-    array_t<real_t* [4]> lut { "fl_solid_lut", static_cast<size_t>(n_lut) };
-    auto                 h = Kokkos::create_mirror_view(lut);
+    array_t<real_t* [4]> lut { "fl_solid_lut", static_cast<std::size_t>(n_lut) };
+    auto h = Kokkos::create_mirror_view(lut);
     for (int i = 0; i < n_lut; ++i) {
       h(i, 0) = r; // opaque -> premultiplied == straight RGB
       h(i, 1) = g;
@@ -332,7 +334,7 @@ namespace out {
                            const real_t                 lo[3],
                            const real_t                 hi[3],
                            const CoarseField&           cf,
-                           size_t&                      n_kept) -> TubeSet {
+                           std::size_t&                 n_kept) -> TubeSet {
     TubeSet ts;
     ts.radius    = radius;
     ts.vmin      = vmin;
@@ -350,8 +352,8 @@ namespace out {
       const real_t span = hi[d] - lo[d];
       ts.gnc[d] = std::max(1, static_cast<int>(std::ceil(span / ts.gdx[d])));
     }
-    auto lin = [&](int c0, int c1, int c2) -> size_t {
-      return (static_cast<size_t>(c2) * ts.gnc[1] + c1) * ts.gnc[0] + c0;
+    auto lin = [&](int c0, int c1, int c2) -> std::size_t {
+      return (static_cast<std::size_t>(c2) * ts.gnc[1] + c1) * ts.gnc[0] + c0;
     };
     // opaque LUT: a tube sample paints a solid color (alpha==1), by |B| or a
     // single monochrome color when cfg.color is set
@@ -363,7 +365,7 @@ namespace out {
     //    the correct domain's depth range -- no double-draw.)
     std::vector<std::array<real_t, 8>> kept;
     for (const auto& pl : lines) {
-      for (size_t i = 0; i + 1 < pl.pts.size(); ++i) {
+      for (std::size_t i = 0; i + 1 < pl.pts.size(); ++i) {
         const auto& a       = pl.pts[i];
         const auto& b       = pl.pts[i + 1];
         bool        overlap = true;
@@ -381,9 +383,10 @@ namespace out {
         }
       }
     }
-    n_kept             = kept.size();
-    ts.n_seg           = static_cast<int>(kept.size());
-    const size_t ncell = static_cast<size_t>(ts.gnc[0]) * ts.gnc[1] * ts.gnc[2];
+    n_kept                  = kept.size();
+    ts.n_seg                = static_cast<int>(kept.size());
+    const std::size_t ncell = static_cast<std::size_t>(ts.gnc[0]) * ts.gnc[1] *
+                              ts.gnc[2];
 
     // 2) CSR bucketing on the coarse grid: count, prefix-sum, scatter. Each
     //    segment is registered in every cell its radius-padded AABB overlaps.
@@ -418,13 +421,13 @@ namespace out {
       }
     }
     std::vector<int> start(ncell + 1, 0);
-    for (size_t c = 0; c < ncell; ++c) {
+    for (std::size_t c = 0; c < ncell; ++c) {
       start[c + 1] = start[c] + count[c];
     }
-    const size_t     n_insert = static_cast<size_t>(start[ncell]);
-    std::vector<int> idx(n_insert, 0);
-    std::vector<int> cursor(start.begin(), start.end()); // running write head
-    for (size_t si = 0; si < kept.size(); ++si) {
+    const std::size_t n_insert = static_cast<std::size_t>(start[ncell]);
+    std::vector<int>  idx(n_insert, 0);
+    std::vector<int>  cursor(start.begin(), start.end()); // running write head
+    for (std::size_t si = 0; si < kept.size(); ++si) {
       int a0, a1, b0, b1, d0, d1;
       cellRange(kept[si], 0, a0, a1);
       cellRange(kept[si], 1, b0, b1);
@@ -432,20 +435,21 @@ namespace out {
       for (int c2 = d0; c2 <= d1; ++c2) {
         for (int c1 = b0; c1 <= b1; ++c1) {
           for (int c0 = a0; c0 <= a1; ++c0) {
-            const size_t cl                        = lin(c0, c1, c2);
-            idx[static_cast<size_t>(cursor[cl]++)] = static_cast<int>(si);
+            const std::size_t cl                        = lin(c0, c1, c2);
+            idx[static_cast<std::size_t>(cursor[cl]++)] = static_cast<int>(si);
           }
         }
       }
     }
 
     // 3) upload to device
-    ts.seg = array_t<real_t* [8]>("fl_seg", static_cast<size_t>(ts.n_seg));
+    ts.seg = array_t<real_t* [8]>("fl_seg", static_cast<std::size_t>(ts.n_seg));
     if (ts.n_seg > 0) {
       auto seg_h = Kokkos::create_mirror_view(ts.seg);
       for (int s = 0; s < ts.n_seg; ++s) {
         for (int c = 0; c < 8; ++c) {
-          seg_h(s, c) = kept[static_cast<size_t>(s)][static_cast<size_t>(c)];
+          seg_h(s,
+                c) = kept[static_cast<std::size_t>(s)][static_cast<std::size_t>(c)];
         }
       }
       Kokkos::deep_copy(ts.seg, seg_h);
@@ -453,15 +457,15 @@ namespace out {
     ts.cell_start = array_t<int*>("fl_cell_start", ncell + 1);
     {
       auto h = Kokkos::create_mirror_view(ts.cell_start);
-      for (size_t c = 0; c <= ncell; ++c) {
+      for (std::size_t c = 0; c <= ncell; ++c) {
         h(c) = start[c];
       }
       Kokkos::deep_copy(ts.cell_start, h);
     }
-    ts.seg_idx = array_t<int*>("fl_seg_idx", std::max<size_t>(n_insert, 1));
+    ts.seg_idx = array_t<int*>("fl_seg_idx", std::max<std::size_t>(n_insert, 1));
     if (n_insert > 0) {
       auto h = Kokkos::create_mirror_view(ts.seg_idx);
-      for (size_t k = 0; k < n_insert; ++k) {
+      for (std::size_t k = 0; k < n_insert; ++k) {
         h(k) = idx[k];
       }
       Kokkos::deep_copy(ts.seg_idx, h);
@@ -477,10 +481,10 @@ namespace out {
     ts.cell_start = array_t<int*>("fl_cell_start_empty", 1);
     ts.seg_idx    = array_t<int*>("fl_seg_idx_empty", 1);
     ts.lut        = buildLUT("inferno",
-                      2,
+                             2,
                              {
-                        { ZERO, ONE },
-                        {  ONE, ONE }
+                               { ZERO, ONE },
+                               {  ONE, ONE }
     });
     return ts;
   }
@@ -517,12 +521,12 @@ namespace out {
                             real_t&              bmin,
                             real_t&              bmax) {
     const int nx = cf.n[0], ny = cf.n[1];
-    psi.assign(static_cast<size_t>(nx) * ny, ZERO);
+    psi.assign(static_cast<std::size_t>(nx) * ny, ZERO);
     auto B = [&](int i, int j, int c) -> real_t {
-      return cf.B[(static_cast<size_t>(j) * nx + i) * 2 + c];
+      return cf.B[(static_cast<std::size_t>(j) * nx + i) * 2 + c];
     };
     auto P = [&](int i, int j) -> real_t& {
-      return psi[static_cast<size_t>(j) * nx + i];
+      return psi[static_cast<std::size_t>(j) * nx + i];
     };
     // bottom row (j = 0): d psi/dx = -By, trapezoidal in x
     for (int i = 1; i < nx; ++i) {
@@ -597,11 +601,11 @@ namespace out {
     cs.vmin = vlo;
     cs.vmax = (vhi > vlo) ? vhi : (vlo + ONE);
     cs.lut  = buildLineLUT(cfg, cs.n_lut); // by |B| or monochrome (cfg.color)
-    const size_t n = static_cast<size_t>(cs.n0) * cs.n1;
-    cs.psi         = array_t<real_t*>("fl_psi", std::max<size_t>(n, 1));
+    const std::size_t n = static_cast<std::size_t>(cs.n0) * cs.n1;
+    cs.psi = array_t<real_t*>("fl_psi", std::max<std::size_t>(n, 1));
     if (n > 0) {
       auto h = Kokkos::create_mirror_view(cs.psi);
-      for (size_t k = 0; k < n; ++k) {
+      for (std::size_t k = 0; k < n; ++k) {
         h(k) = psi[k];
       }
       Kokkos::deep_copy(cs.psi, h);
@@ -616,10 +620,10 @@ namespace out {
     cs.enabled = false;
     cs.psi     = array_t<real_t*>("fl_psi_empty", 1);
     cs.lut     = buildLUT("inferno",
-                      2,
+                          2,
                           {
-                        { ZERO, ONE },
-                        {  ONE, ONE }
+                            { ZERO, ONE },
+                            {  ONE, ONE }
     });
     return cs;
   }
@@ -679,10 +683,10 @@ namespace out {
         j1 = b + 1;
       }
       for (int c = 0; c < 2; ++c) {
-        const real_t c00 = cf.B[(static_cast<size_t>(j0) * cf.n[0] + i0) * 2 + c];
-        const real_t c10 = cf.B[(static_cast<size_t>(j0) * cf.n[0] + i1) * 2 + c];
-        const real_t c01 = cf.B[(static_cast<size_t>(j1) * cf.n[0] + i0) * 2 + c];
-        const real_t c11 = cf.B[(static_cast<size_t>(j1) * cf.n[0] + i1) * 2 + c];
+        const real_t c00 = cf.B[(static_cast<std::size_t>(j0) * cf.n[0] + i0) * 2 + c];
+        const real_t c10 = cf.B[(static_cast<std::size_t>(j0) * cf.n[0] + i1) * 2 + c];
+        const real_t c01 = cf.B[(static_cast<std::size_t>(j1) * cf.n[0] + i0) * 2 + c];
+        const real_t c11 = cf.B[(static_cast<std::size_t>(j1) * cf.n[0] + i1) * 2 + c];
         const real_t e0 = c00 * (ONE - a0) + c10 * a0;
         const real_t e1 = c01 * (ONE - a0) + c11 * a0;
         B[c]            = e0 * (ONE - a1) + e1 * a1;
@@ -712,10 +716,10 @@ namespace out {
       return lines;
     }
     const real_t rmin = cf.origin[0], thmin = cf.origin[1];
-    const real_t rmax  = rmin + static_cast<real_t>(cf.n[0]) * cf.dx[0];
-    const real_t thmax = thmin + static_cast<real_t>(cf.n[1]) * cf.dx[1];
-    const real_t h     = std::max(cfg.step_frac, static_cast<real_t>(1e-3)) *
-                     cf.dx[0]; // step ~ a coarse dr (a length)
+    const real_t rmax    = rmin + static_cast<real_t>(cf.n[0]) * cf.dx[0];
+    const real_t thmax   = thmin + static_cast<real_t>(cf.n[1]) * cf.dx[1];
+    const real_t h       = std::max(cfg.step_frac, static_cast<real_t>(1e-3)) *
+                           cf.dx[0]; // step ~ a coarse dr (a length)
     const real_t max_len = cfg.max_len_frac * rmax * static_cast<real_t>(2);
     const real_t eps     = static_cast<real_t>(1e-20);
 
@@ -851,8 +855,8 @@ namespace out {
     }
     // mirror the traced (X>=0) lines into the X<0 half for a full disk
     if (mirror) {
-      const size_t n0 = lines.size();
-      for (size_t i = 0; i < n0; ++i) {
+      const std::size_t n0 = lines.size();
+      for (std::size_t i = 0; i < n0; ++i) {
         Polyline m = lines[i];
         for (auto& q : m.pts) {
           q[0] = -q[0];

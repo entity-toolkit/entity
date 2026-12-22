@@ -2,14 +2,19 @@
 
 #include "arch/kokkos_aliases.h"
 #include "utils/comparators.h"
+#include "utils/numeric.h"
 
 #include "metrics/kerr_schild.h"
 #include "metrics/qkerr_schild.h"
 
+#include <cstddef>
+#include <exception>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 void errorIf(bool condition, const std::string& message) {
   if (condition) {
@@ -50,8 +55,8 @@ void testMetric(const std::vector<ncells_t>&         res,
                 const real_t                         acc    = ONE,
                 const std::map<std::string, real_t>& params = {}) {
   static_assert(M::Dim == 2, "Dim != 2");
-  errorIf(res.size() != (std::size_t)(M::Dim), "res.size() != M.dim");
-  errorIf(ext.size() != (std::size_t)(M::Dim), "ext.size() != M.dim");
+  errorIf(res.size() != static_cast<std::size_t>(M::Dim), "res.size() != M.dim");
+  errorIf(ext.size() != static_cast<std::size_t>(M::Dim), "ext.size() != M.dim");
   for (const auto& e : ext) {
     errorIf(e.first >= e.second, "e.first >= e.second");
   }
@@ -76,7 +81,7 @@ void testMetric(const std::vector<ncells_t>&         res,
       coord_t<M::Dim> x_Phys { ZERO };
 
       for (auto d { 0u }; d < M::Dim; ++d) {
-        x_Code[d] = (real_t)(idx[d]) + HALF;
+        x_Code[d] = static_cast<real_t>(idx[d]) + HALF;
       }
 
       const auto h11  = metric.template h<1, 1>(x_Code);
@@ -181,7 +186,7 @@ auto main(int argc, char* argv[]) -> int {
     },
       { { 0.8, 50.0 }, { 0.0, constant::PI } },
       10,
-      { { "a", (real_t)0.95 } });
+      { { "a", static_cast<real_t>(0.95) } });
 
     testMetric<QKerrSchild<Dim::_2D>>(
       {
@@ -190,7 +195,7 @@ auto main(int argc, char* argv[]) -> int {
     },
       { { 0.8, 10.0 }, { 0.0, constant::PI } },
       10,
-      { { "r0", -TWO }, { "h", ZERO }, { "a", (real_t)0.8 } });
+      { { "r0", -TWO }, { "h", ZERO }, { "a", static_cast<real_t>(0.8) } });
 
   } catch (std::exception& e) {
     std::cerr << e.what() << '\n';

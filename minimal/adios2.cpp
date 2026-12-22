@@ -189,7 +189,7 @@ auto main(int argc, char** argv) -> int {
         const std::string filename = path + "/step_" +
                                      pad(std::to_string(step * 20u), 6, '0') +
                                      "." + format;
-        auto writer = io.Open(filename, adios2::Mode::Write);
+        auto              writer   = io.Open(filename, adios2::Mode::Write);
         writer.BeginStep();
 
         {

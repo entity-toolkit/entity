@@ -1,11 +1,15 @@
 #include "output/fields.h"
 
 #include "enums.h"
+#include "global.h"
 
 #include "utils/error.h"
 
+#include <cstdint>
+#include <exception>
 #include <iostream>
 #include <string>
+#include <vector>
 
 auto main() -> int {
   using namespace out;
@@ -17,7 +21,7 @@ auto main() -> int {
       raise::ErrorIf(not e.is_efield(), "E should be a field", HERE);
       raise::ErrorIf(e.is_moment(), "E should not be a moment", HERE);
       raise::ErrorIf(e.id() != FldsID::E, "E should have ID FldsID::E", HERE);
-      raise::ErrorIf(e.species.size() != 0, "E should have no species", HERE);
+      raise::ErrorIf(!e.species.empty(), "E should have no species", HERE);
       raise::ErrorIf(e.comp.size() != 3, "E should have 3 components", HERE);
       raise::ErrorIf(e.name() != "fEi", "E should have name `Ei`", HERE);
       raise::ErrorIf(e.name(0) != "fE1", "E should have name `E1`", HERE);
@@ -37,7 +41,7 @@ auto main() -> int {
       raise::ErrorIf(rho.is_field(), "Rho should not be a field", HERE);
       raise::ErrorIf(rho.id() != FldsID::Rho, "Rho should have ID FldsID::Rho", HERE);
       raise::ErrorIf(rho.name() != "fRho_1_3", "Rho should have name `Rho_1_3`", HERE);
-      raise::ErrorIf(rho.comp.size() != 0, "Rho should have 0 components", HERE);
+      raise::ErrorIf(!rho.comp.empty(), "Rho should have 0 components", HERE);
       raise::ErrorIf(rho.prepare_flag != PrepareOutput::None,
                      "Rho should not have any prepare flags",
                      HERE);
@@ -58,8 +62,8 @@ auto main() -> int {
                      "divE should have ID FldsID::divE",
                      HERE);
       raise::ErrorIf(dive.name() != "fDivE", "divE should have name `fDivE`", HERE);
-      raise::ErrorIf(dive.comp.size() != 0, "divE should have 0 components", HERE);
-      raise::ErrorIf(dive.species.size() != 0, "divE should have no species", HERE);
+      raise::ErrorIf(!dive.comp.empty(), "divE should have 0 components", HERE);
+      raise::ErrorIf(!dive.species.empty(), "divE should have no species", HERE);
       raise::ErrorIf(dive.prepare_flag != PrepareOutput::None,
                      "divE should not have any prepare flags",
                      HERE);
@@ -87,13 +91,13 @@ auto main() -> int {
       raise::ErrorIf(t.comp[2].size() != 2,
                      "T.comp[2] should have 2 components",
                      HERE);
-      raise::ErrorIf(t.comp[0] != std::vector<uint8_t> { 0, 1 },
+      raise::ErrorIf(t.comp[0] != std::vector<std::uint8_t> { 0, 1 },
                      "T.comp[0] should be {0, 1}",
                      HERE);
-      raise::ErrorIf(t.comp[1] != std::vector<uint8_t> { 0, 2 },
+      raise::ErrorIf(t.comp[1] != std::vector<std::uint8_t> { 0, 2 },
                      "T.comp[1] should be {0, 2}",
                      HERE);
-      raise::ErrorIf(t.comp[2] != std::vector<uint8_t> { 0, 3 },
+      raise::ErrorIf(t.comp[2] != std::vector<std::uint8_t> { 0, 3 },
                      "T.comp[2] should be {0, 3}",
                      HERE);
       raise::ErrorIf(t.species.size() != 2, "T should have 2 species", HERE);

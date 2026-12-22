@@ -17,6 +17,8 @@
 #ifndef FRAMEWORK_PARAMETERS_PARAMETERS_H
 #define FRAMEWORK_PARAMETERS_PARAMETERS_H
 
+#include "global.h"
+
 #include "utils/param_container.h"
 
 #include <toml11/toml.hpp>

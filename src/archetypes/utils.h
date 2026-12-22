@@ -4,7 +4,8 @@
  * @implements
  *   - arch::InjectUniformMaxwellians<> -> void
  *   - arch::InjectUniformMaxwellian<> -> void
- *   - arch::ComputeMomentWithSpecies<> -> void
+ *   - arch::ComputeMomentWithSpecies<> -> void (deprecated)
+ *   - arch::UpdateEMFields<> -> void
  * @namespaces:
  *   - arch::
  */
@@ -15,16 +16,22 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
 #include "traits/metric.h"
+#include "utils/error.h"
+#include "utils/numeric.h"
+#include "utils/param_container.h"
 
 #include "archetypes/energy_dist.h"
 #include "archetypes/field_setter.h"
 #include "archetypes/particle_injector.h"
 #include "framework/domain/domain.h"
-#include "framework/parameters/parameters.h"
-#include "kernels/particle_moments.hpp"
 
+#include "framework/routines/moments.hpp"
+
+#include <cstdint>
 #include <utility>
+#include <vector>
 
 namespace arch {
 
@@ -45,7 +52,7 @@ namespace arch {
    */
   template <SimEngine::type S, MetricClass M>
   inline void InjectUniformMaxwellians(
-    const SimulationParams&            params,
+    const prm::Parameters&            params,
     Domain<S, M>&                      domain,
     real_t    tot_number_density,
     const std::pair<real_t, real_t>&   temperatures,
@@ -95,7 +102,7 @@ namespace arch {
    */
   template <SimEngine::type S, MetricClass M>
   inline void InjectUniformMaxwellian(
-    const SimulationParams&            params,
+    const prm::Parameters&            params,
     Domain<S, M>&                      domain,
     real_t   tot_number_density,
     real_t   temperature,
@@ -121,8 +128,7 @@ namespace arch {
    * @param domain Domain object
    * @param species Vector of species indices to include in the calculation
    * @param buffer Buffer to save the computed moment (must be preallocated with the correct size)
-   * @param components Vector of field components to compute (e.g. {} for N, {0}
-   * {1} {2} for V, {0, 1} for T, etc., default: empty, i.e. scalar)
+   * @param components Vector of field components to compute (e.g. {} for N, {0, 1} for T, etc., default: empty, i.e. scalar)
    * @param buffer_idx Index of the field component in the buffer to save the result to
    * @param smoothing_order Smoothing order
    * @param smoothing_method Smoothing algorithm (e.g. SPLINE, CONST, etc.)
@@ -133,39 +139,33 @@ namespace arch {
    * @tparam N Last dimension of the buffer (e.g. 3 or 6)
    */
   template <SimEngine::type S, MetricClass M, FldsID::type F, int N>
+  [[deprecated("use DepositMoment<kernel::moments::{Rho,Number,...}, M>(...) "
+               "from framework/routines/moments.hpp")]]
   inline void ComputeMomentWithSpecies(
-    const SimulationParams&     params,
-    Domain<S, M>&               domain,
-    const std::vector<spidx_t>& species,
-    ndfield_t<M::Dim, N>&       buffer,
-    const std::vector<uint8_t>& components      = {},
-    idx_t                       buffer_idx      = 0u,
-    uint8_t                     smoothing_order = 0u,
-    OutputSmoothingTypeFlag smoothing_method    = OutputSmoothingType::SPLINE) {
-    const auto ni2         = domain.mesh.n_active(in::x2);
-    const auto inv_n0      = ONE / params.template get<real_t>("scales.n0");
-    const auto use_weights = params.template get<bool>("particles.use_weights");
-
-    Kokkos::deep_copy(buffer, ZERO);
-    auto scatter_buff = Kokkos::Experimental::create_scatter_view(buffer);
-    for (const auto sp : species) {
-      const auto& prtl_spec = domain.species[sp - 1];
-      Kokkos::parallel_for(
-        "ComputeMoment",
-        prtl_spec.rangeActiveParticles(),
-        kernel::ParticleMoments_kernel<S, M, F, N>(components,
-                                                   scatter_buff,
-                                                   buffer_idx,
-                                                   prtl_spec,
-                                                   use_weights,
-                                                   domain.mesh.metric,
-                                                   domain.mesh.flds_bc(),
-                                                   ni2,
-                                                   inv_n0,
-                                                   smoothing_order,
-                                                   smoothing_method));
-    }
-    Kokkos::Experimental::contribute(buffer, scatter_buff);
+    const prm::Parameters&           params,
+    Domain<S, M>&                    domain,
+    const std::vector<spidx_t>&      species,
+    ndfield_t<M::Dim, N>&            buffer,
+    const std::vector<std::uint8_t>& components      = {},
+    idx_t                            buffer_idx      = 0u,
+    std::uint8_t                     smoothing_order = 0u,
+    OutputSmoothingTypeFlag smoothing_method = OutputSmoothingType::SPLINE) {
+    static_assert(
+      F != FldsID::V,
+      "Bulk V calculation in ComputeMomentWithSpecies is not possible, use "
+      "DepositMomentByID with subsequent sync & normalization instead");
+    DepositMomentByID<S, M>(
+      F,
+      { components },
+      domain.mesh,
+      domain.species,
+      species,
+      buffer,
+      { buffer_idx },
+      { .inv_n0           = ONE / params.template get<real_t>("scales.n0"),
+        .use_weights      = params.template get<bool>("particles.use_weights"),
+        .smoothing_order  = smoothing_order,
+        .smoothing_method = smoothing_method });
   }
 
   template <SimEngine::type S, MetricClass M, class F>

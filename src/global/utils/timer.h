@@ -20,13 +20,12 @@
 #include "utils/error.h"
 
 #if defined(MPI_ENABLED)
-  #include "arch/mpi_aliases.h"
-
   #include <mpi.h>
 #endif // MPI_ENABLED
 
 #include <chrono>
 #include <functional>
+#include <initializer_list>
 #include <map>
 #include <string>
 #include <tuple>
@@ -79,14 +78,14 @@ namespace timer {
     }
 
     void stop(const std::string& name) {
-      if (m_blocking) {
-        if (m_synchronize != nullptr) {
-          m_synchronize();
-        }
-#if defined(MPI_ENABLED)
-        MPI_Barrier(MPI_COMM_WORLD);
-#endif
+      if (m_blocking && (m_synchronize != nullptr)) {
+        m_synchronize();
       }
+#if defined(MPI_ENABLED)
+      if (m_blocking) {
+        MPI_Barrier(MPI_COMM_WORLD);
+      }
+#endif
       auto end     = std::chrono::system_clock::now();
       auto elapsed = static_cast<double>(
         std::chrono::duration_cast<std::chrono::microseconds>(

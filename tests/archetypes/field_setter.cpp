@@ -3,10 +3,14 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
+#include "utils/error.h"
+
 #include "metrics/minkowski.h"
 
 #include <Kokkos_Core.hpp>
 
+#include <exception>
 #include <iostream>
 
 using namespace ntt;

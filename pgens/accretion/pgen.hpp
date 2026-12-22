@@ -11,9 +11,14 @@
 
 #include "archetypes/energy_dist.h"
 #include "archetypes/particle_injector.h"
-#include "archetypes/utils.h"
+#include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
 #include "framework/parameters/parameters.h"
+#include "kernels/deposition/moments/functors.h"
+
+#include "framework/routines/moments.hpp"
+
+#include <vector>
 
 namespace user {
   using namespace ntt;
@@ -124,11 +129,13 @@ namespace user {
         }
       }
 
-      arch::ComputeMomentWithSpecies<SimEngine::GRPIC, M, FldsID::Rho, 3>(
-        params,
-        *domain_ptr,
+      DepositMoment<kernel::moments::Rho, M>(
+        domain_ptr->mesh,
+        domain_ptr->species,
         specs,
-        density);
+        density,
+        { 0u },
+        { .inv_n0 = inv_n0, .use_weights = true });
     }
 
     Inline auto sigma_crit(const coord_t<M::Dim>& x_Ph) const -> bool {

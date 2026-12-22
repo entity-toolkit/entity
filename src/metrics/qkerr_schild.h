@@ -18,9 +18,14 @@
 
 #include "arch/kokkos_aliases.h"
 #include "utils/comparators.h"
+#include "utils/error.h"
 #include "utils/numeric.h"
 
 #include "metrics/metric_base.h"
+
+#include <map>
+#include <string>
+#include <vector>
 
 namespace metric {
 
@@ -120,7 +125,7 @@ namespace metric {
         for (int j { 0 }; j < nx2; ++j) {
           const coord_t<Dim::_2D> ij { static_cast<real_t>(i) + HALF,
                                        static_cast<real_t>(j) + HALF };
-          const real_t            dx = ONE /
+          const real_t dx = ONE /
                             (alpha(ij) * std::sqrt(h<1, 1>(ij) + h<2, 2>(ij)) +
                              beta1(ij));
           if ((min_dx > dx) || (min_dx < 0.0)) {
@@ -731,8 +736,8 @@ namespace metric {
       } else if constexpr ((in == Idx::PU && out == Idx::U) ||
                            (in == Idx::D && out == Idx::PD)) {
         // phys cntrv -> cntrv || cov -> phys cov
-        v_out[0] = v_in[0] * dchi_inv / (math::exp(xi[0] * dchi + chi_min));
-        v_out[1] = v_in[1] * deta_inv / (dtheta_deta(xi[1] * deta + eta_min));
+        v_out[0] = v_in[0] * dchi_inv / math::exp(xi[0] * dchi + chi_min);
+        v_out[1] = v_in[1] * deta_inv / dtheta_deta(xi[1] * deta + eta_min);
         if constexpr (D == Dim::_2D) {
           v_out[2] = v_in[2];
         } else {
@@ -806,9 +811,9 @@ namespace metric {
                     (in == Idx::D && out == Idx::PD)) {
         // phys cntrv -> cntrv || cov -> phys cov
         if constexpr (i == 1) {
-          return v_in * dchi_inv / (math::exp(xi[0] * dchi + chi_min));
+          return v_in * dchi_inv / math::exp(xi[0] * dchi + chi_min);
         } else if constexpr (i == 2) {
-          return v_in * deta_inv / (dtheta_deta(xi[1] * deta + eta_min));
+          return v_in * deta_inv / dtheta_deta(xi[1] * deta + eta_min);
         } else {
           if constexpr (D == Dim::_2D) {
             return v_in;

@@ -4,9 +4,13 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
 #include "traits/pgen.h"
+#include "utils/error.h"
+#include "utils/numeric.h"
 
 #include "archetypes/particle_injector.h"
+#include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
 #include "framework/parameters/parameters.h"
 
@@ -14,6 +18,7 @@
 
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace user {
@@ -96,7 +101,7 @@ namespace user {
                      "setup.prtls_species should be a vector of the same size "
                      "as setup.prtls",
                      HERE);
-      if (prtls.size() > 0u) {
+      if (!prtls.empty()) {
         raise::ErrorIf(prtls[0].size() != 3u + static_cast<unsigned int>(D),
                        "setup.prtls should be a vector of vectors of size 3+D",
                        HERE);

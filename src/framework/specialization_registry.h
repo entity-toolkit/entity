@@ -14,6 +14,7 @@
 #define FRAMEWORK_SPECIALIZATION_REGISTRY_H
 
 #include "enums.h"
+#include "global.h"
 
 #include "metrics/kerr_schild.h"
 #include "metrics/kerr_schild_0.h"

@@ -4,7 +4,9 @@
 
 #include "arch/kokkos_aliases.h"
 #include "utils/comparators.h"
+#include "utils/numeric.h"
 
+#include <exception>
 #include <iostream>
 #include <limits>
 #include <stdexcept>

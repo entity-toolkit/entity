@@ -2,14 +2,19 @@
 
 #include "arch/kokkos_aliases.h"
 #include "utils/comparators.h"
+#include "utils/numeric.h"
 
 #include "metrics/qspherical.h"
 #include "metrics/spherical.h"
 
+#include <cstddef>
+#include <exception>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 void errorIf(bool condition, const std::string& message) {
   if (condition) {
@@ -50,8 +55,8 @@ void testMetric(const std::vector<ncells_t>&         res,
                 const real_t                         acc    = ONE,
                 const std::map<std::string, real_t>& params = {}) {
   static_assert(M::Dim == 2, "Dim != 2");
-  errorIf(res.size() != (std::size_t)(M::Dim), "res.size() != M.dim");
-  errorIf(ext.size() != (std::size_t)(M::Dim), "ext.size() != M.dim");
+  errorIf(res.size() != static_cast<std::size_t>(M::Dim), "res.size() != M.dim");
+  errorIf(ext.size() != static_cast<std::size_t>(M::Dim), "ext.size() != M.dim");
   for (const auto& e : ext) {
     errorIf(e.first >= e.second, "e.first >= e.second");
   }
@@ -75,7 +80,7 @@ void testMetric(const std::vector<ncells_t>&         res,
       coord_t<M::Dim> x_Phys { ZERO };
 
       for (auto d { 0u }; d < M::Dim; ++d) {
-        x_Code[d] = (real_t)(idx[d]) + HALF;
+        x_Code[d] = static_cast<real_t>(idx[d]) + HALF;
       }
 
       const auto h_11 = metric.template h_<1, 1>(x_Code);

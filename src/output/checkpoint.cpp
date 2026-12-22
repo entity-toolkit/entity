@@ -69,7 +69,7 @@ namespace checkpoint {
       const auto filename = m_checkpoint_root / fmt::format("step-%08lu.bp", step);
       const auto metafilename = m_checkpoint_root /
                                 fmt::format("meta-%08lu.toml", step);
-      m_writer = m_io.Open(filename, adios2::Mode::Write);
+      m_writer                = m_io.Open(filename, adios2::Mode::Write);
       m_written.emplace_back(filename, metafilename);
       logger::Checkpoint(fmt::format("Writing checkpoint to %s and %s",
                                      filename.c_str(),
@@ -94,7 +94,7 @@ namespace checkpoint {
     m_writer.Close();
 
     // optionally remove the oldest checkpoint
-    CallOnce([&]() {
+    CallOnce([&] {
       if (m_keep > 0 and m_written.size() > (std::size_t)m_keep) {
         const auto oldest = m_written.front();
         if (std::filesystem::exists(oldest.first) and

@@ -26,6 +26,7 @@
 # * domain/comm/vector_potential.cpp
 # * domain/io/init.cpp
 # * domain/io/write.cpp
+# * domain/io/mesh.cpp
 # * domain/io/spectra.cpp
 # * domain/io/fields.cpp
 # * domain/io/stats.cpp
@@ -88,6 +89,7 @@ if(${output})
     ${SRC_DIR}/domain/io/write.cpp
     ${SRC_DIR}/domain/io/spectra.cpp
     ${SRC_DIR}/domain/io/fields.cpp
+    ${SRC_DIR}/domain/io/mesh.cpp
     ${SRC_DIR}/domain/checkpoint/init.cpp
     ${SRC_DIR}/domain/checkpoint/write.cpp
     ${SRC_DIR}/domain/checkpoint/resume.cpp

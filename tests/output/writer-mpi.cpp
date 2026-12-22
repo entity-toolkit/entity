@@ -1,7 +1,12 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
 #include "arch/mpi_aliases.h"
+#include "utils/comparators.h"
+#include "utils/error.h"
+#include "utils/formatting.h"
+#include "utils/numeric.h"
 
 #include "output/writer.h"
 
@@ -10,6 +15,8 @@
 #include <adios2/cxx/KokkosView.h>
 #include <mpi.h>
 
+#include <cstddef>
+#include <exception>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -70,7 +77,7 @@ auto main(int argc, char* argv[]) -> int {
                               Coord::Cartesian);
       writer.defineFieldOutputs(SimEngine::SRPIC, { "E" });
 
-      std::vector<std::size_t> addresses;
+      std::vector<idx_t> addresses;
       for (auto i = 0; i < 3; ++i) {
         field_names.push_back(writer.fieldWriters()[0].name(i));
         addresses.push_back(i);
@@ -187,13 +194,13 @@ auto main(int argc, char* argv[]) -> int {
 
   } catch (std::exception& e) {
     std::cerr << e.what() << '\n';
-    CallOnce([]() {
+    CallOnce([] {
       cleanup();
     });
     ntt::GlobalFinalize();
     return 1;
   }
-  CallOnce([]() {
+  CallOnce([] {
     cleanup();
   });
   ntt::GlobalFinalize();

@@ -7,9 +7,12 @@
 #include "arch/kokkos_aliases.h"
 #include "traits/pgen.h"
 #include "traits/policies.h"
+#include "utils/numeric.h"
 
 #include "archetypes/particle_injector.h"
+#include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
+#include "framework/parameters/parameters.h"
 #include "kernels/injectors.hpp"
 
 #include <Kokkos_Pair.hpp>
@@ -99,8 +102,8 @@ namespace user {
         const auto uSqr          = NORM_SQR(u_Ph[0], u_Ph[1], u_Ph[2]);
         const auto gammaSqr      = ONE + uSqr;
         const auto delta_uSqr    = NORM_SQR(delta_u_Ph[0],
-                                         delta_u_Ph[1],
-                                         delta_u_Ph[2]);
+                                            delta_u_Ph[1],
+                                            delta_u_Ph[2]);
         const auto u_dot_delta_u = DOT(u_Ph[0],
                                        u_Ph[1],
                                        u_Ph[2],
@@ -108,9 +111,9 @@ namespace user {
                                        delta_u_Ph[1],
                                        delta_u_Ph[2]);
         payload.photon_energy    = math::sqrt(gammaSqr) *
-                                (math::sqrt(ONE + delta_uSqr / gammaSqr +
-                                            TWO * u_dot_delta_u / gammaSqr) -
-                                 ONE);
+                                   (math::sqrt(ONE + delta_uSqr / gammaSqr +
+                                               TWO * u_dot_delta_u / gammaSqr) -
+                                    ONE);
         return { true, true };
       }
       return { false, false };

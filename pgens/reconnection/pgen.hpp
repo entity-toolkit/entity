@@ -12,7 +12,12 @@
 #include "archetypes/particle_injector.h"
 #include "archetypes/spatial_dist.h"
 #include "archetypes/utils.h"
+#include "framework/domain/domain.h"
 #include "framework/domain/metadomain.h"
+#include "framework/parameters/parameters.h"
+#include "kernels/deposition/moments/functors.h"
+
+#include "framework/routines/moments.hpp"
 
 namespace user {
   using namespace ntt;
@@ -43,7 +48,7 @@ namespace user {
       , cs_y { cs_y } {}
 
     Inline auto bx1(const coord_t<D>& x_Ph) const -> real_t {
-      return bg_B * (math::tanh((x_Ph[1] - cs_y) / cs_width));
+      return bg_B * math::tanh((x_Ph[1] - cs_y) / cs_width);
     }
 
     Inline auto bx3(const coord_t<D>&) const -> real_t {
@@ -70,11 +75,11 @@ namespace user {
       , cs_y { cs_y } {}
 
     Inline auto bx1(const coord_t<D>& x_Ph) const -> real_t {
-      return bg_B * (math::tanh((x_Ph[1] - cs_y) / cs_width));
+      return bg_B * math::tanh((x_Ph[1] - cs_y) / cs_width);
     }
 
     Inline auto bx2(const coord_t<D>& x_Ph) const -> real_t {
-      return beta_rec * bg_B * (math::tanh((x_Ph[0] - cs_x) / cs_width));
+      return beta_rec * bg_B * math::tanh((x_Ph[0] - cs_x) / cs_width);
     }
 
     Inline auto bx3(const coord_t<D>&) const -> real_t {
@@ -106,7 +111,7 @@ namespace user {
       , cs_y { cs_y } {}
 
     Inline auto bx1(const coord_t<D>& x_Ph) const -> real_t {
-      return bg_B * (math::tanh((x_Ph[1] - cs_y) / cs_width));
+      return bg_B * math::tanh((x_Ph[1] - cs_y) / cs_width);
     }
 
     Inline auto bx2(const coord_t<D>&) const -> real_t {
@@ -199,8 +204,8 @@ namespace user {
 
       const auto sigma = params.template get<real_t>("scales.sigma0");
       const auto c_omp = params.template get<real_t>("scales.skindepth0");
-      const auto cs_drift_beta = math::sqrt(sigma) * c_omp /
-                                 (cs_width * cs_overdensity);
+      const auto cs_drift_beta  = math::sqrt(sigma) * c_omp /
+                                  (cs_width * cs_overdensity);
       const auto cs_drift_gamma = ONE / math::sqrt(ONE - SQR(cs_drift_beta));
       const auto cs_drift_u     = cs_drift_beta * cs_drift_gamma;
       const auto cs_temperature = HALF * sigma / cs_overdensity;
@@ -246,11 +251,15 @@ namespace user {
         inj_box_down.push_back(Range::All);
       }
 
-      // compute density of species #1 and #2
-      arch::ComputeMomentWithSpecies<S, M, FldsID::Rho, 3>(params,
-                                                           domain,
-                                                           { 1, 2 },
-                                                           domain.fields.buff);
+      // compute number density of species #1 and #2
+      DepositMoment<kernel::moments::Number, M>(
+        domain.mesh,
+        domain.species,
+        { 1, 2 },
+        domain.fields.buff,
+        { 0u },
+        { .inv_n0      = ONE / params.template get<real_t>("scales.n0"),
+          .use_weights = params.template get<bool>("particles.use_weights") });
 
       const auto replenish_sdist = arch::spatial_dist::ReplenishUniform<M, 3>(
         domain.mesh.metric,

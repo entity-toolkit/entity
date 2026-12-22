@@ -249,8 +249,8 @@ namespace ntt {
 
     // buffers to store recv data
     const auto       npart_recv = std::accumulate(npptag_recv_vec.begin(),
-                                            npptag_recv_vec.end(),
-                                            static_cast<npart_t>(0));
+                                                  npptag_recv_vec.end(),
+                                                  static_cast<npart_t>(0));
     array_t<int*>    recv_buff_int { "recv_buff_int", npart_recv * NINTS };
     array_t<real_t*> recv_buff_real { "recv_buff_real", npart_recv * NREALS };
     array_t<prtldx_t*> recv_buff_prtldx { "recv_buff_prtldx", npart_recv * NPRTLDX };

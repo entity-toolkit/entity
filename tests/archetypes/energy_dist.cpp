@@ -3,7 +3,9 @@
 #include "enums.h"
 #include "global.h"
 
+#include "arch/kokkos_aliases.h"
 #include "utils/error.h"
+#include "utils/numeric.h"
 
 #include "metrics/kerr_schild.h"
 #include "metrics/kerr_schild_0.h"
@@ -14,7 +16,11 @@
 
 #include <Kokkos_Core.hpp>
 
+#include <exception>
 #include <iostream>
+#include <map>
+#include <string>
+#include <vector>
 
 using namespace ntt;
 using namespace metric;

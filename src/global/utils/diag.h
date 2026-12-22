@@ -14,6 +14,8 @@
 #ifndef GLOBAL_UTILS_DIAG_H
 #define GLOBAL_UTILS_DIAG_H
 
+#include "global.h"
+
 #include "utils/progressbar.h"
 #include "utils/timer.h"
 

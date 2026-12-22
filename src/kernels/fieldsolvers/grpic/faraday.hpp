@@ -1,5 +1,5 @@
 /**
- * @file kernels/faraday_gr.hpp
+ * @file kernels/fieldsolvers/grpic/faraday.hpp
  * @brief Algorithms for Faraday's law in GR
  * @implements
  *   - kernel::gr::Faraday_kernel<>
@@ -9,8 +9,8 @@
  *   - 3D implementation
  */
 
-#ifndef KERNELS_FARADAY_GR_HPP
-#define KERNELS_FARADAY_GR_HPP
+#ifndef KERNELS_FIELDSOLVERS_GRPIC_FARADAY_HPP
+#define KERNELS_FIELDSOLVERS_GRPIC_FARADAY_HPP
 
 #include "enums.h"
 #include "global.h"
@@ -65,9 +65,9 @@ namespace kernel::gr {
         constexpr ncells_t i2min { N_GHOSTS };
         const real_t       i1_ { COORD(i1) };
         const real_t       i2_ { COORD(i2) };
-        const real_t       inv_sqrt_detH_0pH { ONE /
+        const real_t inv_sqrt_detH_0pH { ONE /
                                          metric.sqrt_det_h({ i1_, i2_ + HALF }) };
-        const real_t       inv_sqrt_detH_pHpH { ONE / metric.sqrt_det_h(
+        const real_t inv_sqrt_detH_pHpH { ONE / metric.sqrt_det_h(
                                                   { i1_ + HALF, i2_ + HALF }) };
 
         Bout(i1, i2, em::bx1) = Bin(i1, i2, em::bx1) +
@@ -103,4 +103,4 @@ namespace kernel::gr {
 
 } // namespace kernel::gr
 
-#endif // KERNELS_FARADAY_GR_HPP
+#endif // KERNELS_FIELDSOLVERS_GRPIC_FARADAY_HPP

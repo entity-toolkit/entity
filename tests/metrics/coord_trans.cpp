@@ -2,6 +2,7 @@
 
 #include "arch/kokkos_aliases.h"
 #include "utils/comparators.h"
+#include "utils/numeric.h"
 
 #include "metrics/kerr_schild.h"
 #include "metrics/kerr_schild_0.h"
@@ -10,6 +11,8 @@
 #include "metrics/qspherical.h"
 #include "metrics/spherical.h"
 
+#include <cstddef>
+#include <exception>
 #include <iostream>
 #include <limits>
 #include <map>
@@ -55,8 +58,8 @@ void testMetric(const std::vector<ncells_t>&         res,
                 const boundaries_t<real_t>&          ext,
                 const real_t                         acc    = ONE,
                 const std::map<std::string, real_t>& params = {}) {
-  errorIf(res.size() != (std::size_t)(M::Dim), "res.size() != M.dim");
-  errorIf(ext.size() != (std::size_t)(M::Dim), "ext.size() != M.dim");
+  errorIf(res.size() != static_cast<std::size_t>(M::Dim), "res.size() != M.dim");
+  errorIf(ext.size() != static_cast<std::size_t>(M::Dim), "ext.size() != M.dim");
   for (const auto& e : ext) {
     errorIf(e.first >= e.second, "e.first >= e.second");
   }
@@ -83,7 +86,7 @@ void testMetric(const std::vector<ncells_t>&         res,
       coord_t<M::Dim> x_Phys_1 { ZERO };
       coord_t<M::Dim> x_Sph_1 { ZERO };
       for (auto d { 0u }; d < M::Dim; ++d) {
-        x_Code_1[d] = (real_t)(idx[d]) + HALF;
+        x_Code_1[d] = static_cast<real_t>(idx[d]) + HALF;
       }
       metric.template convert<Crd::Cd, Crd::Ph>(x_Code_1, x_Phys_1);
       metric.template convert<Crd::Ph, Crd::Cd>(x_Phys_1, x_Code_2);
@@ -143,8 +146,8 @@ auto main(int argc, char* argv[]) -> int {
       { 0.0, constant::PI }
     };
     const auto params = std::map<std::string, real_t> {
-      { "r0",         -ONE },
-      {  "h", (real_t)0.25 }
+      { "r0",                      -ONE },
+      {  "h", static_cast<real_t>(0.25) }
     };
 
     testMetric<Minkowski<Dim::_1D>>({ 128u }, ext1dcart);
@@ -159,7 +162,7 @@ auto main(int argc, char* argv[]) -> int {
       { 0.0, constant::PI }
     };
     const auto paramsks = std::map<std::string, real_t> {
-      { "a", (real_t)0.95 }
+      { "a", static_cast<real_t>(0.95) }
     };
     testMetric<KerrSchild<Dim::_2D>>(resks, extsks, 150, paramsks);
 
@@ -169,9 +172,9 @@ auto main(int argc, char* argv[]) -> int {
       { 0.0, constant::PI }
     };
     const auto paramsqks = std::map<std::string, real_t> {
-      { "r0",        -TWO },
-      {  "h",        ZERO },
-      {  "a", (real_t)0.8 }
+      { "r0",                     -TWO },
+      {  "h",                     ZERO },
+      {  "a", static_cast<real_t>(0.8) }
     };
     testMetric<QKerrSchild<Dim::_2D>>(resqks, extqks, 500, paramsqks);
 

@@ -29,10 +29,10 @@ namespace ntt {
   template <SimEngine::type S, MetricClass M>
   void Metadomain<S, M>::CommunicateFields(Domain<S, M>& domain,
                                            CommTags      tags) const {
-    const auto comm_em = ((S == SimEngine::SRPIC) and
-                          ((tags & Comm::E) or (tags & Comm::B))) or
-                         ((S == SimEngine::GRPIC) and
-                          ((tags & Comm::D) or (tags & Comm::B)));
+    const auto comm_em  = ((S == SimEngine::SRPIC) and
+                           ((tags & Comm::E) or (tags & Comm::B))) or
+                          ((S == SimEngine::GRPIC) and
+                           ((tags & Comm::D) or (tags & Comm::B)));
     const bool comm_em0 = (S == SimEngine::GRPIC) and
                           ((tags & Comm::B0) or (tags & Comm::D0));
     const bool comm_j   = (tags & Comm::J);
